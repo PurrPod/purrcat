@@ -38,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Compaction summary persistence**: the handoff summary is written to the global memo only after the new system prompt is built, so memo injection does not duplicate the summary kept in history; the handoff prompt now also requires verbatim key user requirements and the original session goal.
+- **Branch dispatch budget guard**: `BrainStorm(action="create")` is rejected when context usage exceeds 75%, telling the agent to run `Memo(action="compact")` before dispatching branches.
 - **Project prompt rebuild**: the project doc-repository block is now part of `_build_system_prompt`, so it survives memory compaction and any prompt rebuild instead of being appended only when the session is created.
 - **Session project immutability**: sessions keep the project they were created in; dragging between projects and the `session.moveToProject` action / `PUT /api/sessions/{id}/project` route are removed.
 - **Installer flow**: source-mode installation (`install.ps1`, git/uv/npm) is replaced by payload extraction; the wizard is now language → install/data folders → install → embedding model → model config → runtime checks → finish.
