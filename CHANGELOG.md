@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Compaction history archive**: every memory compaction moves the full window into `<session>/archives/`, and the history API concatenates archives, a `context.compacted` marker and the current window so the chat keeps showing pre-compaction messages while the model only sees the compacted window.
 - **Context budget alias**: `@BUDGET` expands to the current context usage (`38% of 500k`) and the default paradigm injects it every 10 loop rounds.
 - **Memo context actions**: `Memo(action="compact")` enters the existing summary loop to rebuild the system prompt and keep only the handoff summary; `Memo(action="get_budget")` returns the `@BUDGET` text.
 - **Project doc repository**: creating a project now seeds `agent_vm/project_memory/<id>/` with `README.md`, `docs/` and `notes/`, initialized as a git repo with an initial commit; new sessions in that project receive the repo path plus `git log` / `git diff` handoff guidance.
