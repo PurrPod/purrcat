@@ -188,7 +188,7 @@ graphs/<graph-name>/          # 市场仓库中的单元
 
 - **可视化编辑**：前端 DAG 画布内置编辑与一键 JSON 导入/导出。
 - **保存/读取**：`GET/POST /api/graphs/{name}`、`GET /api/graphs/{name}/schema`（返回 `global_schema` 供前端生成表单）。
-- **运行**：`POST /api/tasks/run`（工作流名 + 初始参数，后台异步执行），状态走 `GET /api/tasks/{task_id}/state`。
+- **运行**：`POST /api/tasks/run`（工作流名 + 初始参数，后台异步执行；UI 插件可传 `plugin_id` 让任务来源记为 `ui:<plugin_id>`），状态走 `GET /api/tasks/{task_id}/state`。
 - **热更新**：`graph.json` 落盘即被后续任务读取，无需重启。
 
 ---

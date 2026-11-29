@@ -2174,6 +2174,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 | task_name | string | 是 |  |
 | graph_name | string | 是 |  |
 | inputs | object | 否 |  |
+| plugin_id | string | 否 |  |
 
 #### 响应
 
@@ -2413,150 +2414,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 | 200 | Successful Response | - |
 | 422 | Validation Error | HTTPValidationError |
 
-## Timer
-
-### `GET /api/timer/events`
-
-**标题**：List Events
-
-#### 参数
-
-| 名称 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| source | query | string \| null | 否 |  |
-| include_finished | query | boolean | 否 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | array[object] |
-| 422 | Validation Error | HTTPValidationError |
-
-### `POST /api/timer/events`
-
-**标题**：Create Event
-
-#### 请求体
-
-**Schema**：`TimerEventReq`
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| id | string \| null | 否 |  |
-| source | string \| null | 否 |  |
-| target | string | 是 |  |
-| at | number | 是 |  |
-| effect | object | 否 |  |
-| repeat | object \| null | 否 |  |
-| catch_up | string | 否 |  |
-| dedupe_key | string \| null | 否 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | object |
-| 422 | Validation Error | HTTPValidationError |
-
-### `DELETE /api/timer/events/{event_id}`
-
-**标题**：Delete Event
-
-#### 参数
-
-| 名称 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| event_id | path | string | 是 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | object |
-| 422 | Validation Error | HTTPValidationError |
-
-### `PUT /api/timer/sources/{source}`
-
-**标题**：Replace Source
-
-#### 参数
-
-| 名称 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| source | path | string | 是 |  |
-
-#### 请求体
-
-**Schema**：`SourceEventsReq`
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| events | array[TimerEventReq] | 否 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | array[object] |
-| 422 | Validation Error | HTTPValidationError |
-
-### `GET /api/timer/state`
-
-**标题**：Timer State
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | object |
-
-### `GET /api/timer/stream`
-
-**标题**：Timer Stream
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-
 ## Tools Management
-
-### `GET /api/tools/heartbeat`
-
-**标题**：Get Heartbeat Api
-
-获取心跳配置 + GOAL.md 当前内容
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-
-### `POST /api/tools/heartbeat`
-
-**标题**：Save Heartbeat Api
-
-保存心跳配置；开启心跳时必须提交非空 GOAL.md 内容
-
-#### 请求体
-
-**Schema**：`HeartbeatReq`
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| interval | integer | 是 |  |
-| active | boolean | 是 |  |
-| goal | string | 否 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-| 422 | Validation Error | HTTPValidationError |
 
 ### `GET /api/tools/market/agentloops`
 

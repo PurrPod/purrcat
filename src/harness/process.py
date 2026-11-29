@@ -23,7 +23,7 @@ from . import (
     task_scheduler,
     task_state,
 )
-from .enums import NodeState, TaskState
+from .enums import NodeState, TaskSource, TaskState
 
 TASK_INSTANCES = {}
 
@@ -32,6 +32,20 @@ def safe_task_dir_name(name: str) -> str:
     """把任务名清洗成可做目录名的片段（Windows 不允许冒号、斜杠等字符）。"""
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(name or "")).strip().rstrip(".")
     return cleaned[:80] or "task"
+
+
+def normalize_task_source(source) -> str:
+    """把 TaskSource 枚举或字符串归一成纯字符串；空值回落到 system。"""
+    value = getattr(source, "value", source)
+    return str(value or TaskSource.SYSTEM.value)
+
+
+def task_source_for_ui(plugin_id) -> str:
+    """UI 插件派发的任务记录为 ui:<plugin_id>；未提供插件 id 时回落 user。"""
+    pid = str(plugin_id or "").strip()
+    if not pid:
+        return TaskSource.USER.value
+    return f"ui:{pid}"
 
 
 def load_task_instance(task_id: str):
@@ -99,12 +113,14 @@ class Task:
         inputs: dict,
         graph_name: str = "default",
         task_id: str = None,
+        source: str = TaskSource.SYSTEM.value,
     ):
         self.task_id = task_id or uuid.uuid4().hex
         self.task_name = task_name
         self.inputs = inputs
         self.outputs = {}
         self.graph_name = graph_name
+        self.source = normalize_task_source(source)
 
         self.node_state = {}  # 节点状态 {node_id: NodeState}
         self.output_port_states = {}  # 端口状态 {source_node: {source_port: PortState}}

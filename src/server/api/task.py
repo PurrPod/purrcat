@@ -6,7 +6,13 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 
 # 用于激活运行中任务注入指令
-from src.harness.process import TASK_INSTANCES, Task, kill_task, load_task_instance
+from src.harness.process import (
+    TASK_INSTANCES,
+    Task,
+    kill_task,
+    load_task_instance,
+    task_source_for_ui,
+)
 from src.harness.enums import TaskState
 from src.server.api.task_views import (
     collect_frontend_memory,
@@ -83,6 +89,8 @@ class RunTaskRequest(BaseModel):
     task_name: str
     graph_name: str
     inputs: dict = {}
+    # UI 插件派发时传入自己的插件 id，任务来源记为 ui:<plugin_id>
+    plugin_id: str = ""
 
 
 @router.get("")
@@ -103,6 +111,7 @@ async def run_task_api(req: RunTaskRequest, background_tasks: BackgroundTasks):
             task_name=req.task_name,
             graph_name=req.graph_name,
             inputs=req.inputs,
+            source=task_source_for_ui(req.plugin_id),
         )
 
         if task.state.value == "error" and task.init_error:

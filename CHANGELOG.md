@@ -8,15 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- **Timer service**: a shared scheduler that dispatches source/target/effect events, sleeps until the next due event instead of polling, and supports repeat, catch-up, dedupe and SSE subscriptions.
-- **Note daily archive**: notes are stored per day under `~/.purrcat/notes`; the date label switches between today and archived days, and timeline cards are synced to the timer service.
+- **Note daily archive**: notes are stored per day under `~/.purrcat/notes`; the date label switches between today and archived days, and timeline cards are dispatched by the plugin itself.
 - **Note run state**: cards can be dispatched immediately from the worker dialog, showing `WAITING → RUNNING → DONE/ERROR` with live duration and token usage; the markdown `- TODO` keyword follows the state, and run state is persisted per day.
 - **Task elapsed API**: `GET /api/tasks/{id}/elapsed` returns task wall-clock time (live while running, accumulated after finishing), and checkpoint directory names sanitize Windows-reserved characters.
+- **Task dispatch source**: every background task records who dispatched it (`user` / `ui:<plugin_id>` / `agent` / `sensor` / `evolve` / `system`) in `meta.json`, and `GET /api/tasks` returns it as `source`; UI plugins pass `plugin_id` to `POST /api/tasks/run`.
 - **Note dispatch modes**: the worker dialog offers `main` or `background` (the `default` graph); background tasks write `purrcat@default/<task_id>` into the card so the plugin can resume progress tracking from the markdown alone.
 - **Note skill**: the main skill library ships a `purrcat-note` skill describing the plugin, card syntax and how live progress is tracked.
 - **Built-in skills**: `purrcat-note` and `purrcat-genui` live in `src/utils/builtin_skills/` and are copied into `~/.purrcat/skills/` at startup when missing, leaving existing user copies untouched.
 - **App notice dialog**: any UI plugin can raise a host-level modal via `dialog.message` (`title` / `description` / `options`), which returns the selected option id and broadcasts `host.nativeCover` while open.
-- **Note reminders**: unbound note items raise an app-level reminder when their scheduled time arrives, even if the note panel is closed; "run now" on an unbound card marks it `DONE`.
 - **Default paradigm reset**: `POST /api/paradigms/reset` restores the shipped default `PARADIGM.yaml`; the Agent Loop page shows a "恢复默认" button on the default file only.
 - **Hook search routes**: the `search` action accepts `limit` (1–15 per route), `min_score` (confidence cutoff, default 0.30) and `route: all`, which searches `local` and `memory` in parallel and injects the merged result; the default paradigm now searches `memory` only on every user input.
 - **Search confidence filter**: `skill` / `mcp` / `local` results below `min_score` (default 0.30) are dropped by both the `Search` tool and the hook; the `memory` route uses the same threshold to filter event fusion scores, experience similarity and graph confidence; `web` results carry no similarity score and are left untouched.
@@ -39,13 +38,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Single paradigm template**: the default AgentLoop template now lives only in `src/agent/system_rules/PARADIGM.yaml` and is read by both first-run seeding and the read fallback, removing the duplicated literal; the now-redundant `exist_check @RULES` step was dropped.
 - **Managed default graph**: the built-in `default` graph is compared byte-for-byte at startup and restored from `src/harness/graph_templates/default/graph.json` when missing or modified; saving, deleting or evolving it is rejected and the canvas shows a read-only badge.
-- **Heartbeat**: scheduling moved to the timer service; `heartbeat.json`, `GOAL.md` and the `/api/tools/heartbeat` contract are unchanged.
-- **Timer feedback**: sink `Signal.data` is persisted as `event.result` and broadcast over SSE; the graph sink returns the dispatched `task_id` so a source (e.g. a plugin) can track the task.
 - **Event ranking**: hybrid event search now keeps the weighted RRF order (vector 0.5 / BM25 0.5, `k=10`) instead of re-sorting by cosine; the even split matches the generic BEIR scores of the previous vector-heavy tuning while ranking the Agent memory corpus better; returned scores remain cosine, and the default rejection gate uses the best candidate cosine.
 - **Single description field**: plugin manifests use one `description`; `description-zh` / `description-en` / `desc-zh` and their upload-validation requirements are removed. The market no longer promises automatic dependency installation, while `dependency` stays available for the host.
 
 ### Removed
 
+- **Timer service**: removed `src/timer/`, the `/api/timer` routes, its startup lifecycle hook and the `timer` task source; background tasks no longer support scheduled dispatch.
+- **Heartbeat**: removed `src/agent/heartbeat.py`, the `/api/tools/heartbeat` endpoints, `heartbeat.json` seeding, the `GOAL.md` file and the self-host panel in the chat reference picker; the note plugin now schedules its own reminders in the page and stops when the panel is closed.
 - **`@INFO` reference**: dropped the `@INFO` hook alias, the `~/.purrcat/core/info.json` seeding, `GET /api/config/info`, and the sub-agent skills/workshops block — the leftover of the retired user-info feature.
 
 ### Fixed

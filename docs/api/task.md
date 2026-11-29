@@ -31,10 +31,13 @@
     "expert_type": "Task",
     "create_time": "2026-10-14 10:00:00",
     "token_usage": 1234,
+    "source": "user",
     "checkpoint_dir": "data/checkpoints/task/demo_tsk_ab12cd34"
   }
 ]
 ```
+
+`source` 表示任务由谁派发：`user`（普通 REST 调用）、`ui:<plugin_id>`（UI 插件经 `/api/tasks/run` 派发，如 `ui:builtin-note`）、`agent`（主 Agent 的 Task 工具）、`sensor`（Sensor 经 ACP `_purrcat/launch_task`）、`evolve`（技能评测 / 进化）、`system`（内部调用与旧任务兜底）。该值随任务写入 `meta.json`，旧格式与缺少该字段的旧任务统一返回 `system`。
 
 **示例**
 
@@ -55,6 +58,7 @@ curl 'http://127.0.0.1:8000/api/tasks'
 | task_name | body | string | 是 | 任务名称 |
 | graph_name | body | string | 是 | 工作流（Graph）名称 |
 | inputs | body | object | 否 | 初始输入参数，默认 `{}` |
+| plugin_id | body | string | 否 | UI 插件 id；传入时任务来源记为 `ui:<plugin_id>`，缺省为 `user` |
 
 **响应**
 

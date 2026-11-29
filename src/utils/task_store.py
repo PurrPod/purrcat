@@ -91,6 +91,7 @@ def build_disk_task(data: dict, fallback_create_time: str) -> dict | None:
         "expert_type": "Task",
         "create_time": create_time,
         "token_usage": data.get("token_usage", 0),
+        "source": "system",
         "checkpoint_dir": data.get("checkpoint_dir", ""),
     }
 
@@ -115,6 +116,7 @@ def build_new_format_task(directory: str) -> dict | None:
         or checkpoint_mtime_text(os.path.join(directory, "meta.json")),
         "token_usage": state.get("total_tokens", 0),
         "core": meta.get("core", "-"),
+        "source": meta.get("source", "system"),
         "checkpoint_dir": directory,
     }
 
@@ -129,6 +131,7 @@ def build_active_task(task) -> dict:
         "expert_type": task.__class__.__name__,
         "create_time": task.create_time,
         "token_usage": getattr(task, "token_usage", 0),
+        "source": getattr(task, "source", "system"),
         "checkpoint_dir": getattr(task, "checkpoint_dir", ""),
     }
 

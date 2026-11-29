@@ -69,6 +69,7 @@ def save_meta(task) -> None:
         "graph_name": getattr(task, "graph_name", "default"),
         "create_time": getattr(task, "create_time", "2025-01-01 00:00:00"),
         "core": getattr(task, "core", ""),
+        "source": getattr(task, "source", "system"),
         "inputs": task.inputs,
         "graph": task.graph,
     }
@@ -123,6 +124,7 @@ def reload(task) -> None:
             )
 
             task.create_time = meta_data.get("create_time", "2025-01-01 00:00:00")
+            task.source = meta_data.get("source", getattr(task, "source", "system"))
             task.inputs = meta_data.get("inputs", {})
             task.graph = meta_data.get("graph", task.graph)
 

@@ -13,8 +13,8 @@ import threading
 
 import pytest
 
-from src.harness.enums import NodeState, PortState, TaskState
-from src.harness.process import Task
+from src.harness.enums import NodeState, PortState, TaskSource, TaskState
+from src.harness.process import Task, normalize_task_source, task_source_for_ui
 
 
 def _make_task(tmp_path, graph: dict | None = None) -> Task:
@@ -279,6 +279,7 @@ def test_save_meta_writes_static_descriptor(tmp_path):
         "graph_name": "g1",
         "create_time": "2024-01-02 03:04:05",
         "core": "openai:test",
+        "source": "system",
         "inputs": {"a": 1},
         "graph": {"nodes": [{"id": "n"}], "edges": []},
     }
@@ -315,6 +316,66 @@ def test_reload_new_format_restores_state_and_demotes_running(tmp_path):
     assert task.inputs == {"a": 1}
     assert task.graph == {"nodes": [{"id": "n"}], "edges": []}
     assert task.create_time == "2024-01-01 00:00:00"
+
+
+def test_save_meta_persists_dispatch_source(tmp_path):
+    """SPEC-048 AC-1：source 随任务静态描述一起落盘。"""
+    task = _make_task(tmp_path)
+    task.source = "sensor"
+    task.inputs = {}
+
+    task.save_meta()
+
+    data = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+    assert data["source"] == "sensor"
+
+
+def test_normalize_task_source_accepts_enum_and_defaults():
+    """SPEC-048 AC-1：枚举与字符串统一归一，空值回落到 system。"""
+    assert normalize_task_source(TaskSource.SENSOR) == "sensor"
+    assert normalize_task_source("agent") == "agent"
+    assert normalize_task_source(None) == "system"
+    assert normalize_task_source("") == "system"
+
+
+def test_task_source_for_ui_tags_plugin_identity():
+    """SPEC-048 AC-4：UI 插件派发记录 ui:<plugin_id>，未提供时回落 user。"""
+    assert task_source_for_ui("builtin-note") == "ui:builtin-note"
+    assert task_source_for_ui("  builtin-task  ") == "ui:builtin-task"
+    assert task_source_for_ui("") == "user"
+    assert task_source_for_ui(None) == "user"
+
+
+def test_reload_restores_dispatch_source(tmp_path):
+    """SPEC-048 AC-4：任务复活沿用 meta 中记录的 source。"""
+    task = _make_task(tmp_path)
+    task.graph = {"nodes": [], "edges": []}
+    task.source = "user"
+    (tmp_path / "state.json").write_text(
+        json.dumps({"state": "completed"}), encoding="utf-8"
+    )
+    (tmp_path / "meta.json").write_text(
+        json.dumps({"source": "sensor"}), encoding="utf-8"
+    )
+
+    task.reload()
+
+    assert task.source == "sensor"
+
+
+def test_reload_keeps_source_when_meta_missing_field(tmp_path):
+    """SPEC-048 AC-1：旧 meta 没有 source 时保留构造期默认值。"""
+    task = _make_task(tmp_path)
+    task.graph = {"nodes": [], "edges": []}
+    task.source = "system"
+    (tmp_path / "state.json").write_text(
+        json.dumps({"state": "completed"}), encoding="utf-8"
+    )
+    (tmp_path / "meta.json").write_text(json.dumps({"name": "old"}), encoding="utf-8")
+
+    task.reload()
+
+    assert task.source == "system"
 
 
 def test_run_executes_nodes_in_order_and_saves_each_phase(tmp_path):

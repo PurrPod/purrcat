@@ -1127,7 +1127,7 @@
     var inputs;
     try { inputs = JSON.parse($('c-inputs').value || '{}'); }
     catch (e) { toast('JSON 格式错误，请使用规范的双引号', false); return; }
-    jsend('POST', '/api/tasks/run', { task_name: name, graph_name: graph, inputs: inputs }).then(function (d) {
+    jsend('POST', '/api/tasks/run', { task_name: name, graph_name: graph, inputs: inputs, plugin_id: 'builtin-task' }).then(function (d) {
       $('create-modal').hidden = true;
       toast('工作流任务已抛入后台运行');
       return loadTasks().then(function () { if (d && d.task_id) selectTask(d.task_id); });

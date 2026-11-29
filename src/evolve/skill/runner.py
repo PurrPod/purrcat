@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 
+from src.harness.enums import TaskSource
 from src.harness.process import Task
 from src.utils.config import AGENT_VM_DIR
 
@@ -268,6 +269,7 @@ async def _run_single_eval_case(
             graph_name="skill_eval",
             # 💡 核心修复：注入 iteration_idx 确保每次迭代生成独立的 Task 存档
             task_id=f"eval_{workplace_id}_iter{iteration_idx}_{case_id}",
+            source=TaskSource.EVOLVE,
         )
 
         res = await task.run()

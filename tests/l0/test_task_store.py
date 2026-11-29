@@ -30,6 +30,7 @@ def test_build_disk_task_falls_back_to_file_time():
         "expert_type": "Task",
         "create_time": "2026-01-01 00:00:00",
         "token_usage": 0,
+        "source": "system",
         "checkpoint_dir": "",
     }
     assert task_store.build_disk_task({"name": "no-id"}, "x") is None
@@ -93,7 +94,55 @@ def test_scan_disk_tasks_reads_new_format_meta_and_state(tmp_path):
     assert tasks["t1"]["state"] == "completed"
     assert tasks["t1"]["token_usage"] == 321
     assert tasks["t1"]["create_time"] == "2026-02-01 10:00:00"
+    assert tasks["t1"]["source"] == "system"
     assert tasks["t1"]["checkpoint_dir"] == str(tmp_path / "one_t1")
+
+
+def test_scan_disk_tasks_reads_dispatch_source(tmp_path):
+    """SPEC-048 AC-2：新格式任务列表回显 meta 中记录的派发来源。"""
+    _write_new_format(
+        tmp_path,
+        "one_t1",
+        {"task_id": "t1", "name": "one", "source": "sensor"},
+        {"state": "completed"},
+    )
+
+    tasks = task_store.scan_disk_tasks(str(tmp_path), log=lambda _: None)
+
+    assert tasks["t1"]["source"] == "sensor"
+
+
+def test_build_active_task_reads_dispatch_source():
+    """SPEC-048 AC-2：活跃任务列表项回显内存中的 source。"""
+
+    class _ActiveTask:
+        task_id = "t1"
+        task_name = "one"
+        graph_name = "default"
+        state = "running"
+        create_time = "2026-03-01 00:00:00"
+        source = "agent"
+        checkpoint_dir = ""
+
+    summary = task_store.build_active_task(_ActiveTask())
+
+    assert summary["source"] == "agent"
+
+
+def test_build_active_task_defaults_source_to_system():
+    """SPEC-048 AC-2：旧实例缺少 source 时回落到 system。"""
+
+    class _LegacyTask:
+        task_id = "t1"
+        task_name = "one"
+        graph_name = "default"
+        state = "running"
+        create_time = "2026-03-01 00:00:00"
+        checkpoint_dir = ""
+
+    summary = task_store.build_active_task(_LegacyTask())
+
+    assert summary["source"] == "system"
 
 
 def test_load_task_checkpoint_reads_new_format(tmp_path, monkeypatch):

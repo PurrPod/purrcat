@@ -6,9 +6,15 @@ import threading
 def add_task_operation(name: str, inputs: dict, graph_name: str) -> tuple:
     """创建后台任务"""
     try:
+        from src.harness.enums import TaskSource
         from src.harness.process import Task
 
-        single_task = Task(task_name=name, inputs=inputs, graph_name=graph_name)
+        single_task = Task(
+            task_name=name,
+            inputs=inputs,
+            graph_name=graph_name,
+            source=TaskSource.AGENT,
+        )
 
         model_name = single_task.core
         from src.utils.config import get_model_config

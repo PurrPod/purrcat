@@ -144,12 +144,18 @@ def _handle_launch_task(req: dict) -> dict:
 
     def _run_bg_task():
         import asyncio
+        from src.harness.enums import TaskSource
         from src.harness.process import Task
 
         try:
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
-            task = Task(task_name=title, inputs=inputs, graph_name=graph_name)
+            task = Task(
+                task_name=title,
+                inputs=inputs,
+                graph_name=graph_name,
+                source=TaskSource.SENSOR,
+            )
             loop.run_until_complete(task.run())
         except Exception as e:
             print(f"❌ [ACP] 后台任务执行崩溃: {e}")
@@ -194,7 +200,7 @@ def _handle_session_list(req: dict) -> dict:
 
 
 # 已知系统注入事件 type（不渲染为用户消息；代码证据：hooks/sub_runner=system、
-# heartbeat=system_clock、bg搜索提示=workflow_hint、task工具=task_message）
+# 随手记定时投递=system_clock、bg搜索提示=workflow_hint、task工具=task_message）
 _SYSTEM_EVENT_TYPES = {
     "system",
     "system_clock",
