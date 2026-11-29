@@ -141,6 +141,25 @@ def test_background_sync_removes_empty_drafts_but_skips_active_and_used(sessions
     assert "session_legacy" in remaining
 
 
+def test_delete_empty_drafts_keeps_only_target_draft(sessions):
+    """换项目/默认区新建草稿时，只保留新草稿，回收其它空的未发送草稿。"""
+    root, index_path = sessions
+    SessionStore.save_session("session_old", [], alias="新建会话", draft=True)
+    SessionStore.save_session(
+        "session_used", [{"role": "user", "content": "hi"}], draft=True
+    )
+    SessionStore.save_session("session_legacy", [], alias="旧空会话")
+    SessionStore.save_session("session_new", [], alias="新建会话", draft=True)
+
+    removed = SessionStore.delete_empty_drafts(keep_id="session_new")
+
+    assert removed == ["session_old"]
+    remaining = set(_read_json(index_path))
+    assert "session_old" not in remaining
+    assert not (root / "session_old").exists()
+    assert {"session_used", "session_legacy", "session_new"} <= remaining
+
+
 # ---- AC-2 / AC-3：延迟构建与只构建一次 ----
 
 

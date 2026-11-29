@@ -244,6 +244,11 @@ class AgentManager:
             self._adopt_session(new_id, [], 0, 0, draft=True)
             self._agent.hook_handler.load_config(paradigm_path)
             self._agent.model.bind_task(new_id, "AgentMain")
+            # 任一时刻只保留一份未发送草稿：换到项目内/默认区新建时回收上一份
+            try:
+                SessionStore.delete_empty_drafts(keep_id=new_id)
+            except Exception as e:
+                print(f"[Warn] 回收旧草稿失败: {e}")
             print(f"[Create] 成功创建草稿会话: {new_id}")
             return new_id
 

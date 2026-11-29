@@ -132,3 +132,37 @@ def test_notify_save_writes_again_after_history_changes(monkeypatch):
     manager._notify_save()
 
     assert len(calls) == 3
+
+
+def test_new_draft_session_recycles_previous_empty_draft(tmp_path, monkeypatch):
+    """换到项目内新建草稿时，上一份空草稿被回收，任一时刻只保留一份草稿（SPEC-044）。"""
+    sessions_dir = tmp_path / "sessions"
+    sessions_dir.mkdir()
+    index_path = sessions_dir / "index.json"
+    index_path.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(session_store, "SESSIONS_DIR", str(sessions_dir))
+    monkeypatch.setattr(session_store, "SESSION_INDEX_PATH", str(index_path))
+    SessionStore.save_session("session_old", [], alias="新建会话", draft=True)
+
+    manager = object.__new__(AgentManager)
+    manager._agent = SimpleNamespace(
+        session_id="session_old",
+        hook_handler=SimpleNamespace(load_config=lambda path: None),
+        model=SimpleNamespace(bind_task=lambda *a, **k: None),
+    )
+    manager._wait_until_idle = lambda *_: None
+    manager._notify_save = lambda: None
+    manager._adopt_session = lambda *a, **k: None
+    monkeypatch.setattr(
+        SessionStore, "_generate_id", staticmethod(lambda: "session_new")
+    )
+
+    new_id = manager.new_session(
+        branch_alias="新建会话", project_id="proj-1", draft=True
+    )
+
+    assert new_id == "session_new"
+    remaining = json.loads(index_path.read_text(encoding="utf-8"))
+    assert "session_old" not in remaining
+    assert remaining["session_new"]["draft"] is True
+    assert remaining["session_new"]["project_id"] == "proj-1"

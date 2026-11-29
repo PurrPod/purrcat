@@ -116,6 +116,22 @@ class SessionStore:
                 print(f"Error updating index: {e}")
 
     @classmethod
+    def delete_empty_drafts(cls, keep_id=None):
+        """删除其它空的未发送草稿（保留 keep_id），保证任一时刻只有一份草稿。"""
+        removed = []
+        for session_id, info in list(cls.get_all_sessions().items()):
+            if session_id == keep_id or not info.get("draft"):
+                continue
+            if int(info.get("messages_count") or 0) != 0:
+                continue
+            try:
+                cls.delete_session(session_id)
+                removed.append(session_id)
+            except Exception as e:
+                print(f"[Warn] 回收空草稿失败 {session_id}: {e}")
+        return removed
+
+    @classmethod
     def background_sync_sessions(cls, skip_ids=None):
         """🌟 新增：由后台低优任务调用的对账方法，用于修复索引和文件夹不同步的问题。
 
