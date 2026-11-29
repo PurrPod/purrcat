@@ -19,7 +19,7 @@ def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
         return
     action = arguments.get("action")
     if action == "compact":
-        agent.force_compress_memory()
+        agent.force_compress_memory(reason="manual")
         return
     if action != "add":
         return
@@ -37,7 +37,7 @@ def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
         agent._truncate_memory_if_needed(force=True)
 
 
-def truncate_memory_if_needed(agent, force=False) -> None:
+def truncate_memory_if_needed(agent, force=False, reason="auto") -> None:
     max_tokens = get_model_max_token(agent.name)
     if not force and agent.window_token < max_tokens:
         return
@@ -48,6 +48,10 @@ def truncate_memory_if_needed(agent, force=False) -> None:
 
     with agent._history_lock:
         raw_history = agent.current_history.copy()
+    # 先归档完整窗口，再重建当前窗口；压缩失败也保留原始历史
+    SessionStore.save_session_archive(
+        agent.session_id, raw_history, reason=reason, branch_id="main"
+    )
     temp_history = agent._prepare_history_for_model(raw_history)
 
     summary_text = run_summary_attempts(

@@ -12,6 +12,7 @@ MAIN_BRANCH = "main"
 META_FILENAME = "meta.json"
 MEMO_FILENAME = "memo.json"
 PLAN_FILENAME = "plan.md"
+ARCHIVE_DIRNAME = "archives"
 
 
 def is_session_id(value) -> bool:
@@ -42,6 +43,34 @@ def plan_path(sessions_dir: str, session_id: str, filename: str = PLAN_FILENAME)
 
 def memo_path(sessions_dir: str) -> str:
     return os.path.join(sessions_dir, MEMO_FILENAME)
+
+
+def archive_dir(sessions_dir: str, session_id: str) -> str:
+    return os.path.join(session_dir(sessions_dir, session_id), ARCHIVE_DIRNAME)
+
+
+def compose_display_history(
+    archives: list[dict], current_history: list[dict]
+) -> list[dict]:
+    """把压缩归档、压缩标记与当前窗口拼成前端展示用的完整历史。"""
+    rows: list[dict] = []
+    for entry in archives or []:
+        for message in (entry or {}).get("history") or []:
+            if message and message.get("role") != "system":
+                rows.append(message)
+        rows.append(
+            {
+                "role": "event",
+                "event": "context.compacted",
+                "content": "压缩了上下文",
+                "reason": (entry or {}).get("reason") or "auto",
+                "archived_at": (entry or {}).get("archived_at") or "",
+            }
+        )
+    for message in current_history or []:
+        if message and message.get("role") != "system":
+            rows.append(message)
+    return rows
 
 
 def filter_session_index(data: dict) -> dict:

@@ -147,7 +147,7 @@ class SubAgentRunner:
         """🌟 为主模型动态重建系统提示词的方法，保持最新规则与技能/作坊状态同步"""
         return build_sub_system_prompt()
 
-    async def _truncate_memory_if_needed(self, force: bool = False):
+    async def _truncate_memory_if_needed(self, force: bool = False, reason="auto"):
         """🌟 SubAgent 专属记忆总结压缩机制（异步阻塞式拦截与严格校验）"""
         from src.tool import AGENT_TOOL_SCHEMA
 
@@ -160,6 +160,12 @@ class SubAgentRunner:
         )
 
         temp_history = self.messages.copy()
+        SessionStore.save_session_archive(
+            self.main_session_id,
+            temp_history,
+            reason=reason,
+            branch_id=self.internal_branch_id,
+        )
         summary_text = await asyncio.to_thread(
             run_summary_attempts,
             lambda messages: self.model.chat(
@@ -332,7 +338,7 @@ class SubAgentRunner:
                 self._save_history()  # 工具执行后落盘
 
                 if tool_name == "Memo" and args.get("action") == "compact":
-                    await self._truncate_memory_if_needed(force=True)
+                    await self._truncate_memory_if_needed(force=True, reason="manual")
 
             # 5. 防加戏死循环拦截
             if file_ready:

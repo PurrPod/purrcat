@@ -4,6 +4,7 @@ import threading
 import time
 
 from src.agent.agent import Agent
+from src.agent.session_layout import compose_display_history
 from src.agent.session_store import SessionStore
 
 
@@ -373,18 +374,20 @@ class AgentManager:
         if not self._agent:
             self.init_agent()
 
-        # 如果是当前的活跃会话且查的是 main，优先从内存拿最新状态
+        # 活跃会话优先取内存最新状态，其余按分支从磁盘加载
         if branch_id == "main" and (
             not session_id or session_id == self._agent.session_id
         ):
-            return [m for m in self._agent.get_history() if m.get("role") != "system"]
+            current = self._agent.get_history()
+        else:
+            current = SessionStore.load_session_history(session_id, branch_id=branch_id)
 
-        # 否则一律透传 branch_id 从磁盘加载特定的隔离子分支历史
-        return [
-            m
-            for m in SessionStore.load_session_history(session_id, branch_id=branch_id)
-            if m.get("role") != "system"
-        ]
+        # 前端展示完整历史：压缩归档 + 压缩标记 + 当前窗口；
+        # 模型侧仍只读取当前窗口（load_session_history 未拼接归档）。
+        return compose_display_history(
+            SessionStore.load_session_archives(session_id, branch_id=branch_id),
+            current,
+        )
 
     def get_session_list(self):
         return SessionStore.get_all_sessions()

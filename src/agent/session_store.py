@@ -5,6 +5,7 @@ import time
 import uuid
 
 from src.agent.session_layout import (
+    archive_dir,
     branch_path,
     filter_session_index,
     is_session_id,
@@ -285,6 +286,63 @@ class SessionStore:
         except Exception as e:
             print(f"[Error] 读取会话 {session_id} 分支 {branch_id} 失败: {e}")
             return []
+
+    @staticmethod
+    def _archive_branch_tag(branch_id):
+        raw = str(branch_id or "main")
+        return "".join(c if c.isalnum() or c in "-_" else "_" for c in raw)
+
+    @classmethod
+    def save_session_archive(cls, session_id, history, reason="auto", branch_id="main"):
+        """压缩前把完整窗口历史写入 archives/，供前端拼接展示。"""
+        if not is_session_id(session_id) or not isinstance(history, list):
+            return ""
+        directory = archive_dir(SESSIONS_DIR, session_id)
+        os.makedirs(directory, exist_ok=True)
+        tag = cls._archive_branch_tag(branch_id)
+        path = os.path.join(directory, f"{tag}__{time.time_ns():020d}.json")
+        payload = {
+            "archived_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "reason": reason,
+            "branch_id": branch_id,
+            "history": history,
+        }
+        with cls._get_file_lock(f"{session_id}_archive"):
+            try:
+                write_json_atomic(path, payload)
+            except Exception as e:
+                print(f"[Warn] 保存会话压缩归档失败: {e}")
+                return ""
+        return path
+
+    @classmethod
+    def load_session_archives(cls, session_id, branch_id="main"):
+        """按时间顺序读取某个分支的压缩归档；损坏文件跳过。"""
+        if not is_session_id(session_id):
+            return []
+        directory = archive_dir(SESSIONS_DIR, session_id)
+        if not os.path.isdir(directory):
+            return []
+        prefix = f"{cls._archive_branch_tag(branch_id)}__"
+        entries = []
+        try:
+            names = sorted(os.listdir(directory))
+        except Exception:
+            return []
+        for name in names:
+            if not name.startswith(prefix) or not name.endswith(".json"):
+                continue
+            try:
+                payload = read_json(os.path.join(directory, name))
+            except Exception as e:
+                print(f"[Warn] 读取会话压缩归档失败 {name}: {e}")
+                continue
+            if not isinstance(payload, dict) or not isinstance(
+                payload.get("history"), list
+            ):
+                continue
+            entries.append(payload)
+        return entries
 
     @classmethod
     def set_session_paradigm(cls, session_id, paradigm=None):

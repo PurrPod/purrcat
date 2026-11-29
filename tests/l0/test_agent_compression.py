@@ -37,12 +37,14 @@ def _memo_response(payload, content=""):
 
 def test_memo_compact_triggers_forced_compression():
     calls = []
-    agent = SimpleNamespace(force_compress_memory=lambda: calls.append(True))
+    agent = SimpleNamespace(
+        force_compress_memory=lambda reason="manual": calls.append(reason)
+    )
 
     maybe_update_memo(agent, "Memo", {"action": "compact"})
     maybe_update_memo(agent, "Memo", {"action": "get_budget"})
 
-    assert calls == [True]
+    assert calls == ["manual"]
 
 
 def test_compression_instruction_uses_handoff_prompt():

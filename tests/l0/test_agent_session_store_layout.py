@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pytest
 
+from src.agent import memory_ops
 from src.agent import session_store as store_mod
+from src.agent.session_layout import compose_display_history
 from src.agent.session_store import SessionStore
 
 
@@ -51,6 +55,89 @@ def test_save_main_history_and_read_back(sessions):
     assert SessionStore.load_session_history("session_a") == history
     assert _read_json(index_path)["session_a"]["alias"] == "甲"
     assert _read_json(index_path)["session_a"]["messages_count"] == 2
+
+
+def test_archives_are_ordered_and_filtered_by_branch(sessions, monkeypatch):
+    root, _ = sessions
+    ticks = iter([1, 2, 3])
+    monkeypatch.setattr(store_mod.time, "time_ns", lambda: next(ticks))
+
+    SessionStore.save_session_archive(
+        "session_a",
+        [{"role": "user", "content": "第一窗"}],
+        reason="auto",
+    )
+    SessionStore.save_session_archive(
+        "session_a",
+        [{"role": "user", "content": "第二窗"}],
+        reason="manual",
+    )
+    SessionStore.save_session_archive(
+        "session_a",
+        [{"role": "user", "content": "子分支"}],
+        branch_id="b1",
+    )
+
+    archives = SessionStore.load_session_archives("session_a")
+
+    assert [entry["history"][0]["content"] for entry in archives] == [
+        "第一窗",
+        "第二窗",
+    ]
+    assert [entry["reason"] for entry in archives] == ["auto", "manual"]
+    assert (root / "session_a" / "archives").is_dir()
+    assert len(SessionStore.load_session_archives("session_a", branch_id="b1")) == 1
+
+
+def test_compose_display_history_inserts_marker_between_windows(sessions):
+    archives = [
+        {
+            "archived_at": "2026-11-29 10:00:00",
+            "reason": "manual",
+            "history": [
+                {"role": "system", "content": "旧系统"},
+                {"role": "user", "content": "旧消息"},
+            ],
+        }
+    ]
+    current = [
+        {"role": "system", "content": "新系统"},
+        {"role": "user", "content": "新消息"},
+    ]
+
+    rows = compose_display_history(archives, current)
+
+    assert [row.get("content") for row in rows] == ["旧消息", "压缩了上下文", "新消息"]
+    assert rows[1]["role"] == "event"
+    assert rows[1]["event"] == "context.compacted"
+    assert rows[1]["reason"] == "manual"
+
+
+def test_truncate_archives_full_window_before_rebuild(sessions, monkeypatch):
+    sessions
+    history = [
+        {"role": "system", "content": "旧系统"},
+        {"role": "user", "content": "旧消息"},
+    ]
+    agent = SimpleNamespace(
+        name="test-model",
+        session_id="session_a",
+        window_token=0,
+        current_history=history,
+        _history_lock=nullcontext(),
+        _prepare_history_for_model=lambda rows: rows,
+        _build_system_prompt=lambda: "新系统",
+        save_checkpoint=lambda: None,
+    )
+    monkeypatch.setattr(memory_ops, "run_summary_attempts", lambda *a, **k: "摘要")
+
+    memory_ops.truncate_memory_if_needed(agent, force=True, reason="manual")
+
+    archives = SessionStore.load_session_archives("session_a")
+    assert archives[0]["history"] == history
+    assert archives[0]["reason"] == "manual"
+    assert agent.current_history[0] == {"role": "system", "content": "新系统"}
+    assert "摘要" in agent.current_history[1]["content"]
 
 
 def test_save_sub_branch_keeps_main_file_and_records_topology(sessions):

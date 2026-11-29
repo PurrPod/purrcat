@@ -421,12 +421,12 @@ class Agent:
         if self._save_callback:
             self._save_callback()
 
-    def force_compress_memory(self):
+    def force_compress_memory(self, reason="manual"):
         self._compressing = True
         try:
-            self._truncate_memory_if_needed(force=True)
+            self._truncate_memory_if_needed(force=True, reason=reason)
         finally:
             self._compressing = False
 
-    def _truncate_memory_if_needed(self, force=False):
-        memory_ops.truncate_memory_if_needed(self, force=force)
+    def _truncate_memory_if_needed(self, force=False, reason="auto"):
+        memory_ops.truncate_memory_if_needed(self, force=force, reason=reason)

@@ -81,6 +81,14 @@ curl -X POST 'http://127.0.0.1:8000/api/sessions/new' -H 'Content-Type: applicat
 
 返回消息对象数组（`role` / `content` 等字段）。当 `branch_id` 为 `main` 且为 Agent 当前活跃会话时，取内存最新历史；否则按 `branch_id` 从磁盘加载对应隔离子分支历史。
 
+记忆压缩前，完整窗口历史会写入会话目录的 `archives/`；接口按时间顺序把归档、压缩标记和当前窗口拼接后返回，供前端展示完整会话。压缩标记为：
+
+```json
+{ "role": "event", "event": "context.compacted", "content": "压缩了上下文", "reason": "manual" }
+```
+
+模型侧只读取当前窗口，归档不会重新注入上下文。
+
 工具消息若由带 UI 资源的 MCP 工具产生（MCP Apps），会额外附带 `mcp_app` 字段：
 
 ```json
