@@ -3242,6 +3242,8 @@
     if (req.type === 'dependency_check') {
       acts.appendChild(reqActBtn('前往部署', 'ok', function () {
         callAction('settings.open', { tab: 'deploy' }).catch(function () {});
+        // 已经把人送到部署页，这条系统检查请求即完成使命，直接销毁
+        resolveReqPeek(req.id, true, false);
       }));
     } else {
       acts.appendChild(reqActBtn('批准', 'ok', function () { resolveReqPeek(req.id, true, false); }));
