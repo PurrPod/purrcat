@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from src.agent.tool_calls import (
     PARAM_DAMAGED_MESSAGE,
     build_assistant_message,
+    is_context_compact_tool,
     is_snapshot_dispatch_tool,
     order_for_execution,
     parse_arguments,
@@ -44,12 +45,25 @@ def test_is_snapshot_dispatch_tool_requires_create_action():
     assert not is_snapshot_dispatch_tool(_call("1", "BrainStorm", "{bad"))
 
 
-def test_order_for_execution_defers_only_snapshot_dispatch():
+def test_is_context_compact_tool_requires_compact_action():
+    assert is_context_compact_tool(_call("1", "Memo", '{"action": "compact"}'))
+    assert not is_context_compact_tool(_call("1", "Memo", '{"action": "add"}'))
+    assert not is_context_compact_tool(_call("1", "Bash", "{}"))
+    assert not is_context_compact_tool(_call("1", "Memo", "{bad"))
+
+
+def test_order_for_execution_defers_snapshot_and_compact():
     bash = _call("1", "Bash", "{}")
     bs = _call("2", "BrainStorm", '{"action": "create"}')
     memo = _call("3", "Memo", "{}")
+    compact = _call("4", "Memo", '{"action": "compact"}')
 
-    assert order_for_execution([bs, bash, memo]) == [bash, memo, bs]
+    assert order_for_execution([compact, bs, bash, memo]) == [
+        bash,
+        memo,
+        bs,
+        compact,
+    ]
 
 
 def test_order_for_execution_preserves_original_when_not_needed():

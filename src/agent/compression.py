@@ -12,9 +12,16 @@ from typing import Callable
 from src.agent.history import strip_reasoning, system_event
 
 COMPRESSION_INSTRUCTION = (
-    "记忆窗口已达上限，系统将要删除所有对话历史。为防止上下文断层，请对当前所有会话细节、"
-    "历史、当前工作记忆与进度进行大总结，然后调用 Memo 工具（必须设置 action='add'）传入总结。"
-    "系统将仅保留这份总结。"
+    "You are performing a CONTEXT CHECKPOINT COMPACTION.\n"
+    "Create a handoff summary for another LLM that will resume the task.\n\n"
+    "Include:\n\n"
+    "- Current progress and key decisions made\n\n"
+    "- Important context, constraints, or user preferences\n\n"
+    "- What remains to be done (clear next steps)\n\n"
+    "- Any critical data, examples, or references needed to continue\n\n"
+    "Be concise, structured, and focused on helping the next LLM seamlessly continue the work.\n\n"
+    "调用 Memo 工具（action='add'），把这份交接摘要写入 memo_data.short_term；"
+    "系统将只保留这份摘要作为旧上下文。"
 )
 
 SUMMARY_HEADER = "【历史记忆总结】"

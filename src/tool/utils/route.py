@@ -69,6 +69,7 @@ SYSTEM_INJECTED_ARGUMENTS = frozenset(
         "_request_limit_bytes",
         "_tool_call_id",
         "_vision_mode",
+        "_budget",
     }
 )
 

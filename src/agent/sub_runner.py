@@ -14,12 +14,15 @@ from src.agent.compression import (
     sub_warning,
 )
 from src.agent.system_prompt import build_sub_system_prompt
+from src.agent.tool_calls import is_context_compact_tool
 from src.model import AgentModel
 from src.tool.utils.route import (
     dispatch_tool,
     extract_tool_message_content,
 )
 from src.harness.utils.tool_helper import extract_tool_calling
+from src.utils.config import get_model_max_token
+from src.utils.context_budget import format_context_budget
 from src.utils.path import convert_sandbox_path
 from src.agent.session_store import SessionStore
 
@@ -144,13 +147,12 @@ class SubAgentRunner:
         """🌟 为主模型动态重建系统提示词的方法，保持最新规则与技能/作坊状态同步"""
         return build_sub_system_prompt()
 
-    async def _truncate_memory_if_needed(self):
+    async def _truncate_memory_if_needed(self, force: bool = False):
         """🌟 SubAgent 专属记忆总结压缩机制（异步阻塞式拦截与严格校验）"""
-        from src.utils.config import get_model_max_token
         from src.tool import AGENT_TOOL_SCHEMA
 
         max_tokens = get_model_max_token(self.model.model_name or None)
-        if self.window_token < max_tokens:
+        if not force and self.window_token < max_tokens:
             return
 
         print(
@@ -291,8 +293,10 @@ class SubAgentRunner:
                     self._save_history()  # 验收失败追加 prompt 后落盘
                     continue
 
-            # 4. 安全调用底层工具箱
-            for tc in tool_calls:
+            # 4. 安全调用底层工具箱；compact 会重建历史，必须放到批次末尾
+            ordered_calls = [tc for tc in tool_calls if not is_context_compact_tool(tc)]
+            ordered_calls += [tc for tc in tool_calls if is_context_compact_tool(tc)]
+            for tc in ordered_calls:
                 tool_name = tc.function.name
                 args = (
                     json.loads(tc.function.arguments) if tc.function.arguments else {}
@@ -303,6 +307,11 @@ class SubAgentRunner:
                 if tool_name == "Bash":
                     args["session_id"] = (
                         f"{self.main_session_id}_{self.internal_branch_id}"
+                    )
+                if tool_name == "Memo":
+                    args["_budget"] = format_context_budget(
+                        self.window_token,
+                        get_model_max_token(self.model.model_name or None),
                     )
 
                 result = await asyncio.to_thread(
@@ -321,6 +330,9 @@ class SubAgentRunner:
                     }
                 )
                 self._save_history()  # 工具执行后落盘
+
+                if tool_name == "Memo" and args.get("action") == "compact":
+                    await self._truncate_memory_if_needed(force=True)
 
             # 5. 防加戏死循环拦截
             if file_ready:

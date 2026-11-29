@@ -29,10 +29,11 @@ def Memo(
     **kwargs,
 ) -> str:
     """
-    统一记忆工具，支持写入记忆或搜索记忆
+    统一记忆工具，支持写入/搜索记忆、主动压缩上下文与查询上下文预算
 
     Args:
-        action: 操作类型，add=写入记忆，search=搜索记忆（必填）
+        action: 操作类型，add=写入记忆，search=搜索记忆，
+                compact=进入记忆总结循环，get_budget=返回上下文使用率（必填）
         memo_data: 记忆数据（action=add时必填）
         query: 搜索参数（action=search时使用），支持字典格式包含 prompt, date, top_k。
                为空时返回最新全局记忆缓存
@@ -46,13 +47,29 @@ def Memo(
 
         action = action.strip().lower()
 
-        if action not in ["add", "search", "reinforce", "replace", "delete"]:
+        if action not in [
+            "add",
+            "search",
+            "reinforce",
+            "replace",
+            "delete",
+            "compact",
+            "get_budget",
+        ]:
             return error_response(
                 f"无效的 action 值: {action}。支持的 action: add, search, "
-                "reinforce, replace, delete",
+                "reinforce, replace, delete, compact, get_budget",
                 "无效的action",
             )
 
+        if action == "compact":
+            return text_response(
+                "已进入记忆总结循环，系统将重建系统提示并只保留交接摘要。",
+                "上下文压缩",
+            )
+        if action == "get_budget":
+            budget = kwargs.get("_budget") or "0% of 0k"
+            return text_response(f"当前上下文使用量：{budget}", "上下文预算")
         if action == "add":
             return _handle_add(memo_data)
         if action == "search":

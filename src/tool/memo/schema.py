@@ -8,11 +8,20 @@ MEMO_TOOL_SCHEMA = {
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["add", "search", "reinforce", "replace", "delete"],
+                    "enum": [
+                        "add",
+                        "search",
+                        "reinforce",
+                        "replace",
+                        "delete",
+                        "compact",
+                        "get_budget",
+                    ],
                     "description": (
                         "操作类型：add=写入记忆，search=搜索记忆，"
                         "reinforce=提升某条经验的置信度，replace=覆盖某条经验内容，"
-                        "delete=删除某条经验"
+                        "delete=删除某条经验，compact=提前进入记忆总结循环进行重建上下文准备，"
+                        "get_budget=返回当前上下文使用率（如 38% of 500k）"
                     ),
                 },
                 "memo_data": {

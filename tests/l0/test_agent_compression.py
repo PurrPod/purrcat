@@ -8,7 +8,9 @@ import json
 import pytest
 from types import SimpleNamespace
 
+from src.agent.memory_ops import maybe_update_memo
 from src.agent.compression import (
+    COMPRESSION_INSTRUCTION,
     SUMMARY_FALLBACK,
     compression_prompt,
     extract_memo_summary,
@@ -31,6 +33,22 @@ def _memo_response(payload, content=""):
         ],
     )
     return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+def test_memo_compact_triggers_forced_compression():
+    calls = []
+    agent = SimpleNamespace(force_compress_memory=lambda: calls.append(True))
+
+    maybe_update_memo(agent, "Memo", {"action": "compact"})
+    maybe_update_memo(agent, "Memo", {"action": "get_budget"})
+
+    assert calls == [True]
+
+
+def test_compression_instruction_uses_handoff_prompt():
+    assert "CONTEXT CHECKPOINT COMPACTION" in COMPRESSION_INSTRUCTION
+    assert "memo_data.short_term" in COMPRESSION_INSTRUCTION
+    assert "Current progress and key decisions made" in COMPRESSION_INSTRUCTION
 
 
 def test_extract_memo_summary_serializes_dict():

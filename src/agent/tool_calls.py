@@ -41,15 +41,39 @@ def is_snapshot_dispatch_tool(tool_call: Any) -> bool:
     return isinstance(args, dict) and args.get("action") == "create"
 
 
+def is_context_compact_tool(tool_call: Any) -> bool:
+    """识别会重建历史的工具（Memo compact）。"""
+    if tool_call.function.name != "Memo":
+        return False
+    try:
+        args = (
+            json.loads(tool_call.function.arguments)
+            if tool_call.function.arguments
+            else {}
+        )
+    except Exception:
+        return False
+    return isinstance(args, dict) and args.get("action") == "compact"
+
+
 def order_for_execution(tool_calls: list[Any]) -> list[Any]:
-    """快照派发类工具延后到批次末尾，保证子代理快照兜住同批工具结果。"""
+    """会改写历史的工具延后到批次末尾：快照派发在前，上下文压缩最后。"""
     if len(tool_calls) <= 1:
         return list(tool_calls)
-    deferred = [tc for tc in tool_calls if is_snapshot_dispatch_tool(tc)]
-    if not deferred:
+    compacts = [tc for tc in tool_calls if is_context_compact_tool(tc)]
+    deferred = [
+        tc
+        for tc in tool_calls
+        if is_snapshot_dispatch_tool(tc) and not is_context_compact_tool(tc)
+    ]
+    if not compacts and not deferred:
         return list(tool_calls)
-    others = [tc for tc in tool_calls if not is_snapshot_dispatch_tool(tc)]
-    return others + deferred
+    others = [
+        tc
+        for tc in tool_calls
+        if not is_snapshot_dispatch_tool(tc) and not is_context_compact_tool(tc)
+    ]
+    return others + deferred + compacts
 
 
 def build_assistant_message(msg_resp: Any) -> dict:

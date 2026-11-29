@@ -15,7 +15,8 @@ from src.utils.attachments import (
     max_request_bytes,
     serialized_size,
 )
-from src.utils.config import get_main_model_config
+from src.utils.config import get_main_model_config, get_model_max_token
+from src.utils.context_budget import format_context_budget
 
 
 def vision_request_limit(agent) -> int:
@@ -80,6 +81,10 @@ class ToolBatchExecutor:
                 agent._vision_request_limit() if needs_vision_request_meta else None
             ),
         )
+        if target_tool_name == "Memo":
+            arguments["_budget"] = format_context_budget(
+                agent.window_token, get_model_max_token(agent.name)
+            )
 
         current_iid = agent._get_current_interaction_id()
         try:

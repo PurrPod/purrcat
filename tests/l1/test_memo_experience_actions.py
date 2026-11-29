@@ -20,9 +20,23 @@ def test_schema_exposes_experience_actions():
         "reinforce",
         "replace",
         "delete",
+        "compact",
+        "get_budget",
     }
     assert "experience_id" in parameters
     assert "content" in parameters
+
+
+def test_get_budget_returns_injected_usage():
+    result = _content(memo_module.Memo(action="get_budget", _budget="38% of 500k"))
+
+    assert "38% of 500k" in result
+
+
+def test_compact_acknowledges_summary_loop():
+    result = _content(memo_module.Memo(action="compact"))
+
+    assert "记忆总结循环" in result
 
 
 def test_reinforce_returns_old_and_new_confidence(monkeypatch):

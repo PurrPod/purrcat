@@ -80,6 +80,7 @@ def test_system_injected_arguments_are_frozen():
         "_request_limit_bytes",
         "_tool_call_id",
         "_vision_mode",
+        "_budget",
     }
 
 

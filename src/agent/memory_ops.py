@@ -14,8 +14,14 @@ from src.utils.config import get_model_max_token
 
 
 def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
-    """模型调用 Memo add 后同步内存缓存，并在窗口超限时强制压缩。"""
-    if tool_name != "Memo" or arguments.get("action") != "add":
+    """模型调用 Memo 后同步缓存；add 时按阈值压缩，compact 时强制进入总结循环。"""
+    if tool_name != "Memo":
+        return
+    action = arguments.get("action")
+    if action == "compact":
+        agent.force_compress_memory()
+        return
+    if action != "add":
         return
     memo_data = arguments.get("memo_data")
     if not memo_data:
