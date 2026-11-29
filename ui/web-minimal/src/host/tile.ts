@@ -459,6 +459,8 @@ function bindManageDrag(tile: HTMLElement, shield: HTMLElement, key: string): vo
       }
       tile.style.left = Math.round(rect.left + offsetX) + 'px';
       tile.style.top = Math.round(rect.top + (removing ? Math.min(dy - removeAt, 40) : 0)) + 'px';
+      // 窗口跟手期间通知插件收起原生视图：它不参与 DOM 裁剪，会停在旧位置盖住别处
+      broadcastLayout();
       if (removing) { hideDropLine(); return; }
       // 拖到窗口条左右边缘时自动横向滚动，便于把窗口拖到视口外
       const sr = strip.getBoundingClientRect();

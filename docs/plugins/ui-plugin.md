@@ -197,7 +197,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `browser.switchTab` | `{tabId}` | `{status:"ok"}` |
 | `browser.navigate` | `{tabId, url}` | `{status:"ok"}` |
 | `browser.reload` / `browser.goBack` / `browser.goForward` | `{tabId}` | `{status:"ok"}` |
-| `browser.bounds` | `{x, y, w, h}`（相对 iframe 的 CSS 像素） | `{status:"ok"}`；iframe 不可见时自动隐藏视图并返回 `{status:"hidden"}` |
+| `browser.bounds` | `{x, y, w, h, abs?}`（`abs=1` 时 x/y 为宿主窗口绝对坐标，否则相对插件 iframe） | `{status:"ok"}`；被窗口条滚出内容区时按剩余可见宽度截断显示（左缘不越过白条），完全不可见或无法换算来源时隐藏并返回 `{status:"hidden"}` |
 | `browser.hide` | 无 | `{status:"ok"}` |
 | `browser.closeAll` | 无 | `{status:"ok"}`（关闭全部标签；插件 iframe 卸载时宿主会自动调用） |
 | `browser.pickStart` | `{tabId}` | `{imageDataUrl, width, height, viewportCssWidth, viewportCssHeight}` |

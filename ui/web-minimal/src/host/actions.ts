@@ -511,10 +511,33 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
           }
           ox = r.left; oy = r.top;
         }
+        if (payload.abs === 1) {
+          // 插件自报宿主窗口绝对坐标（同源 frameElement + 自身 rect）：多行多实例时
+          // 每个实例各报各的位置，不依赖宿主按消息来源反查 iframe 偏移。
+          ox = 0; oy = 0;
+        } else if (!fr || !fr.getBoundingClientRect) {
+          // 反查不到来源 iframe 就无法换算：宁可先隐藏，也不能按局部坐标把视图放在 x=0
+          if (pc.browserHide) await pc.browserHide();
+          return { status: 'hidden' };
+        }
+        // 原生视图不参与 DOM 裁剪：窗口被窗口条滚出内容区时按「剩余可见宽度」截断，
+        // 而不是整体右移或隐藏——画面继续显示，且不会盖住左侧白条或相邻窗口。
+        const scope = HOST.getComputedStyle(HOST.document.body);
+        const railW = parseFloat(scope.getPropertyValue('--wm-rail-w')) || 48;
+        const railGap = parseFloat(scope.getPropertyValue('--wm-sidebar-gap')) || 8;
+        const minX = Math.round(railW + railGap);
+        const rawX = Math.round(ox + (Number(payload.x) || 0));
+        const rawW = Math.round(Number(payload.w) || 1);
+        const x = Math.max(rawX, minX);
+        const w = Math.min(rawX + rawW, HOST.innerWidth) - x;
+        if (w < 40) {
+          if (pc.browserHide) await pc.browserHide();
+          return { status: 'hidden' };
+        }
         await pc.browserSetBounds(
-          Math.round(ox + (Number(payload.x) || 0)),
+          x,
           Math.round(oy + (Number(payload.y) || 0)),
-          Math.round(Number(payload.w) || 1),
+          w,
           Math.round(Number(payload.h) || 1),
           1,
         );

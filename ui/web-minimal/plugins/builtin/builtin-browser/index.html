@@ -305,7 +305,20 @@
     silent('browser.focus', {});
   }
 
-  // ---- 原生视图 bounds 同步（插件 iframe 局部坐标，宿主负责加上 iframe 偏移）----
+  // ---- 原生视图 bounds 同步 ----
+  // 坐标必须用宿主窗口绝对坐标：平铺模式下同一插件可在多行各有一个 iframe，
+  // 宿主仅凭消息来源反查偏移并不可靠（漏查时会把原生视图放到 iframe 局部坐标，
+  // 也就是 x=0，直接盖住左侧白条）。同源时 frameElement 一定可读，插件自报偏移。
+  function frameOffset() {
+    try {
+      var fe = window.frameElement;
+      if (fe && fe.getBoundingClientRect) {
+        var fr = fe.getBoundingClientRect();
+        return { x: fr.left, y: fr.top };
+      }
+    } catch (_) { /* 跨域拿不到 frameElement：退回让宿主补偏移 */ }
+    return null;
+  }
   var lastHidden = null;
   function ensureHidden() {
     if (lastHidden === true) return;
@@ -323,7 +336,17 @@
     var r = wrap.getBoundingClientRect();
     if (!r || r.width < 40 || r.height < 40) { ensureHidden(); return; }
     lastHidden = false;
-    silent('browser.bounds', { x: r.left, y: r.top, w: r.width, h: r.height });
+    var off = frameOffset();
+    if (off) silent('browser.bounds', { x: off.x + r.left, y: off.y + r.top, w: r.width, h: r.height, abs: 1 });
+    else silent('browser.bounds', { x: r.left, y: r.top, w: r.width, h: r.height });
+  }
+  // 布局移动中（窗口条滚动 / Shift 拖拽窗口 / 改宽 / 切行）：原生视图不参与 DOM 裁剪，
+  // 移动期间先收起来，等位置稳定 200ms 后再按新位置显示。
+  var settleTimer = null;
+  function onLayoutMoved() {
+    ensureHidden();
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = setTimeout(function () { settleTimer = null; syncBounds(); }, 200);
   }
 
   // ---- pick 模式布局：把截图按逻辑视口等比缩放居中 ----
@@ -624,8 +647,8 @@
       else { ensureHidden(); }
       return;
     }
-    // 布局切换/平铺窗口滚动、改宽、重排后同步原生视图位置
-    if (m.event === 'host.layoutChanged') { syncBounds(); return; }
+    // 布局切换/平铺窗口滚动、改宽、重排：先收起，稳定后再显示
+    if (m.event === 'host.layoutChanged') { onLayoutMoved(); return; }
     if (m.event === 'host.unmount') { cleanup(); return; }
   });
   function onTabEvent(data) {

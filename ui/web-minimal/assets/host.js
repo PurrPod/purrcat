@@ -4710,6 +4710,7 @@
         }
         tile.style.left = Math.round(rect.left + offsetX) + "px";
         tile.style.top = Math.round(rect.top + (removing ? Math.min(dy - removeAt, 40) : 0)) + "px";
+        broadcastLayout();
         if (removing) {
           hideDropLine();
           return;
@@ -6784,10 +6785,29 @@
           ox = r.left;
           oy = r.top;
         }
+        if (payload.abs === 1) {
+          ox = 0;
+          oy = 0;
+        } else if (!fr || !fr.getBoundingClientRect) {
+          if (pc.browserHide) await pc.browserHide();
+          return { status: "hidden" };
+        }
+        const scope = HOST.getComputedStyle(HOST.document.body);
+        const railW = parseFloat(scope.getPropertyValue("--wm-rail-w")) || 48;
+        const railGap = parseFloat(scope.getPropertyValue("--wm-sidebar-gap")) || 8;
+        const minX = Math.round(railW + railGap);
+        const rawX = Math.round(ox + (Number(payload.x) || 0));
+        const rawW = Math.round(Number(payload.w) || 1);
+        const x = Math.max(rawX, minX);
+        const w = Math.min(rawX + rawW, HOST.innerWidth) - x;
+        if (w < 40) {
+          if (pc.browserHide) await pc.browserHide();
+          return { status: "hidden" };
+        }
         await pc.browserSetBounds(
-          Math.round(ox + (Number(payload.x) || 0)),
+          x,
           Math.round(oy + (Number(payload.y) || 0)),
-          Math.round(Number(payload.w) || 1),
+          w,
           Math.round(Number(payload.h) || 1),
           1
         );
