@@ -13,6 +13,13 @@ from src.agent.session_store import SessionStore
 from src.utils.config import get_model_max_token
 
 
+def _append_memo(agent, memo_data) -> None:
+    agent.memo.append(memo_data)
+    if len(agent.memo) > 30:
+        agent.memo = agent.memo[-30:]
+    SessionStore.save_global_memo(agent.memo)
+
+
 def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
     """模型调用 Memo 后同步缓存；add 时按阈值压缩，compact 时强制进入总结循环。"""
     if tool_name != "Memo":
@@ -27,10 +34,7 @@ def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
     if not memo_data:
         return
 
-    agent.memo.append(memo_data)
-    if len(agent.memo) > 30:
-        agent.memo = agent.memo[-30:]
-    SessionStore.save_global_memo(agent.memo)
+    _append_memo(agent, memo_data)
 
     max_tokens = get_model_max_token(agent.name)
     if agent.window_token >= max_tokens:
@@ -71,10 +75,15 @@ def truncate_memory_if_needed(agent, force=False, reason="auto") -> None:
 
     try:
         with agent._history_lock:
+            # 先构建系统提示词，再落盘本次总结：新系统提示词里的 memo injection
+            # 不会包含这条总结，避免与下面重建历史中的总结重复。
             fresh_system_content = agent._build_system_prompt()
             agent.current_history = rebuild_main_history(
                 fresh_system_content, summary_text
             )
+
+        if summary_text and summary_text != SUMMARY_FALLBACK:
+            _append_memo(agent, {"short_term": summary_text})
 
         print("[Success] Agent 记忆大总结与安全截断完毕！")
         agent.window_token = 0

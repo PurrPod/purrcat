@@ -17,6 +17,8 @@ COMPRESSION_INSTRUCTION = (
     "Include:\n\n"
     "- Current progress and key decisions made\n\n"
     "- Important context, constraints, or user preferences\n\n"
+    "- The most important recent user requirements, quoted verbatim\n\n"
+    "- The original user goal that drives this session\n\n"
     "- What remains to be done (clear next steps)\n\n"
     "- Any critical data, examples, or references needed to continue\n\n"
     "Be concise, structured, and focused on helping the next LLM seamlessly continue the work.\n\n"
@@ -65,6 +67,9 @@ def extract_memo_summary(
             continue
         if args.get("action") == "add" and args.get("memo_data"):
             data = args["memo_data"]
+            short_term = data.get("short_term") if isinstance(data, dict) else None
+            if isinstance(short_term, str) and short_term.strip():
+                return short_term.strip(), True
             text = (
                 json.dumps(data, ensure_ascii=False)
                 if isinstance(data, dict)

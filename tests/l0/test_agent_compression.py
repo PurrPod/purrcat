@@ -51,6 +51,8 @@ def test_compression_instruction_uses_handoff_prompt():
     assert "CONTEXT CHECKPOINT COMPACTION" in COMPRESSION_INSTRUCTION
     assert "memo_data.short_term" in COMPRESSION_INSTRUCTION
     assert "Current progress and key decisions made" in COMPRESSION_INSTRUCTION
+    assert "quoted verbatim" in COMPRESSION_INSTRUCTION
+    assert "original user goal" in COMPRESSION_INSTRUCTION
 
 
 def test_extract_memo_summary_serializes_dict():
@@ -60,6 +62,17 @@ def test_extract_memo_summary_serializes_dict():
 
     assert valid is True
     assert json.loads(text) == {"a": 1}
+
+
+def test_extract_memo_summary_prefers_short_term_text():
+    text, valid = extract_memo_summary(
+        _memo_response({"action": "add", "memo_data": {"short_term": " 交接摘要 "}})
+        .choices[0]
+        .message
+    )
+
+    assert valid is True
+    assert text == "交接摘要"
 
 
 def test_extract_memo_summary_requires_add_with_data():

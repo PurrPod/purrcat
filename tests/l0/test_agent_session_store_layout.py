@@ -119,17 +119,22 @@ def test_truncate_archives_full_window_before_rebuild(sessions, monkeypatch):
         {"role": "system", "content": "旧系统"},
         {"role": "user", "content": "旧消息"},
     ]
+    saved = []
     agent = SimpleNamespace(
         name="test-model",
         session_id="session_a",
         window_token=0,
         current_history=history,
+        memo=[{"short_term": "旧摘要"}],
         _history_lock=nullcontext(),
         _prepare_history_for_model=lambda rows: rows,
         _build_system_prompt=lambda: "新系统",
         save_checkpoint=lambda: None,
     )
     monkeypatch.setattr(memory_ops, "run_summary_attempts", lambda *a, **k: "摘要")
+    monkeypatch.setattr(
+        SessionStore, "save_global_memo", lambda memo: saved.append(list(memo))
+    )
 
     memory_ops.truncate_memory_if_needed(agent, force=True, reason="manual")
 
@@ -138,6 +143,37 @@ def test_truncate_archives_full_window_before_rebuild(sessions, monkeypatch):
     assert archives[0]["reason"] == "manual"
     assert agent.current_history[0] == {"role": "system", "content": "新系统"}
     assert "摘要" in agent.current_history[1]["content"]
+    assert agent.memo[-1] == {"short_term": "摘要"}
+    assert saved[-1][-1] == {"short_term": "摘要"}
+
+
+def test_truncate_builds_prompt_before_persisting_summary(sessions, monkeypatch):
+    sessions
+    seen = {}
+    agent = None
+
+    def build_prompt():
+        seen["memo"] = list(agent.memo)
+        return "新系统"
+
+    agent = SimpleNamespace(
+        name="test-model",
+        session_id="session_a",
+        window_token=0,
+        current_history=[{"role": "user", "content": "旧消息"}],
+        memo=[{"short_term": "旧摘要"}],
+        _history_lock=nullcontext(),
+        _prepare_history_for_model=lambda rows: rows,
+        _build_system_prompt=build_prompt,
+        save_checkpoint=lambda: None,
+    )
+    monkeypatch.setattr(memory_ops, "run_summary_attempts", lambda *a, **k: "新摘要")
+    monkeypatch.setattr(SessionStore, "save_global_memo", lambda memo: None)
+
+    memory_ops.truncate_memory_if_needed(agent, force=True, reason="manual")
+
+    assert seen["memo"] == [{"short_term": "旧摘要"}]
+    assert agent.memo[-1] == {"short_term": "新摘要"}
 
 
 def test_save_sub_branch_keeps_main_file_and_records_topology(sessions):
