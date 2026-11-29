@@ -13,7 +13,6 @@
   var forwardBtn = document.getElementById('fmForward');
   var upBtn = document.getElementById('fmUp');
   var homeBtn = document.getElementById('fmHome');
-  var refreshBtn = document.getElementById('fmRefresh');
   var viewBtn = document.getElementById('fmViewToggle');
 
   var onOpen = null;
@@ -235,7 +234,6 @@
   forwardBtn.addEventListener('click', goForward);
   upBtn.addEventListener('click', goUp);
   homeBtn.addEventListener('click', function () { navigate('', true); });
-  refreshBtn.addEventListener('click', function () { navigate(current, false); });
   viewBtn.addEventListener('click', function () {
     listMode = !listMode;
     try { localStorage.setItem(VIEW_KEY, listMode ? 'list' : 'grid'); } catch (_) { /* 忽略 */ }

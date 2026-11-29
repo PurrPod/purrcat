@@ -12,15 +12,19 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: var(--editor); color: var(--ink); font-size: 13px; }
+html, body { height: 100%; overflow: hidden; background: var(--rack); color: var(--ink); font-size: 13px; }
 body { display: flex; flex-direction: column; }
 
-.app { flex: 1; min-height: 0; display: flex; }
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* 左右两栏各自是一张圆角卡片，容器之间留空隙 */
+.app { flex: 1; min-height: 0; display: flex; padding: 8px; }
+.main {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  background: var(--editor); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+}
 
 .side {
   flex: none; width: 300px; min-width: 260px; display: flex; flex-direction: row;
-  background: var(--rack); border-right: 1px solid var(--line);
+  background: var(--editor); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
 }
 .activity {
   flex: none; width: 44px; display: flex; flex-direction: column; align-items: center;
@@ -149,14 +153,16 @@ body { display: flex; flex-direction: column; }
 .trow .t-name { overflow: hidden; text-overflow: ellipsis; }
 .t-state { padding: 3px 8px; color: var(--ink-2); font-size: 11px; }
 
-.side-resizer { flex: none; width: 4px; cursor: col-resize; background: transparent; position: relative; }
-/* 加宽命中区，不改变视觉宽度：贴边也能抓住 */
-.side-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: -3px; right: -3px; }
+.side-resizer { flex: none; width: 8px; cursor: col-resize; background: transparent; position: relative; }
+/* 命中区覆盖卡片之间的空隙，贴边也能抓住 */
+.side-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; }
 .side-resizer:hover, .side-resizer.dragging { background: var(--accent); opacity: .35; }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing * { cursor: col-resize !important; user-select: none !important; }
 .app.side-collapsed .side-panel, .app.side-collapsed .side-resizer { display: none; }
-.app.side-collapsed .side { min-width: 44px; }
+.app.side-collapsed .side { min-width: 44px; margin-right: 8px; }
+/* 收起后只剩活动栏：去掉内部分隔线，整条白条保持圆角 */
+.app.side-collapsed .activity { border-right: none; }
 
 .tabs {
   flex: none; display: flex; align-items: stretch; height: 35px; overflow: hidden;

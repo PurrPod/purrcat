@@ -17,9 +17,6 @@
   var treeEl = document.getElementById('tree');
   var btnSideMenu = document.getElementById('btnSideMenu');
   var sideMenu = document.getElementById('sideMenu');
-  var btnOpenFolder = document.getElementById('btnOpenFolder');
-  var btnOpenFile = document.getElementById('btnOpenFile');
-  var btnCollapseAll = document.getElementById('btnCollapseAll');
   var sideTitle = document.getElementById('sideTitle');
   var fmView = document.getElementById('fmView');
   var treeView = document.getElementById('treeView');
@@ -365,11 +362,9 @@
     var act = btn.getAttribute('data-act');
     if (act === 'folder') openFolderDialog();
     else if (act === 'file') openFileDialog();
+    else if (act === 'collapse') collapseAll();
     else refreshCurrent();
   });
-  btnOpenFolder.addEventListener('click', openFolderDialog);
-  btnOpenFile.addEventListener('click', openFileDialog);
-  btnCollapseAll.addEventListener('click', collapseAll);
 
   function refreshCurrent() {
     if (mode === 'fm' && window.FileManager) window.FileManager.refresh();
@@ -393,7 +388,6 @@
     fmView.hidden = mode !== 'fm';
     treeView.hidden = mode !== 'tree';
     sideTitle.textContent = mode === 'fm' ? '文件管理器' : '资源管理器';
-    btnCollapseAll.hidden = mode !== 'tree';
     if (mode === 'fm' && window.FileManager) window.FileManager.ensure();
     syncSideToggleTitle();
   }
