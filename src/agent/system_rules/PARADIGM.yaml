@@ -30,6 +30,9 @@ hooks:
         content: "[system regular hint]在执行任务前可使用 Search 工具和 Memo 工具搜索有无对应的能力与历史经验"
     - injection:
         interval: 10
+        content: "当前上下文使用量达到：@BUDGET"
+    - injection:
+        interval: 10
         content: "[system regular hint]请随时按进度更新主路规划或与用户对齐需求，防止跑偏"
   on_loop_end:
     # only ALL check passed can exit the loop

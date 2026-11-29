@@ -38,6 +38,7 @@ def resolve_ref_content(
     extra_content_aliases: dict[str, str],
     system_info: Callable[[], str],
     plan_reader: Callable[[Any], str],
+    budget_reader: Callable[[Any], str],
 ) -> str | None:
     """取 @引用的展开内容；取不到时返回 None，保留原始 @符号。"""
     if alias in cache:
@@ -55,6 +56,8 @@ def resolve_ref_content(
         text = system_info()
     elif alias == "@PLAN":
         text = plan_reader(kwargs.get("agent")) or PLAN_FALLBACK
+    elif alias == "@BUDGET":
+        text = budget_reader(kwargs.get("agent"))
     elif alias in extra_content_aliases:
         # 动态别名（如 @TASKSPACE）：直接展开为注册内容，不读文件
         text = extra_content_aliases[alias]

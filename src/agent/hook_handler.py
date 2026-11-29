@@ -15,7 +15,9 @@ from src.utils.config import (
     SOUL_MD_PATH,
     AGENT_CORE_DIR,
     PARADIGMS_DIR,
+    get_model_max_token,
 )
+from src.utils.context_budget import format_context_budget
 from src.agent.session_store import SessionStore
 
 # Agent Loop（PARADIGM）配置：
@@ -32,7 +34,12 @@ PATH_ALIASES = {
 
 
 # 可以在参数里被展开成「内容」的引用符号（@RULES 这类文件符号 + @SYS + @USERQUERY + @PLAN）
-CONTENT_ALIASES = tuple(PATH_ALIASES.keys()) + ("@SYS", "@USERQUERY", "@PLAN")
+CONTENT_ALIASES = tuple(PATH_ALIASES.keys()) + (
+    "@SYS",
+    "@USERQUERY",
+    "@PLAN",
+    "@BUDGET",
+)
 _REF_RE = re.compile("|".join(re.escape(a) for a in CONTENT_ALIASES))
 
 
@@ -264,6 +271,17 @@ class HookHandler:
             extra_content_aliases=self.extra_content_aliases,
             system_info=self._get_system_info,
             plan_reader=self._read_plan,
+            budget_reader=self._get_context_budget,
+        )
+
+    @staticmethod
+    def _get_context_budget(agent) -> str:
+        """当前上下文使用率：``xx% of xxk``；无 agent 时回退 0%。"""
+        if agent is None:
+            return format_context_budget(0, 0)
+        return format_context_budget(
+            getattr(agent, "window_token", 0),
+            get_model_max_token(getattr(agent, "name", None)),
         )
 
     def _file_operation(self, params, **kwargs):

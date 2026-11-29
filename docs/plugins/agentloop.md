@@ -137,6 +137,7 @@ on_input_received:
 | `@USERQUERY` | 本轮用户输入 |
 | `@TASKSPACE` | 任务空间 |
 | `@PLAN` | BrainStorm 总计划（每次调用 BrainStorm 刷新；无计划时返回「暂无 BrainStorm 计划」） |
+| `@BUDGET` | 当前上下文使用率，格式为 `38% of 500k`；无 agent 上下文时返回 `0% of 0k` |
 
 ---
 

@@ -69,6 +69,21 @@ def test_plan_alias_falls_back_without_session():
     )
 
 
+def test_budget_alias_uses_agent_context_usage(monkeypatch):
+    monkeypatch.setattr(hook_mod, "get_model_max_token", lambda _name: 500_000)
+    handler = _handler({"on_loop_epoch": [{"injection": {"content": "@BUDGET"}}]})
+    agent = type("A", (), {"name": "main", "window_token": 123_456})()
+
+    assert (
+        handler.execute("on_loop_epoch", epoch=10, agent=agent)[0]["inject_prompt"]
+        == "25% of 500k"
+    )
+
+
+def test_budget_alias_without_agent_returns_zero():
+    assert _handler()._ref_content("@BUDGET", {"agent": None}, {}) == "0% of 0k"
+
+
 def test_file_alias_expands_to_file_content(monkeypatch, tmp_path):
     rules = tmp_path / "RULES.md"
     rules.write_text("规则内容", encoding="utf-8")

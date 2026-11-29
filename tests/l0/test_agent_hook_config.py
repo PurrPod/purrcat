@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from src.agent import hook_handler as hook_mod
 from src.agent.hook_handler import HookHandler
 
@@ -16,6 +18,13 @@ hooks:
 
 def _handler(hooks: dict | None = None) -> HookHandler:
     return HookHandler(config_dict={"hooks": hooks or {}})
+
+
+def test_default_paradigm_injects_budget_every_10_rounds():
+    text = Path(hook_mod.DEFAULT_PARADIGM_PATH).read_text(encoding="utf-8")
+
+    assert "当前上下文使用量达到：@BUDGET" in text
+    assert "interval: 10" in text
 
 
 def test_inline_config_dict_uses_hooks_without_loading_file():
