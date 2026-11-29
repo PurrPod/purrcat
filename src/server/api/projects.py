@@ -50,8 +50,8 @@ def list_projects_api():
         projects = ProjectStore.list_projects()
         for project in projects:
             project["session_count"] = counts.get(project["id"], 0)
-            # 记忆文件由 Agent 自行维护，前端只展示它的位置
-            project["memory_path"] = ProjectStore.memory_path(project["id"])
+            # 文档库由 Agent 自行维护，前端只展示它的位置
+            project["repo_path"] = ProjectStore.repo_dir(project["id"])
         return projects
     except Exception as e:
         print(f"[ERROR] /api/projects - 异常: {e}")
@@ -61,7 +61,7 @@ def list_projects_api():
 
 @router.post("/projects")
 def create_project_api(req: ProjectCreateReq):
-    """新建项目：创建项目文件夹与 MEMORY.md（仅写入自身位置），并写入索引。"""
+    """新建项目：在 agent_vm/project_memory 下创建文档库 git 仓库，并写入索引。"""
     try:
         project = ProjectStore.create_project(req.name)
         project["session_count"] = 0
@@ -82,7 +82,7 @@ def update_project_api(project_id: str, req: ProjectUpdateReq):
     try:
         project = ProjectStore.update_project(project_id, name=req.name)
         project["session_count"] = _session_counts().get(project_id, 0)
-        project["memory_path"] = ProjectStore.memory_path(project_id)
+        project["repo_path"] = ProjectStore.repo_dir(project_id)
         return project
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e

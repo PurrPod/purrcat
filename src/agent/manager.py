@@ -209,8 +209,7 @@ class AgentManager:
     ):
         """原 create_clean_session：开启一个全新的空白会话（可指定范式与所属项目）。
 
-        project_id 非空时，把该项目的 MEMORY.md 路径与维护约定追加进系统提示词——只在此刻（项目内
-        新建会话）注入一次；把旧会话拖进项目不会改动其既有系统提示。
+        project_id 非空时，项目文档库块随系统提示词构建注入；压缩重建后仍会自动保留。
 
         draft=True 时只落盘空会话并标记 draft，系统提示词延迟到首条有效消息到达时构建。
         """
@@ -254,14 +253,7 @@ class AgentManager:
             initial_history=[],
             paradigm_path=paradigm_path,
         )
-        fresh_prompt = temp_agent._build_system_prompt()
-
-        if project_id:
-            from src.agent.project_store import ProjectStore
-
-            block = ProjectStore.prompt_block(project_id)
-            if block:
-                fresh_prompt = f"{fresh_prompt}\n\n---\n\n{block}"
+        fresh_prompt = temp_agent._build_system_prompt(project_id=project_id)
 
         new_id = SessionStore._generate_id()
         clean_history = [{"role": "system", "content": fresh_prompt}]

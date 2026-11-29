@@ -97,31 +97,34 @@ class Agent:
             self.current_history = state_dict["current_history"]
             self.hook_handler.load_state(state_dict.get("hook_handler_state"))
 
-    def _build_system_prompt(self):
+    def _build_system_prompt(self, project_id=None):
+        """构建系统提示词；项目文档库块在此统一追加，压缩重建后仍然保留。"""
         results = self.hook_handler.execute(
             "on_build_system_prompt", agent=self, epoch=0
         )
         prompt_parts = [
             res["inject_prompt"] for res in results if res.get("inject_prompt")
         ]
-        return "\n\n---\n\n".join(prompt_parts)
 
-    def _ensure_system_prompt(self):
-        """草稿会话在首条有效消息到达时构建一次系统提示词。
-
-        hook 空输出是合法状态：仍然标记完成，之后不再重建。项目记忆块不依赖
-        hook，按会话归属追加在 hook 提示词之后。
-        """
-        if not self._prompt_pending:
-            return
-        fresh_prompt = self._build_system_prompt()
-        project_id = SessionStore.get_session_project(self.session_id)
+        if project_id is None:
+            project_id = SessionStore.get_session_project(self.session_id)
         if project_id:
             from src.agent.project_store import ProjectStore
 
             block = ProjectStore.prompt_block(project_id)
             if block:
-                fresh_prompt = f"{fresh_prompt}\n\n---\n\n{block}"
+                prompt_parts.append(block)
+
+        return "\n\n---\n\n".join(prompt_parts)
+
+    def _ensure_system_prompt(self):
+        """草稿会话在首条有效消息到达时构建一次系统提示词。
+
+        hook 空输出是合法状态：仍然标记完成，之后不再重建。
+        """
+        if not self._prompt_pending:
+            return
+        fresh_prompt = self._build_system_prompt()
         with self._history_lock:
             self.current_history.insert(0, {"role": "system", "content": fresh_prompt})
         self._prompt_pending = False

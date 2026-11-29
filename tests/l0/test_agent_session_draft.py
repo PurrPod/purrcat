@@ -209,6 +209,21 @@ def test_empty_hook_output_still_marks_prompt_done(sessions):
     assert SessionStore.is_session_draft("session_draft") is False
 
 
+def test_build_system_prompt_appends_project_block_on_rebuild(sessions, monkeypatch):
+    sessions
+    SessionStore.save_session("session_draft", [], project_id="proj-1")
+    monkeypatch.setattr(
+        project_store.ProjectStore,
+        "prompt_block",
+        classmethod(lambda cls, project_id: f"项目块:{project_id}"),
+    )
+
+    prompt = _draft_agent()._build_system_prompt()
+
+    assert "系统提示" in prompt
+    assert "项目块:proj-1" in prompt
+
+
 def test_draft_prompt_appends_project_block(sessions, monkeypatch):
     sessions
     SessionStore.save_session("session_draft", [], draft=True, project_id="proj-1")

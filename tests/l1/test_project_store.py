@@ -1,8 +1,9 @@
-"""项目存储：索引读写、记忆文件创建、旧文件迁移与非法 ID 防护。"""
+"""项目存储：索引读写、文档库 git 仓库创建与非法 ID 防护。"""
 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,9 @@ from src.agent import project_store
 def store(tmp_path, monkeypatch):
     projects_dir = tmp_path / "projects"
     projects_dir.mkdir()
-    monkeypatch.setattr(project_store, "PROJECTS_DIR", str(projects_dir))
+    memory_dir = tmp_path / "agent_vm" / "project_memory"
+    memory_dir.mkdir(parents=True)
+    monkeypatch.setattr(project_store, "PROJECT_MEMORY_DIR", str(memory_dir))
     monkeypatch.setattr(
         project_store, "PROJECT_INDEX_PATH", str(projects_dir / "index.json")
     )
@@ -29,13 +32,18 @@ def test_create_list_get_and_delete_roundtrip(store):
     assert [item["id"] for item in store.list_projects()] == [created["id"]]
     assert store.get_project(created["id"])["name"] == "测试项目"
 
-    memory = Path(store.memory_path(created["id"]))
-    assert memory.is_file()
-    assert "测试项目" in memory.read_text(encoding="utf-8")
+    repo = Path(store.repo_dir(created["id"]))
+    readme = repo / "README.md"
+    assert readme.is_file()
+    assert "测试项目" in readme.read_text(encoding="utf-8")
+    assert (repo / "docs").is_dir()
+    assert (repo / "notes").is_dir()
+    if shutil.which("git"):
+        assert (repo / ".git").is_dir()
 
     assert store.delete_project(created["id"]) is True
     assert store.list_projects() == []
-    assert not Path(store._project_dir(created["id"])).exists()
+    assert not repo.exists()
     assert store.delete_project(created["id"]) is False
 
 
@@ -65,28 +73,15 @@ def test_invalid_ids_are_rejected_without_touching_disk(store, bad_id):
     assert store.get_project(bad_id) is None
 
 
-def test_prompt_block_mentions_memory_path(store):
+def test_prompt_block_mentions_repo_and_git_workflow(store):
     created = store.create_project("项目A")
 
     block = store.prompt_block(created["id"])
 
     assert "项目A" in block
-    assert store.memory_path(created["id"]) in block
-    assert "MEMORY.md" in block
-
-
-def test_legacy_project_file_is_migrated(store):
-    created = store.create_project("旧格式")
-    memory = Path(store.memory_path(created["id"]))
-    legacy = memory.with_name(store.LEGACY_FILENAME)
-    memory.rename(legacy)
-    assert legacy.exists()
-
-    projects = store.list_projects()
-
-    assert projects[0]["id"] == created["id"]
-    assert memory.exists()
-    assert not legacy.exists()
+    assert store.repo_dir(created["id"]) in block
+    assert "git log" in block
+    assert "git diff" in block
 
 
 def test_corrupt_index_is_tolerated(store):
