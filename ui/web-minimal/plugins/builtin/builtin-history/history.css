@@ -80,13 +80,24 @@
   /* 子代理分支视图：不再占用顶部一行，收敛为右侧机器人图标（见 renderBranchBar） */
 
   .row { width: 100%; display: flex; }
-  .attachments { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+  .attachments { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
   .att {
+    display: inline-flex; align-items: center; gap: 5px;
     font-size: 12px; color: var(--wm-label-2nd, #4c5560);
     background: var(--wm-bg-input, #f2f4f7); border: 1px solid var(--wm-border, rgba(15,17,21,.08));
-    border-radius: 999px; padding: 4px 10px; max-width: 320px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border-radius: 999px; padding: 4px 10px; max-width: 240px; min-width: 0;
   }
+  .att-ico { flex: none; display: flex; width: 14px; height: 14px; }
+  .att-ico svg { width: 14px; height: 14px; }
+  .att-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 插件引用：按类型着色 */
+  .att.skill { color: #6b4bd6; background: #f4f0ff; border-color: #e3d9ff; }
+  .att.mcp { color: #1f6fd0; background: #eef5ff; border-color: #d6e6ff; }
+  .att.graph { color: #11875f; background: #ecfaf4; border-color: #cdeee1; }
+  .att.tool { color: #a35b12; background: #fff6ea; border-color: #f3dfc4; }
+  /* 图片引用：方形缩略图 */
+  .att.img { padding: 0; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; background: var(--wm-bg-input, #f2f4f7); }
+  .att.img img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .msg { max-width: 78%; padding: 10px 14px; border-radius: 10px; word-break: break-word; }
   /* 用户气泡：浅灰、无描边 */
   .msg.user { margin-left: auto; background: var(--wm-user-bubble, #f3f3f5); border: none; white-space: pre-wrap; }
@@ -506,12 +517,29 @@
   .sh-msg.err { color: #d64545; }
 
   /* 已选引用 */
-  .quotes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; max-height: 56px; overflow-y: auto; }
+  .quotes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; overflow: hidden; }
+  .quotes.expanded { max-height: 96px; overflow-y: auto; }
   .quote {
     display: inline-flex; align-items: center; gap: 6px;
     font-size: 12px; color: var(--wm-label, #16191d);
-    background: var(--wm-bg-input, #f2f4f7); border-radius: 999px; padding: 5px 10px; max-width: 260px;
+    background: var(--wm-bg-input, #f2f4f7); border: 1px solid var(--wm-border, rgba(15,17,21,.08));
+    border-radius: 999px; padding: 5px 10px; max-width: 260px; min-width: 0;
   }
+  .quote-ico { flex: none; display: flex; width: 13px; height: 13px; }
+  .quote-ico svg { width: 13px; height: 13px; }
+  .quote-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quote.skill { color: #6b4bd6; background: #f4f0ff; border-color: #e3d9ff; }
+  .quote.mcp { color: #1f6fd0; background: #eef5ff; border-color: #d6e6ff; }
+  .quote.graph { color: #11875f; background: #ecfaf4; border-color: #cdeee1; }
+  .quote.tool { color: #a35b12; background: #fff6ea; border-color: #f3dfc4; }
+  /* 引用折叠：单行时只保留首行，其余收纳进 +N */
+  .quote-more, .quote-toggle {
+    flex: none; cursor: pointer; font: inherit; font-size: 12px;
+    color: var(--wm-label-dim, #8b96a3); background: transparent;
+    border: 1px dashed var(--wm-border, rgba(15,17,21,.18));
+  }
+  .quote-toggle { border-style: solid; }
+  .quote-more:hover, .quote-toggle:hover { color: var(--wm-label, #16191d); }
   .quote span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .quote .x { border: none; background: transparent; color: var(--wm-label-dim, #8b96a3); cursor: pointer; font-size: 12px; line-height: 1; }
 

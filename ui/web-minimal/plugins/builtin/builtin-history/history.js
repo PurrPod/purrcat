@@ -90,7 +90,7 @@
           var t = ev.type || '', c = ev.content || '';
           if (t === 'user') { msgs.push(c); if (ev.time) times.push(ev.time); }
           else if (t === 'workflow_hint') hints.push(c);
-          else if (['file-quote','skill-quote','tool-quote','mcp-quote','graph-quote'].indexOf(t) >= 0) att.push(c);
+          else if (['file-quote','skill-quote','tool-quote','mcp-quote','graph-quote'].indexOf(t) >= 0) att.push({ type: t, content: c });
         });
       } else if (d && typeof d === 'object' && d.type === 'workflow_hint') {
         // 系统独立注入：{"type":"workflow_hint","content":"..."}（无 events 外壳）
@@ -114,6 +114,10 @@
   var ICON_IMAGE = SVG_HEAD + '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>';
   var ICON_PENCIL = SVG_HEAD + '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   var ICON_FILE_PLUS = SVG_HEAD + '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg>';
+  var ICON_FILE = SVG_HEAD + '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+  var ICON_CODE = SVG_HEAD + '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m10 13-2 2 2 2"/><path d="m14 13 2 2-2 2"/></svg>';
+  var ICON_DOC = SVG_HEAD + '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/></svg>';
+  var ICON_FOLDER = SVG_HEAD + '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
   var ICON_SEARCH = SVG_HEAD + '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
   var ICON_TERM = SVG_HEAD + '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg>';
   var ICON_GENERIC = SVG_HEAD + '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>';
@@ -1569,19 +1573,31 @@
     return renderGenericStep(st);
   }
 
-  // mcp_data 卡片去重：单字段结构化结果、且工具文本里已包含同一值时，不再重复渲染卡片
+  // mcp_data 卡片去重：结构化结果只有一个标量值、且工具文本里已包含同一值时，不再重复渲染卡片
+  function mcpLeafValues(v, out) {
+    out = out || [];
+    if (v === null || typeof v !== 'object') { out.push(v); return out; }
+    if (Array.isArray(v)) { v.forEach(function (x) { mcpLeafValues(x, out); }); return out; }
+    Object.keys(v).forEach(function (k) { mcpLeafValues(v[k], out); });
+    return out;
+  }
   function mcpDataDuplicatesText(row) {
     var data = row && row.mcp_data;
     if (!data || data.structuredContent === undefined) return false;
     var sc = data.structuredContent;
-    if (!sc || typeof sc !== 'object' || Array.isArray(sc)) return false;
-    var keys = Object.keys(sc);
-    if (keys.length !== 1) return false;
-    var val = sc[keys[0]];
-    if (val && typeof val === 'object') return false;
-    var text = resultInfo(row).text;
-    var s = String(val == null ? '' : val);
-    return !!text && !!s && text.indexOf(s) >= 0;
+    if (sc == null || typeof sc !== 'object') return false;
+    var vals = mcpLeafValues(sc).filter(function (v) {
+      return v !== null && v !== undefined && String(v).trim();
+    });
+    // 只对“单个标量结果”去重；多值或嵌套结构仍保留卡片
+    if (vals.length !== 1) return false;
+    var text = String(resultInfo(row).text || '');
+    var s = String(vals[0]).trim();
+    if (!text || !s) return false;
+    if (text.indexOf(s) >= 0) return true;
+    // 文本可能被换行/空白重排，比较归一化后的结果
+    var norm = function (x) { return x.replace(/\s+/g, ''); };
+    return norm(text).indexOf(norm(s)) >= 0;
   }
 
   // ---- 回合耗时：完成时刻（本地缓存）优先，其次用下一条用户输入的墙钟差 ----
@@ -1774,6 +1790,74 @@
     return holder;
   }
 
+  // 引用事件的内容形如 `user quote the file：<path>`，取出分隔符后的值作为展示名
+  function quoteValue(a) {
+    var s = String((a && a.content) || '');
+    var i = s.lastIndexOf('：');
+    if (i >= 0) return s.slice(i + 1).trim();
+    // 兼容英文冒号：只取前缀的第一个，避免截断 Windows 盘符
+    var m = /^[^:]+:\s*/.exec(s);
+    return (m ? s.slice(m[0].length) : s).trim();
+  }
+  function fileIconFor(name) {
+    var ext = (String(name).split('.').pop() || '').toLowerCase();
+    if (/^(js|mjs|cjs|ts|tsx|jsx|py|go|rs|java|c|cc|cpp|h|hpp|cs|rb|php|sh|ps1|lua|json|ya?ml|toml|ini|html|htm|css|scss|less|sql)$/.test(ext)) return ICON_CODE;
+    if (/^(md|markdown|txt|rst|pdf|doc|docx|xls|xlsx|ppt|pptx|csv)$/.test(ext)) return ICON_DOC;
+    return ICON_FILE;
+  }
+  var QUOTE_STYLE = {
+    'skill-quote': { cls: 'skill', ico: ICON_SPARK, fallback: 'Skill' },
+    'mcp-quote': { cls: 'mcp', ico: ICON_PLUG, fallback: 'MCP' },
+    'graph-quote': { cls: 'graph', ico: ICON_GRAPH, fallback: 'Graph' },
+    'tool-quote': { cls: 'tool', ico: ICON_TOOL, fallback: 'Tool' }
+  };
+  // 引用 chip 的图标/配色/展示名（历史消息与输入框共用）
+  function quoteVisual(a) {
+    var type = String((a && a.type) || 'file-quote');
+    var val = quoteValue(a);
+    if (type === 'file-quote') {
+      var name = baseName(val) || val;
+      var isDir = /[\\/]$/.test(val) || /folder/i.test(String(a.content || ''));
+      return { cls: 'file', ico: isDir ? ICON_FOLDER : fileIconFor(name), label: name };
+    }
+    var st = QUOTE_STYLE[type] || { cls: 'tool', ico: ICON_TOOL, fallback: '引用' };
+    return { cls: st.cls, ico: st.ico, label: val || st.fallback };
+  }
+  function buildQuoteChip(a) {
+    var type = String((a && a.type) || 'file-quote');
+    var val = quoteValue(a);
+    var chip = document.createElement('span');
+    chip.title = val;
+    if (type === 'file-quote') {
+      var name = baseName(val);
+      var ext = (name.split('.').pop() || '').toLowerCase();
+      var isImg = /^(png|jpe?g|gif|webp|bmp|svg)$/.test(ext);
+      chip.className = 'att file';
+      if (isImg) {
+        chip.className = 'att img';
+        var img = document.createElement('img');
+        img.alt = name;
+        img.src = previewURL(val);
+        img.onerror = function () {
+          chip.className = 'att file';
+          chip.innerHTML = '<span class="att-ico">' + ICON_IMAGE + '</span>'
+            + '<span class="att-name">' + esc(name) + '</span>';
+        };
+        chip.appendChild(img);
+      } else {
+        var isDir = /[\\/]$/.test(val) || /folder/i.test(String(a.content || ''));
+        chip.innerHTML = '<span class="att-ico">' + (isDir ? ICON_FOLDER : fileIconFor(name)) + '</span>'
+          + '<span class="att-name">' + esc(name) + '</span>';
+      }
+      return chip;
+    }
+    var st = QUOTE_STYLE[type] || { cls: 'tool', ico: ICON_TOOL, fallback: '引用' };
+    chip.className = 'att ' + st.cls;
+    chip.innerHTML = '<span class="att-ico">' + st.ico + '</span>'
+      + '<span class="att-name">' + esc(val || st.fallback) + '</span>';
+    return chip;
+  }
+
   function renderUserRow(row) {
     var parsed = parseUser(row.content || '');
     var wrap = document.createElement('div');
@@ -1783,11 +1867,7 @@
       var attWrap = document.createElement('div');
       attWrap.className = 'attachments';
       parsed.att.forEach(function (a) {
-        var c = document.createElement('span');
-        c.className = 'att';
-        c.textContent = a;
-        c.title = a;
-        attWrap.appendChild(c);
+        attWrap.appendChild(buildQuoteChip(a));
       });
       wrap.appendChild(attWrap); count++;
     }
@@ -2451,6 +2531,7 @@
 
   // ---------- 引用 ----------
   var quotes = [];
+  var quotesExpanded = false;
   function addQuote(type, content, label) {
     quotes.push({ type: type, content: content, label: label || content });
     renderQuotes(); markSel();
@@ -2462,21 +2543,61 @@
     quotes = quotes.filter(function (q) { return q.label !== label; });
     renderQuotes(); markSel();
   }
+  function buildInputQuote(q) {
+    var v = quoteVisual(q);
+    var d = document.createElement('div');
+    d.className = 'quote ' + v.cls;
+    var ico = document.createElement('span');
+    ico.className = 'quote-ico';
+    ico.innerHTML = v.ico;
+    var s = document.createElement('span');
+    s.className = 'quote-name';
+    s.textContent = v.label;
+    s.title = q.content;
+    var x = document.createElement('button');
+    x.className = 'x';
+    x.textContent = '✕';
+    x.title = '移除引用';
+    x.addEventListener('click', function () { removeQuote(q.label); });
+    d.appendChild(ico); d.appendChild(s); d.appendChild(x);
+    return d;
+  }
   function renderQuotes() {
     quotesEl.innerHTML = '';
-    quotes.forEach(function (q) {
-      var d = document.createElement('div');
-      d.className = 'quote';
-      var s = document.createElement('span');
-      s.textContent = q.label;
-      var x = document.createElement('button');
-      x.className = 'x';
-      x.textContent = '✕';
-      x.title = '移除引用';
-      x.addEventListener('click', function () { removeQuote(q.label); });
-      d.appendChild(s); d.appendChild(x);
-      quotesEl.appendChild(d);
+    quotesEl.classList.toggle('expanded', quotesExpanded);
+    var nodes = quotes.map(buildInputQuote);
+    nodes.forEach(function (n) { quotesEl.appendChild(n); });
+    if (quotesExpanded) {
+      var t = document.createElement('button');
+      t.type = 'button';
+      t.className = 'quote quote-toggle';
+      t.textContent = '收起';
+      t.addEventListener('click', function () { quotesExpanded = false; renderQuotes(); });
+      quotesEl.appendChild(t);
+      return;
+    }
+    // 未展开时压成单行：只保留第一行的 chip，其余折叠为 +N
+    var firstTop = null;
+    var visible = [];
+    nodes.forEach(function (n) {
+      if (firstTop === null) firstTop = n.offsetTop;
+      if (n.offsetTop === firstTop) visible.push(n); else n.style.display = 'none';
     });
+    var hidden = nodes.length - visible.length;
+    if (!hidden) return;
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'quote quote-more';
+    more.title = '展开全部引用';
+    more.textContent = '+' + hidden;
+    more.addEventListener('click', function () { quotesExpanded = true; renderQuotes(); });
+    quotesEl.appendChild(more);
+    // +N 自己也占位，放不下就再折叠最后一个，保证整体始终是一行
+    while (visible.length && more.offsetTop !== firstTop) {
+      visible.pop().style.display = 'none';
+      hidden++;
+      more.textContent = '+' + hidden;
+    }
   }
 
   // ---------- 左分类 ----------
@@ -2608,7 +2729,7 @@
     } else if (c.t === 'folder') {
       callAction('dialog.folder').then(function (r) {
         var p = pickPath(r);
-        if (p) addQuote('file-quote', 'user quote the file：' + p, p);
+        if (p) addQuote('file-quote', 'user quote the folder：' + p, p.split(/[\\/]/).filter(Boolean).pop() || p);
       }).catch(function (e) { alert(String(e.message || e)); });
     } else {
       openCat(c.t);
@@ -2906,11 +3027,12 @@
     var text = input.value.trim();
     if (!text && !quotes.length) return;
     var events = [];
-    quotes.forEach(function (q) { events.push({ type: q.type, content: q.content }); });
+    // 消息历史：真人输入在前，引用事件在后；前端渲染时引用仍显示在气泡上方
     if (text) events.push({ type: 'user', content: text });
+    quotes.forEach(function (q) { events.push({ type: q.type, content: q.content }); });
     sendBtn.disabled = true;
     callAction('chat.sendBatch', { events: events })
-      .then(function () { input.value = ''; autosizeInput(); quotes = []; renderQuotes(); toggleRef(false); })
+      .then(function () { input.value = ''; autosizeInput(); quotes = []; quotesExpanded = false; renderQuotes(); toggleRef(false); })
       .catch(function (e) { alert('发送失败: ' + e.message); })
       .finally(function () { sendBtn.disabled = readOnly; });
   }
