@@ -34,7 +34,6 @@ EXPECTED_ROUTES = {
     "chat": [
         ("/api/sessions", "GET", "get_sessions"),
         ("/api/sessions/{session_id}/rename", "PUT", "rename_session_api"),
-        ("/api/sessions/{session_id}/project", "PUT", "move_session_project_api"),
         ("/api/sessions/{session_id}/checkout", "POST", "checkout_session_api"),
         ("/api/sessions/{session_id}", "GET", "get_session_history_api"),
         ("/api/sessions/{session_id}/branches", "GET", "get_session_branches_api"),

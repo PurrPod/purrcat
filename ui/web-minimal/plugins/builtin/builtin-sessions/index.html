@@ -52,7 +52,6 @@
     flex: none; display: flex; align-items: center; gap: 6px;
     height: 26px; padding: 0 4px 0 6px; user-select: none; cursor: pointer;
   }
-  .section-head.drop { background: rgba(47, 111, 219, 0.10); box-shadow: inset 0 0 0 1px rgba(47, 111, 219, 0.45); border-radius: 6px; }
   .section-title {
     font-size: 12px; font-weight: 600; letter-spacing: .02em;
     color: var(--label);
@@ -201,7 +200,6 @@
     cursor: pointer; user-select: none;
   }
   .phead:hover { background: var(--hover); }
-  .phead.drop { background: rgba(47, 111, 219, 0.10); box-shadow: inset 0 0 0 1px rgba(47, 111, 219, 0.45); }
   .pchev {
     flex: none; width: 12px; height: 12px; display: flex; align-items: center; justify-content: center;
     color: var(--dim); transition: transform 0.15s ease;
@@ -255,20 +253,6 @@
   }
   .pcreate.on { display: flex; }
   .section.collapsed .pcreate { display: none; }
-  .mmenu {
-    display: flex; flex-direction: column; gap: 2px;
-    margin: 2px 0 4px 6px; padding: 4px;
-    background: rgba(255, 255, 255, 0.96); border-radius: 8px;
-    box-shadow: 0 6px 18px rgba(15, 17, 21, 0.10);
-  }
-  .mopt {
-    width: 100%; text-align: left; font: inherit; font-size: 12px; color: var(--label-2nd);
-    background: transparent; border: none; border-radius: 5px; padding: 5px 8px; cursor: pointer;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .mopt:hover { background: var(--hover); color: var(--label); }
-  .mopt.on { color: var(--label); font-weight: 600; }
-  .item.dragging { opacity: 0.45; }
 
   /* ---------- 空状态 ---------- */
   .section-empty { padding: 4px 10px 6px; font-size: 11.5px; color: var(--dim); }
@@ -356,7 +340,7 @@
           </button>
         </div>
       </div>
-      <!-- 新建项目：只需命名，MEMORY.md 由 Agent 维护 -->
+      <!-- 新建项目：只需命名，文档库由 Agent 维护 -->
       <div class="pcreate" id="pCreate">
         <input id="pCreateName" class="pf-input" placeholder="项目名称" />
         <div class="pf-err" id="pCreateErr"></div>
@@ -448,16 +432,12 @@
   var reqBusy = {};                                   // req_id -> 是否正在提交裁决
 
   // 项目（会话分类器）本地态
-  var UNGROUPED = '__ungrouped__';                    // 「默认」分组的伪项目 id
   var pCollapsed = {};                                // 分组 id -> 是否折叠
   var pEditing = '';                                  // 正在内联编辑的项目 id
   var pEditingName = '';
   var pDeleting = '';                                 // 正在确认删除的项目 id
   var pDeleteError = '';
   var pCreating = false;                              // 新建项目表单是否展开
-  var moveMenuId = '';                                // 正在展开「移动到项目」菜单的会话 id
-  var dragSessionId = '';                             // 正在拖拽的会话 id
-  var dropTarget = '';                                // 拖拽悬停目标（project_id 或 UNGROUPED）
 
   // 动作图标：与宿主图标集同款线性 SVG（插件自带，不依赖宿主实现）
   var SVG_HEAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
@@ -465,7 +445,6 @@
   var ICON_TRASH = SVG_HEAD + '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
   var ICON_CHEV = SVG_HEAD + '<path d="m6 9 6 6 6-6"/></svg>';
   var ICON_PLUS = SVG_HEAD + '<path d="M12 5v14"/><path d="M5 12h14"/></svg>';
-  var ICON_MOVE = SVG_HEAD + '<path d="M4 20a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2Z"/><path d="M9 13h6"/><path d="m13 10 3 3-3 3"/></svg>';
   var ICON_X = SVG_HEAD + '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
   // 面板底色：与会话历史面板一致的白色；透明度可调
@@ -611,14 +590,7 @@
       });
   }
 
-  function moveSessionTo(sessionId, pid) {
-    moveMenuId = '';
-    callAction('session.moveToProject', { session_id: sessionId, project_id: pid })
-      .then(function () { return load(); })
-      .catch(function () { renderList(); });
-  }
-
-  // 在项目内新建会话：宿主会把该项目 MEMORY.md 的位置与维护约定注入系统提示（仅此路径注入）
+  // 在项目内新建会话：宿主会注入该项目文档库的位置与 git 交接约定（仅此路径注入）
   function newSessionInProject(pid) {
     callAction('sessions.new', { project_id: pid })
       .then(function (res) { if (!handleBusy(res)) load(); })
@@ -628,35 +600,6 @@
   function toggleCollapse(gid) {
     pCollapsed[gid] = !pCollapsed[gid];
     renderList();
-  }
-
-  /* ----- 拖拽归组 ----- */
-  function clearDropHint() {
-    var nodes = listEl.querySelectorAll('.drop');
-    for (var i = 0; i < nodes.length; i++) nodes[i].classList.remove('drop');
-  }
-
-  function attachDropTarget(head, gid) {
-    head.addEventListener('dragover', function (ev) {
-      if (!dragSessionId) return;
-      ev.preventDefault();
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-      dropTarget = gid;
-      head.classList.add('drop');
-    });
-    head.addEventListener('dragleave', function (ev) {
-      if (ev.relatedTarget && head.contains(ev.relatedTarget)) return;
-      if (dropTarget === gid) { dropTarget = ''; head.classList.remove('drop'); }
-    });
-    head.addEventListener('drop', function (ev) {
-      if (!dragSessionId) return;
-      ev.preventDefault();
-      var sid = dragSessionId;
-      dragSessionId = '';
-      dropTarget = '';
-      clearDropHint();
-      moveSessionTo(sid, gid === UNGROUPED ? '' : gid);
-    });
   }
 
   /* ----- 渲染：分组头 ----- */
@@ -745,30 +688,18 @@
     return box;
   }
 
-  /* ----- 渲染：会话行（含移动到项目菜单、拖拽） ----- */
+  /* ----- 渲染：会话行 ----- */
   function renderSessionItem(s) {
     var wrap = document.createElement('div');
     wrap.className = 'sitem';
 
     var card = document.createElement('div');
-    card.className = 'item' + (s.id === activeId ? ' active' : '') + (editingId === s.id ? ' editing' : '') + (dragSessionId === s.id ? ' dragging' : '');
+    card.className = 'item' + (s.id === activeId ? ' active' : '') + (editingId === s.id ? ' editing' : '');
     card.dataset.sid = s.id;
-    card.draggable = editingId !== s.id;
     card.addEventListener('click', function () {
       // 点行内按钮/确认条时不切换会话（由子元素自行 stopPropagation）
       if (s.id === activeId) return;
       switchTo(s.id);
-    });
-    card.addEventListener('dragstart', function (ev) {
-      dragSessionId = s.id;
-      try { ev.dataTransfer.setData('text/plain', s.id); ev.dataTransfer.effectAllowed = 'move'; } catch (_) {}
-      card.classList.add('dragging');
-    });
-    card.addEventListener('dragend', function () {
-      dragSessionId = '';
-      dropTarget = '';
-      clearDropHint();
-      card.classList.remove('dragging');
     });
 
     // 删除确认态：整张卡片换成「删除「名称」？[删除][取消]」
@@ -819,40 +750,15 @@
     var acts = document.createElement('div');
     acts.className = 'item-acts';
     acts.appendChild(iconButton('', '重命名', ICON_PENCIL, function () {
-      editingId = s.id; editingVal = s.alias || ''; confirmingId = ''; moveMenuId = ''; renderList();
-    }));
-    acts.appendChild(iconButton('', '移动到项目', ICON_MOVE, function () {
-      moveMenuId = moveMenuId === s.id ? '' : s.id;
-      editingId = ''; confirmingId = ''; renderList();
+      editingId = s.id; editingVal = s.alias || ''; confirmingId = ''; renderList();
     }));
     acts.appendChild(iconButton('danger', '删除', ICON_TRASH, function () {
-      confirmingId = s.id; editingId = ''; moveMenuId = ''; renderList();
+      confirmingId = s.id; editingId = ''; renderList();
     }));
 
     card.appendChild(text);
     card.appendChild(acts);
     wrap.appendChild(card);
-
-    // 移动到项目：行内展开菜单（不弹出浮层，避免窄侧栏里被裁切）
-    if (moveMenuId === s.id) {
-      var menu = document.createElement('div');
-      menu.className = 'mmenu';
-      menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
-      var cur = sessionGroupId(s);
-      var options = [{ id: '', name: '默认' }].concat(projects.map(function (p) {
-        return { id: p.id, name: p.name || p.id };
-      }));
-      options.forEach(function (o) {
-        var opt = document.createElement('button');
-        opt.type = 'button';
-        opt.className = 'mopt' + (cur === o.id ? ' on' : '');
-        opt.textContent = (cur === o.id ? '✓ ' : '') + o.name;
-        opt.title = o.name;
-        opt.addEventListener('click', function (ev) { ev.stopPropagation(); moveSessionTo(s.id, o.id); });
-        menu.appendChild(opt);
-      });
-      wrap.appendChild(menu);
-    }
     return wrap;
   }
 
@@ -874,7 +780,6 @@
       editing: pEditing === pid,
       confirming: pDeleting === pid,
     });
-    attachDropTarget(head, pid);
     head._acts.appendChild(projectIcon('', '在此项目中新建会话', ICON_PLUS, function () { newSessionInProject(pid); }));
     head._acts.appendChild(projectIcon('', '重命名项目', ICON_PENCIL, function () { openProjectEdit(p); }));
     head._acts.appendChild(projectIcon('danger', '删除项目', ICON_TRASH, function () {
@@ -1214,7 +1119,6 @@
       // 刷新后清掉指向已消失会话/项目的编辑、确认、菜单态
       if (editingId && !findSession(editingId)) editingId = '';
       if (confirmingId && !findSession(confirmingId)) confirmingId = '';
-      if (moveMenuId && !findSession(moveMenuId)) moveMenuId = '';
       if (pEditing && !findProject(pEditing)) pEditing = '';
       if (pDeleting && !findProject(pDeleting)) pDeleting = '';
       renderList();
@@ -1328,9 +1232,6 @@
     defOpen = !defOpen;
     applySections();
   });
-
-  // 会话可拖回默认
-  attachDropTarget(document.getElementById('defaultHead'), UNGROUPED);
 
   applySections();
 

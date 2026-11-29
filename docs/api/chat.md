@@ -45,10 +45,10 @@ curl 'http://127.0.0.1:8000/api/sessions'
 | --- | --- | --- | --- | --- |
 | `alias` | body | string | 否 | 会话别名，默认 `New Session` |
 | `paradigm` | body | string | 否 | `paradigms/` 下的文件名（不带 `.yaml`）；为空则用默认 `PARADIGM.yaml` |
-| `project_id` | body | string | 否 | 项目 id；非空时把该项目 `MEMORY.md` 的路径与维护约定注入系统提示，并写入会话归属 |
+| `project_id` | body | string | 否 | 项目 id；非空时把该项目文档库的位置与 git 交接约定注入系统提示，并写入会话归属 |
 | `draft` | body | boolean | 否 | `true` 时先落盘一个空会话并标记 `draft`，系统提示词延迟到首条消息到达时构建；默认 `false`（立即构建） |
 
-> 项目记忆**只在新建时**注入一次（只给 `MEMORY.md` 的路径与维护约定，不注入正文）。把已有会话移入项目（见下方 `PUT /api/sessions/{session_id}/project`）不会改写其系统提示。
+> 项目文档库信息**只在新建时**注入一次（只给仓库位置与 git 交接约定，不注入正文）。会话归属在创建时确定，之后不提供更改归属的接口。
 >
 > `draft: true` 的会话在首条有效消息（输入框、ACP、sensor 等）到达时构建一次系统提示词，随后清除 `draft`；hook 无输出时同样视为完成。
 
@@ -194,33 +194,6 @@ curl 'http://127.0.0.1:8000/api/sessions/session_xxx/status'
 
 ```bash
 curl -X PUT 'http://127.0.0.1:8000/api/sessions/session_xxx/rename' -H 'Content-Type: application/json' -d '{"alias":"新名字"}'
-```
-
----
-
-## PUT `/api/sessions/{session_id}/project`
-
-把会话归入某个项目，或移回「未分类」。仅改归属，不改写会话既有系统提示。
-
-**请求**
-
-| 参数 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| `session_id` | path | string | 是 | 会话 id（须以 `session_` 开头） |
-| `project_id` | body | string | 否 | 目标项目 id；空串表示移回「未分类」 |
-
-**响应**
-
-```json
-{ "status": "ok", "project_id": "project_xxx" }
-```
-
-会话不存在或项目不存在时返回 `404`；`session_id` 非法时返回 `400`。
-
-**示例**
-
-```bash
-curl -X PUT 'http://127.0.0.1:8000/api/sessions/session_xxx/project' -H 'Content-Type: application/json' -d '{"project_id":"project_xxx"}'
 ```
 
 ---

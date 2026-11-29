@@ -325,8 +325,9 @@ class SessionStore:
 
     @classmethod
     def set_session_project(cls, session_id, project_id=None):
-        """把会话归入项目；project_id 为 None/空表示回到「未分类」。
+        """写入会话的项目归属；project_id 为 None/空表示「未分类」。
 
+        仅供项目删除等内部流程使用：会话创建后不再支持用户侧改归属。
         只改归属，不动 updated_at，避免把老会话顶到列表最前面。
         """
         if not is_session_id(session_id):

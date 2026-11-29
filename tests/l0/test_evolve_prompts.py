@@ -40,7 +40,7 @@ def test_guide_outputs_are_byte_identical():
     )
     assert _sha(
         generate_ui_plugin_guide("demo", "Demo", "panel", "D:/vm/ui-plugin/demo")
-    ) == ("153a4d502aba000489ea85283546f64eb131806717d7f7009d15949341a09756")
+    ) == ("216248324a0d4e510ecc6739499cef9a2ab9fa0bb3f7b0f10cddf8916fe1332a")
 
 
 def test_goal_is_injected_into_every_guide():

@@ -450,33 +450,6 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 | 200 | Successful Response | - |
 | 422 | Validation Error | HTTPValidationError |
 
-### `PUT /api/sessions/{session_id}/project`
-
-**标题**：Move Session Project Api
-
-把会话归入某个项目；project_id 为空表示移回「未分类」。
-
-#### 参数
-
-| 名称 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| session_id | path | string | 是 |  |
-
-#### 请求体
-
-**Schema**：`MoveSessionProjectReq`
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| project_id | string | 否 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-| 422 | Validation Error | HTTPValidationError |
-
 ### `PUT /api/sessions/{session_id}/rename`
 
 **标题**：Rename Session Api
@@ -1935,7 +1908,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 **标题**：Create Project Api
 
-新建项目：创建项目文件夹与 MEMORY.md（仅写入自身位置），并写入索引。
+新建项目：在 agent_vm/project_memory 下创建文档库 git 仓库，并写入索引。
 
 #### 请求体
 

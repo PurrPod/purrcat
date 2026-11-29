@@ -150,13 +150,12 @@ window.parent.postMessage({ type: 'callAction', id: id, actionId: 'state.get', p
 | `chat.interrupt` | `{session_id?}` | 后端 `/api/chat/interrupt` 的 JSON body |
 | `chat.traceToSkill` | `{session_id?, name, goal, is_upgrade?}` | `{status:"ok"}`（`name` / `goal` 为空会抛错） |
 | `sessions.list` | 无 | 会话数组（含 `project_id`，空串表示未分类） |
-| `sessions.new` | `{project_id?}` | `{status:"ok", draft:true}`；Agent 忙碌时 `{status:"busy"}`（不新建）；`project_id` 非空时在该项目内新建并注入该项目 `MEMORY.md` 的路径与维护约定 |
+| `sessions.new` | `{project_id?}` | `{status:"ok", draft:true}`；Agent 忙碌时 `{status:"busy"}`（不新建）；`project_id` 非空时在该项目内新建并注入该项目文档库的位置与 git 交接约定 |
 | `session.switch` | `{session_id}` | `{status:"ok"}`；忙碌且切到别的会话时 `{status:"busy"}` |
 | `session.rename` | `{session_id, alias}` | `{status:"ok", alias}` |
 | `session.delete` | `{session_id}` | `{status:"ok"}` |
 | `session.branch` | `{session_id?, alias?}` | 后端返回的会话对象（含 `id`）；忙碌时 `{status:"busy"}` |
-| `session.moveToProject` | `{session_id, project_id}` | `{status:"ok", project_id}`；`project_id` 为空表示移回未分类 |
-| `projects.list` | 无 | 项目数组（含 `session_count`、`memory_path`） |
+| `projects.list` | 无 | 项目数组（含 `session_count`、`repo_path`） |
 | `projects.create` | `{name}` | 后端创建的项目对象 |
 | `projects.update` | `{project_id, name?}` | 后端返回的项目对象 |
 | `projects.delete` | `{project_id, delete_sessions?}` | `{status:"ok", deleted_sessions}` |

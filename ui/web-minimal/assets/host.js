@@ -6498,23 +6498,6 @@
         broadcastSessions("conversation.updated", { session_id: groupState.activeSessionId });
         return data;
       }
-      // 会话归入/移出项目（空 project_id = 移回未分类）；不改写会话系统提示
-      case "session.moveToProject": {
-        const sid = String(payload.session_id || "");
-        const pid = String(payload.project_id || "");
-        if (!sid) throw new Error("\u7F3A\u5C11 session_id");
-        const res = await fetch("/api/sessions/" + encodeURIComponent(sid) + "/project", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ project_id: pid })
-        });
-        if (!res.ok) throw new Error(await apiErrorMessage(res, "\u79FB\u52A8\u4F1A\u8BDD\u5931\u8D25"));
-        const data = await res.json();
-        await refreshSessions();
-        broadcast("sidebar", "projects.updated", { project_id: pid });
-        broadcastSessions("conversation.updated", { session_id: groupState.activeSessionId });
-        return data;
-      }
       // 待审批队列：对齐后端 GET /api/requests（主进程会在轮询时顺带 kick skill/sensor 免审测试）
       case "requests.list": {
         const list = await (await fetch("/api/requests")).json();
