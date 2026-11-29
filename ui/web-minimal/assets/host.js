@@ -4075,80 +4075,119 @@
   function cfgFor(p) {
     return Object.assign({}, configByPlugin[p.id] || {});
   }
+  var pluginArea = "all";
+  var pluginQuery = "";
+  function pluginAreaKeys() {
+    const keys = [];
+    UI_GROUPS.forEach(function(g) {
+      if (tileMode() && g.area === "panel-container") return;
+      keys.push(g.area);
+    });
+    return keys;
+  }
   function renderPluginsTab(main) {
     settingsPageHead(main, "plugins", function() {
       reloadManifest().then(function() {
         renderSettings();
       });
     });
-    cfgToolbar(main, "plugins", function(m) {
-      m.innerHTML = "";
-      renderPluginsTab(m);
-    });
-    if ((cfgState.mode["plugins"] || "cards") === "json") {
-      renderWebminJson(main);
-      return;
+    const keys = pluginAreaKeys();
+    if (pluginArea !== "all" && keys.indexOf(pluginArea) < 0) pluginArea = "all";
+    const bar = HOST.document.createElement("div");
+    bar.className = "plugin-area-bar";
+    const tabs = HOST.document.createElement("div");
+    tabs.className = "plugin-area-tabs";
+    bar.appendChild(tabs);
+    const search = HOST.document.createElement("div");
+    search.className = "plugin-search";
+    search.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
+    const inp = HOST.document.createElement("input");
+    inp.type = "search";
+    inp.placeholder = "\u641C\u7D22\u63D2\u4EF6\u8BBE\u7F6E";
+    inp.value = pluginQuery;
+    search.appendChild(inp);
+    bar.appendChild(search);
+    main.appendChild(bar);
+    const content = HOST.document.createElement("div");
+    main.appendChild(content);
+    function syncTabs() {
+      tabs.querySelectorAll(".plugin-area-tab").forEach(function(el) {
+        el.classList.toggle("active", el.dataset.area === pluginArea && !pluginQuery);
+      });
     }
+    function draw() {
+      content.innerHTML = "";
+      if (pluginQuery) {
+        renderPluginSearch(content);
+        return;
+      }
+      if (pluginArea === "all") {
+        keys.forEach(function(key) {
+          const grp2 = UI_GROUPS.find(function(g) {
+            return g.area === key;
+          });
+          if (grp2) renderPluginGroup(content, grp2);
+        });
+        return;
+      }
+      const grp = UI_GROUPS.find(function(g) {
+        return g.area === pluginArea;
+      });
+      if (grp) renderPluginGroup(content, grp);
+    }
+    ["all"].concat(keys).forEach(function(key) {
+      const btn = HOST.document.createElement("button");
+      btn.className = "plugin-area-tab";
+      btn.dataset.area = key;
+      btn.textContent = key === "all" ? "\u5168\u90E8" : AREA_LABEL[key] || key;
+      btn.addEventListener("click", function() {
+        pluginArea = key;
+        pluginQuery = "";
+        inp.value = "";
+        syncTabs();
+        draw();
+      });
+      tabs.appendChild(btn);
+    });
+    inp.addEventListener("input", function() {
+      pluginQuery = inp.value.trim();
+      syncTabs();
+      draw();
+    });
+    syncTabs();
+    draw();
+  }
+  function renderPluginSearch(main) {
+    const q = pluginQuery.toLowerCase();
+    let total = 0;
     UI_GROUPS.forEach(function(grp) {
       if (tileMode() && grp.area === "panel-container") return;
-      renderPluginGroup(main, grp);
-    });
-  }
-  function renderWebminJson(main) {
-    const tip = HOST.document.createElement("div");
-    tip.className = "cfg-tip";
-    tip.textContent = "\u6781\u7B80 UI \u5BBF\u4E3B\u914D\u7F6E\uFF1Aplugins=\u5404\u63D2\u4EF6\u914D\u7F6E \xB7 rail=\u56FE\u6807\u680F\u72B6\u6001 \xB7 active=\u5355\u4F8B\u69FD\u9009\u4E2D\u9879\u3002\u4FDD\u5B58\u540E\u7ACB\u5373\u751F\u6548\u5E76\u91CD\u5EFA\u754C\u9762\u3002";
-    main.appendChild(tip);
-    const tx = HOST.document.createElement("textarea");
-    tx.className = "settings-json";
-    tx.spellcheck = false;
-    tx.placeholder = "\u8BFB\u53D6\u914D\u7F6E\u2026";
-    main.appendChild(tx);
-    const status = HOST.document.createElement("span");
-    status.className = "p-tag";
-    fetch("/api/webmin/config").then(function(r) {
-      return r.json();
-    }).then(function(cfg) {
-      tx.value = JSON.stringify(cfg, null, 2);
-      status.textContent = "\u5DF2\u52A0\u8F7D";
-    }).catch(function() {
-      status.textContent = "\u52A0\u8F7D\u5931\u8D25";
-    });
-    const bar = HOST.document.createElement("div");
-    bar.className = "settings-actions";
-    const save = HOST.document.createElement("button");
-    save.className = "btn cfg-save";
-    save.textContent = "\u4FDD\u5B58\u5E76\u5E94\u7528";
-    save.addEventListener("click", function() {
-      let obj;
-      try {
-        obj = JSON.parse(tx.value);
-      } catch (e) {
-        HOST.alert("JSON \u89E3\u6790\u5931\u8D25\uFF1A" + e.message);
-        return;
-      }
-      if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
-        HOST.alert("\u9876\u5C42\u5FC5\u987B\u662F JSON \u5BF9\u8C61");
-        return;
-      }
-      save.disabled = true;
-      status.textContent = "\u4FDD\u5B58\u4E2D\u2026";
-      fetch("/api/webmin/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj) }).then(function(r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-      }).then(function() {
-        return reloadManifest();
-      }).then(function() {
-        status.textContent = "\u5DF2\u4FDD\u5B58\u5E76\u5E94\u7528";
-        renderSettings();
-      }).catch(function(e) {
-        save.disabled = false;
-        status.textContent = "\u4FDD\u5B58\u5931\u8D25";
-        HOST.alert("\u4FDD\u5B58\u5931\u8D25\uFF1A" + (e && e.message || ""));
+      const areaName = (AREA_LABEL[grp.area] || grp.area).toLowerCase();
+      const areaHit = areaName.indexOf(q) >= 0;
+      const list = groupState.plugins.filter(function(p) {
+        if (((p.slotDef || {}).area || "") !== grp.area) return false;
+        if (areaHit) return true;
+        return (p.name || "").toLowerCase().indexOf(q) >= 0 || p.id.toLowerCase().indexOf(q) >= 0;
       });
+      if (!list.length) return;
+      const group = HOST.document.createElement("div");
+      group.className = "settings-group";
+      const gt = HOST.document.createElement("div");
+      gt.className = "settings-group-title";
+      gt.textContent = (AREA_LABEL[grp.area] || grp.area) + " \xB7 " + list.length;
+      group.appendChild(gt);
+      list.forEach(function(p) {
+        renderPluginCard(group, p, cfgFor(p));
+      });
+      main.appendChild(group);
+      total += list.length;
     });
-    bar.appendChild(save);
-    bar.appendChild(status);
-    main.appendChild(bar);
+    if (!total) {
+      const none = HOST.document.createElement("div");
+      none.className = "cfg-tip";
+      none.textContent = "\u6CA1\u6709\u627E\u5230\u5339\u914D\u7684\u63D2\u4EF6\u8BBE\u7F6E";
+      main.appendChild(none);
+    }
   }
   function renderSoulEditor(main) {
     const tip = HOST.document.createElement("div");

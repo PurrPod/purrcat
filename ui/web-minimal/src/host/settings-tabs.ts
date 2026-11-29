@@ -1,7 +1,7 @@
 // 设置面板导航与插件总览（抽屉、启停、区域分组）
 import { PANEL_CONTAINER_ID } from './areas.js';
 import { callAction, syncNativeCover } from './bus.js';
-import { cfgState, cfgToolbar, renderConfigSection, settingsPageHead } from './config-center.js';
+import { renderConfigSection, settingsPageHead } from './config-center.js';
 import { activeRow, panelWindowKey, tileMode } from './layout.js';
 import { reloadManifest } from './manifest.js';
 import { refreshFixedSlot } from './mount.js';
@@ -89,20 +89,117 @@ import type { PluginDescriptor } from './types.js';
   ];
   export function cfgFor(p: PluginDescriptor): Record<string, any> { return Object.assign({}, configByPlugin[p.id] || {}); }
 
+  // UI 插件页内：按位置切换 + 搜索（仅影响该页，不动左侧主导航）
+  export let pluginArea = 'all';
+  export let pluginQuery = '';
+  function pluginAreaKeys(): string[] {
+    const keys: string[] = [];
+    UI_GROUPS.forEach(function (g) {
+      // 平铺模式没有面板容器实体，设置里也不再提供该区域
+      if (tileMode() && g.area === 'panel-container') return;
+      keys.push(g.area);
+    });
+    return keys;
+  }
+
   export function renderPluginsTab(main: HTMLElement) {
     settingsPageHead(main, 'plugins', function () {
       reloadManifest().then(function () { renderSettings(); });
     });
-    cfgToolbar(main, 'plugins', function (m: HTMLElement) { m.innerHTML = ''; renderPluginsTab(m); });
-    if ((cfgState.mode['plugins'] || 'cards') === 'json') {
-      renderWebminJson(main);
-      return;
+    const keys = pluginAreaKeys();
+    if (pluginArea !== 'all' && keys.indexOf(pluginArea) < 0) pluginArea = 'all';
+
+    const bar = HOST.document.createElement('div');
+    bar.className = 'plugin-area-bar';
+    const tabs = HOST.document.createElement('div');
+    tabs.className = 'plugin-area-tabs';
+    bar.appendChild(tabs);
+    const search = HOST.document.createElement('div');
+    search.className = 'plugin-search';
+    search.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
+    const inp = HOST.document.createElement('input');
+    inp.type = 'search';
+    inp.placeholder = '搜索插件设置';
+    inp.value = pluginQuery;
+    search.appendChild(inp);
+    bar.appendChild(search);
+    main.appendChild(bar);
+
+    const content = HOST.document.createElement('div');
+    main.appendChild(content);
+
+    function syncTabs() {
+      tabs.querySelectorAll('.plugin-area-tab').forEach(function (el) {
+        el.classList.toggle('active', (el as HTMLElement).dataset.area === pluginArea && !pluginQuery);
+      });
     }
-    UI_GROUPS.forEach(function (grp) {
-      // 平铺模式没有面板容器实体，设置里也不再提供该区域
-      if (tileMode() && grp.area === 'panel-container') return;
-      renderPluginGroup(main, grp);
+    function draw() {
+      content.innerHTML = '';
+      if (pluginQuery) { renderPluginSearch(content); return; }
+      if (pluginArea === 'all') {
+        keys.forEach(function (key) {
+          const grp = UI_GROUPS.find(function (g) { return g.area === key; });
+          if (grp) renderPluginGroup(content, grp);
+        });
+        return;
+      }
+      const grp = UI_GROUPS.find(function (g) { return g.area === pluginArea; });
+      if (grp) renderPluginGroup(content, grp);
+    }
+
+    ['all'].concat(keys).forEach(function (key) {
+      const btn = HOST.document.createElement('button');
+      btn.className = 'plugin-area-tab';
+      btn.dataset.area = key;
+      btn.textContent = key === 'all' ? '全部' : (AREA_LABEL[key] || key);
+      btn.addEventListener('click', function () {
+        pluginArea = key;
+        pluginQuery = '';
+        inp.value = '';
+        syncTabs();
+        draw();
+      });
+      tabs.appendChild(btn);
     });
+    inp.addEventListener('input', function () {
+      pluginQuery = inp.value.trim();
+      syncTabs();
+      draw();
+    });
+    syncTabs();
+    draw();
+  }
+
+  // 搜索结果：按位置分组展示命中的插件卡片
+  function renderPluginSearch(main: HTMLElement) {
+    const q = pluginQuery.toLowerCase();
+    let total = 0;
+    UI_GROUPS.forEach(function (grp) {
+      if (tileMode() && grp.area === 'panel-container') return;
+      const areaName = (AREA_LABEL[grp.area] || grp.area).toLowerCase();
+      const areaHit = areaName.indexOf(q) >= 0;
+      const list = groupState.plugins.filter(function (p) {
+        if (((p.slotDef || {}).area || '') !== grp.area) return false;
+        if (areaHit) return true;
+        return (p.name || '').toLowerCase().indexOf(q) >= 0 || p.id.toLowerCase().indexOf(q) >= 0;
+      });
+      if (!list.length) return;
+      const group = HOST.document.createElement('div');
+      group.className = 'settings-group';
+      const gt = HOST.document.createElement('div');
+      gt.className = 'settings-group-title';
+      gt.textContent = (AREA_LABEL[grp.area] || grp.area) + ' · ' + list.length;
+      group.appendChild(gt);
+      list.forEach(function (p) { renderPluginCard(group, p, cfgFor(p)); });
+      main.appendChild(group);
+      total += list.length;
+    });
+    if (!total) {
+      const none = HOST.document.createElement('div');
+      none.className = 'cfg-tip';
+      none.textContent = '没有找到匹配的插件设置';
+      main.appendChild(none);
+    }
   }
 
   // 整份宿主配置的 JSON 编辑（GET/PUT /api/webmin/config，保存后重建界面立即生效）

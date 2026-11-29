@@ -462,6 +462,56 @@ body.settings-open .wm-modal-wrap { display: none !important; }
 .settings-main { flex: 1; overflow-y: auto; padding: 28px 40px 48px; min-width: 0; }
 .settings-main > * { max-width: 1040px; margin-inline: auto; }
 
+/* UI 插件页内：按位置横向切换 + 右侧搜索框 */
+.plugin-area-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.plugin-area-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.plugin-area-tabs::-webkit-scrollbar { display: none; }
+.plugin-area-tab {
+  flex: none;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wm-label-2nd);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.plugin-area-tab:hover { background: var(--wm-bg-hover); color: var(--wm-label); }
+.plugin-area-tab.active { background: var(--wm-bg-active); color: var(--wm-ink); font-weight: 600; }
+.plugin-search {
+  flex: none;
+  width: 210px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--wm-border);
+  border-radius: 8px;
+  background: var(--wm-bg-base);
+  color: var(--wm-label-dim);
+}
+.plugin-search svg { width: 14px; height: 14px; flex: none; }
+.plugin-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--wm-ink);
+  font-size: 13px;
+  font-family: inherit;
+}
+
 /* slot 竖排分组（UI 插件二级分类） */
 .settings-group { margin-bottom: 20px; }
 .settings-group-title {
