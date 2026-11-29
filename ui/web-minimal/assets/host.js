@@ -6070,6 +6070,7 @@
   // ui/web-minimal/src/host/links.ts
   var pendingBrowserUrl = null;
   var pendingPreviewFile = null;
+  var pendingPreviewFolder = null;
   function browserPanel() {
     const st = panelState;
     if (st) return st.plugins.find((x) => (x.p || {}).openUrl) || null;
@@ -6133,7 +6134,7 @@
     }, PREVIEW_RETRY_MS);
   }
   function deliverPendingPreviewFile() {
-    if (!pendingPreviewFile) return;
+    if (!pendingPreviewFile && !pendingPreviewFolder) return;
     const hit = filePreviewPanel();
     if (!hit) {
       schedulePreviewRetry();
@@ -6152,14 +6153,19 @@
       schedulePreviewRetry();
       return;
     }
-    const path = pendingPreviewFile;
+    const folder = pendingPreviewFolder;
+    const path = folder || pendingPreviewFile;
     pendingPreviewFile = null;
+    pendingPreviewFolder = null;
     previewRetryCount = 0;
     if (previewRetryTimer !== null) {
       window.clearTimeout(previewRetryTimer);
       previewRetryTimer = null;
     }
-    target.postMessage({ type: "event", event: "preview.openFile", data: { path } }, "*");
+    target.postMessage(
+      { type: "event", event: folder ? "preview.openFolder" : "preview.openFile", data: { path } },
+      "*"
+    );
   }
   function takePendingPreviewFile() {
     const path = pendingPreviewFile || "";
@@ -6171,20 +6177,46 @@
     }
     return path;
   }
-  function openFileInPreviewPanel(path) {
+  function takePendingPreviewFolder() {
+    const path = pendingPreviewFolder || "";
+    pendingPreviewFolder = null;
+    return path;
+  }
+  async function openFileInPreviewPanel(path) {
     const p = String(path || "").trim();
     if (!p) return { status: "noop" };
-    if (/\.html?$/i.test(p)) {
-      const url = new URL("/api/filesystem/preview?path=" + encodeURIComponent(p), location.origin).href;
-      return openUrlInBrowserPanel(url);
+    let real = p;
+    let isDir = false;
+    try {
+      const res = await fetch("/api/filesystem/stat?path=" + encodeURIComponent(p), { cache: "no-store" });
+      if (res.ok) {
+        const info = await res.json();
+        real = info && info.real_path || p;
+        isDir = !!(info && info.is_dir);
+      }
+    } catch (_) {
     }
     const hit = filePreviewPanel();
+    if (isDir) {
+      if (!hit) return { status: "noop" };
+      openPanelTab(hit.p.id);
+      pendingPreviewFolder = real;
+      pendingPreviewFile = null;
+      previewRetryCount = 0;
+      deliverPendingPreviewFile();
+      return { status: "ok", folder: real };
+    }
+    if (/\.html?$/i.test(real)) {
+      const url = new URL("/api/filesystem/preview?path=" + encodeURIComponent(real), location.origin).href;
+      return openUrlInBrowserPanel(url);
+    }
     if (!hit) {
-      const url = new URL("/api/filesystem/preview?path=" + encodeURIComponent(p), location.origin).href;
+      const url = new URL("/api/filesystem/preview?path=" + encodeURIComponent(real), location.origin).href;
       return openUrlInBrowserPanel(url);
     }
     openPanelTab(hit.p.id);
-    pendingPreviewFile = p;
+    pendingPreviewFile = real;
+    pendingPreviewFolder = null;
     previewRetryCount = 0;
     deliverPendingPreviewFile();
     return { status: "ok" };
@@ -6826,6 +6858,8 @@
       // 插件加载完成/重新挂载后主动取一次待预览文件，避免事件投递早于监听器
       case "preview.takePendingFile":
         return { path: takePendingPreviewFile() };
+      case "preview.takePendingFolder":
+        return { path: takePendingPreviewFolder() };
       // 草稿态下选择 Agent Loop（范式）：仅记录在宿主，待首条消息建会话时生效。
       // 与 session.* 系列同属宿主对外契约，插件无需感知彼此即可热插拔。
       case "session.setDraftParadigm": {

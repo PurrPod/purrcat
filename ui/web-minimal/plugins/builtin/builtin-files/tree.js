@@ -291,6 +291,17 @@
     if (onOpen) onOpen(node.path);
   }
 
+  // 聊天里的目录链接：展开侧栏、把它设成唯一项目并切到资源管理器，
+  // 同时在文件管理器网格里同步该目录，方便稍后切回网格视图。
+  function openFolder(rawPath) {
+    var p = normalizePath(rawPath);
+    if (!p) return;
+    setCollapsed(false);
+    addRoot(p);
+    setMode('tree');
+    if (window.FileManager) window.FileManager.navigate(p, false);
+  }
+
   function addRoot(dirPath) {
     var p = normalizePath(dirPath);
     if (!p) return null;
@@ -485,6 +496,7 @@
       setMode(saved);
     },
     addRoot: addRoot,
+    openFolder: openFolder,
     // 面板过窄时收起侧栏，保证右侧预览可见（仅视觉收起，不动树数据）
     ensurePreviewVisible: function () {
       if (appEl.clientWidth && appEl.clientWidth < 480) setCollapsed(true);

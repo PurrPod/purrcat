@@ -380,7 +380,7 @@ window.parent.postMessage(
 | 容器（float／modal 插件） | `slot.move`、`slot.close`、`slot.hide` |
 | 插件自身 | `plugin.delete`、`plugin.rpc`（`{plugin_id, handler, payload}`） |
 | 内置浏览器（仅 Electron 主窗口） | `browser.available`、`browser.newTab`、`browser.closeTab`、`browser.closeAll`、`browser.navigate`、`browser.reload`、`browser.goBack`、`browser.goForward`、`browser.bounds`、`browser.hide`、`browser.locate`、`browser.pickStart`、`browser.pickEnd`、`browser.pickElement`、`browser.openExternal`、`browser.openUrl` |
-| 文件打开 | `preview.openFile`（`{path}`，交给声明 `filePreview` 的面板插件，并在其目录树中定位） |
+| 文件打开 | `preview.openFile`（`{path}`，先经 `/api/filesystem/stat` 完成沙盒映射并判定目录/文件：目录在面板插件里展开文件夹，文件只在右侧预览） |
 | 其它 | `state.get`、`session.setDraftParadigm`、`branch.select` |
 
 ### 约束

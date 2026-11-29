@@ -86,18 +86,18 @@ curl 'http://127.0.0.1:8000/api/filesystem/read?path=/agent_vm/README.md'
 
 ## GET `/api/filesystem/stat`
 
-返回文件元信息（大小）。
+返回路径元信息：大小、是否目录，以及沙盒路径映射后的宿主机真实路径。前端据此区分文件夹与文件（不能靠扩展名判断，`Dockerfile` 这类无后缀文件仍是文件）。
 
 **请求**
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| `path` | query | string | 是 | 目标文件路径 |
+| `path` | query | string | 是 | 目标路径（文件或目录，支持沙盒路径） |
 
 **响应**
 
 ```json
-{ "size": 2048 }
+{ "size": 2048, "is_dir": false, "real_path": "D:\\cat-in-cup\\agent_vm\\main.py" }
 ```
 
 异常时返回 `400`。
@@ -292,7 +292,7 @@ curl 'http://127.0.0.1:8000/api/filesystem/diffs'
 
 ## GET `/api/filesystem/resolve`
 
-返回沙盒/相对路径对应的宿主机真实绝对路径，供前端构造 `file://` URL 在内置浏览器中打开本地文件。
+返回沙盒/相对路径对应的宿主机真实绝对路径，供前端构造 `file://` URL 或在资源管理器中打开本地路径（文件与目录都支持）。
 
 **请求**
 
@@ -306,7 +306,7 @@ curl 'http://127.0.0.1:8000/api/filesystem/diffs'
 { "real_path": "D:\\cat-in-cup\\agent_vm\\index.html" }
 ```
 
-目标不是文件时返回 `404`；其它异常返回 `400`。
+目标不存在时返回 `404`；其它异常返回 `400`。
 
 **示例**
 

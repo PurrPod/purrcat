@@ -206,8 +206,9 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `browser.pickElement` | `{tabId, x, y}` | 元素语义信息（`outerHTML` / `innerText` / `attributes` / `cssSelector` / `rect`）；不可用 → `null` |
 | `browser.openExternal` | `{url}` | `{status:"ok"}`（系统浏览器打开） |
 | `browser.openUrl` | `{url}` | 统一链接路由结果（http → 内置浏览器） |
-| `preview.openFile` | `{path}` | `{status:"ok"}`（交给声明 `filePreview` 的面板插件；缺省时退回内置浏览器） |
+| `preview.openFile` | `{path}` | `{status:"ok"}`（先经 `/api/filesystem/stat` 映射沙盒路径并判定类型；目录→`preview.openFolder`，文件→交给声明 `filePreview` 的面板插件） |
 | `preview.takePendingFile` | `{}` | `{path}`（取走并清空待预览文件，供插件挂载后补取） |
+| `preview.takePendingFolder` | `{}` | `{path}`（取走并清空待打开文件夹，供插件挂载后补取） |
 
 > 文件管理插件的文件行支持拖拽到聊天输入框：drag payload 使用 `application/x-purrcat-file`（JSON：`{path,name,isDir}`），聊天插件读取后以 `file-quote` 引用入输入区。
 
@@ -233,6 +234,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `config.updated` | 插件配置被更新 | `{ plugin_id, config }` | `settings` |
 | `browser.openUrl` | 请求在浏览器打开某链接 | `{ url }` | 命中槽 |
 | `preview.openFile` | 请求预览本地文件 | `{ path }` | 命中槽 |
+| `preview.openFolder` | 请求在资源管理器中打开本地文件夹 | `{ path }` | 命中槽 |
 | `conversation.local` | 本会话消息流本地即时插入 | `{ session_id, events }` | `session` / `sidebar` |
 | `conversation.updated` | 本会话消息流发生变化 | `{ session_id }` | `session` / `sidebar` |
 | `projects.updated` | 项目增删改或会话归属变化 | `{ project_id }` | `sidebar` |

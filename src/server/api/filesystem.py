@@ -124,11 +124,18 @@ def read_file(path: str):
 
 @router.get("/stat")
 def stat_file(path: str):
-    """文件元信息（大小），IDE 大文件拦截用"""
+    """文件元信息：大小、是否目录，以及沙盒路径映射后的宿主机真实路径。
+
+    前端据此区分文件夹与文件（不能靠扩展名猜：Dockerfile / Makefile 没有后缀）。
+    """
     try:
-        resolved = convert_sandbox_path(path)
+        resolved = _resolve_preview_path(path)
         st = os.stat(resolved)
-        return {"size": st.st_size}
+        return {
+            "size": st.st_size,
+            "is_dir": os.path.isdir(resolved),
+            "real_path": resolved,
+        }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -280,11 +287,11 @@ def _resolve_preview_path(path: str) -> str:
 
     # 路径回退：Agent 有时输出的路径漏掉了 agent_vm 沙盒层
     # 如果原始路径找不到，且路径不含 agent_vm，尝试在 agent_vm 下查找
-    if not os.path.exists(resolved_path) or not os.path.isfile(resolved_path):
+    if not os.path.exists(resolved_path):
         fallback_rel = agent_vm_fallback_relative(path)
         if fallback_rel:
             fallback = convert_sandbox_path(fallback_rel)
-            if os.path.exists(fallback) and os.path.isfile(fallback):
+            if os.path.exists(fallback):
                 resolved_path = fallback
 
     return resolved_path
@@ -299,8 +306,9 @@ def resolve_path(path: str):
     """
     try:
         resolved = _resolve_preview_path(path)
-        if not os.path.isfile(resolved):
-            raise HTTPException(status_code=404, detail=f"File not found: {path}")
+        # 文件夹同样需要映射（聊天里的目录链接要回到资源管理器打开）
+        if not os.path.exists(resolved):
+            raise HTTPException(status_code=404, detail=f"Path not found: {path}")
         return {"real_path": resolved}
     except HTTPException:
         raise

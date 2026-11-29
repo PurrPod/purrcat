@@ -23,6 +23,7 @@ interface PanelStateView {
 
 export let pendingBrowserUrl: string | null = null;   // 待打开的内置浏览器链接（由动作分发/链接路由写入）
 export let pendingPreviewFile: string | null = null;  // 待打开的本地文件（交给声明 filePreview 的面板插件）
+export let pendingPreviewFolder: string | null = null;  // 待打开的本地文件夹（同一插件，按目录展开）
 
   // ---- 网页链接路由 ----
   // 聊天历史等插件里的网页链接（target=_blank / window.open）由主进程
@@ -111,7 +112,7 @@ export let pendingPreviewFile: string | null = null;  // 待打开的本地文�
   }
 
   export function deliverPendingPreviewFile() {
-    if (!pendingPreviewFile) return;
+    if (!pendingPreviewFile && !pendingPreviewFolder) return;
     const hit = filePreviewPanel();
     if (!hit) { schedulePreviewRetry(); return; }
     const st = panelState as unknown as PanelStateView | null;
@@ -125,14 +126,19 @@ export let pendingPreviewFile: string | null = null;  // 待打开的本地文�
     // 直接发给刚校验过的帧：frames['panel'] 可能指向被重新挂载前的旧帧，广播会悄悄丢消息
     const target = fr!.iframe!.contentWindow;
     if (!target) { schedulePreviewRetry(); return; }
-    const path = pendingPreviewFile;
+    const folder = pendingPreviewFolder;
+    const path = folder || pendingPreviewFile;
     pendingPreviewFile = null;
+    pendingPreviewFolder = null;
     previewRetryCount = 0;
     if (previewRetryTimer !== null) {
       window.clearTimeout(previewRetryTimer);
       previewRetryTimer = null;
     }
-    target.postMessage({ type: 'event', event: 'preview.openFile', data: { path: path } }, '*');
+    target.postMessage(
+      { type: 'event', event: folder ? 'preview.openFolder' : 'preview.openFile', data: { path: path } },
+      '*',
+    );
   }
   export function takePendingPreviewFile(): string {
     const path = pendingPreviewFile || '';
@@ -144,23 +150,50 @@ export let pendingPreviewFile: string | null = null;  // 待打开的本地文�
     }
     return path;
   }
+  export function takePendingPreviewFolder(): string {
+    const path = pendingPreviewFolder || '';
+    pendingPreviewFolder = null;
+    return path;
+  }
 
-  export function openFileInPreviewPanel(path: string) {
+  export async function openFileInPreviewPanel(path: string) {
     const p = String(path || '').trim();
     if (!p) return { status: 'noop' };
+    // 先用 stat 完成「沙盒 → 宿主机」路径映射，并让后端判定目录/文件。
+    // 不能按扩展名猜：Dockerfile、Makefile 没有后缀但仍是文件。
+    let real = p;
+    let isDir = false;
+    try {
+      const res = await fetch('/api/filesystem/stat?path=' + encodeURIComponent(p), { cache: 'no-store' });
+      if (res.ok) {
+        const info = await res.json();
+        real = (info && info.real_path) || p;
+        isDir = !!(info && info.is_dir);
+      }
+    } catch (_) { /* 网络异常按文件处理，保持原有行为 */ }
+    const hit = filePreviewPanel();
+    if (isDir) {
+      if (!hit) return { status: 'noop' };
+      openPanelTab(hit.p.id);
+      pendingPreviewFolder = real;
+      pendingPreviewFile = null;
+      previewRetryCount = 0;
+      deliverPendingPreviewFile();
+      return { status: 'ok', folder: real };
+    }
     // HTML 走网页通道：交给内置浏览器，不在文件管理插件里当文件预览
-    if (/\.html?$/i.test(p)) {
-      const url = new URL('/api/filesystem/preview?path=' + encodeURIComponent(p), location.origin).href;
+    if (/\.html?$/i.test(real)) {
+      const url = new URL('/api/filesystem/preview?path=' + encodeURIComponent(real), location.origin).href;
       return openUrlInBrowserPanel(url);
     }
-    const hit = filePreviewPanel();
     // 没有文件预览插件时退回内置浏览器直接打开后端预览端点（至少能看到内容）
     if (!hit) {
-      const url = new URL('/api/filesystem/preview?path=' + encodeURIComponent(p), location.origin).href;
+      const url = new URL('/api/filesystem/preview?path=' + encodeURIComponent(real), location.origin).href;
       return openUrlInBrowserPanel(url);
     }
     openPanelTab(hit.p.id);
-    pendingPreviewFile = p;
+    pendingPreviewFile = real;
+    pendingPreviewFolder = null;
     previewRetryCount = 0;
     deliverPendingPreviewFile();
     return { status: 'ok' };

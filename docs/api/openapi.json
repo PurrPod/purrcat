@@ -3912,7 +3912,7 @@
     },
     "/api/filesystem/stat": {
       "get": {
-        "description": "文件元信息（大小），IDE 大文件拦截用",
+        "description": "文件元信息：大小、是否目录，以及沙盒路径映射后的宿主机真实路径。\n\n前端据此区分文件夹与文件（不能靠扩展名猜：Dockerfile / Makefile 没有后缀）。",
         "operationId": "stat_file_api_filesystem_stat_get",
         "parameters": [
           {

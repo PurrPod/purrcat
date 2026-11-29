@@ -2,7 +2,7 @@
 import { broadcast, broadcastAll } from './bus.js';
 import { activeSessionBusy, applyConfigTo, ensureSessionId, saveConfig } from './config-apply.js';
 import { apiErrorMessage, pickPath } from './dialog.js';
-import { openFileInPreviewPanel, takePendingPreviewFile, openUrlInBrowserPanel } from './links.js';
+import { openFileInPreviewPanel, takePendingPreviewFile, takePendingPreviewFolder, openUrlInBrowserPanel } from './links.js';
 import { reloadManifest } from './manifest.js';
 import { showNotice, type NoticeOption } from './notice.js';
 import { buildRail, setPluginHidden } from './rail.js';
@@ -585,6 +585,8 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
       // 插件加载完成/重新挂载后主动取一次待预览文件，避免事件投递早于监听器
       case 'preview.takePendingFile':
         return { path: takePendingPreviewFile() };
+      case 'preview.takePendingFolder':
+        return { path: takePendingPreviewFolder() };
       // 草稿态下选择 Agent Loop（范式）：仅记录在宿主，待首条消息建会话时生效。
       // 与 session.* 系列同属宿主对外契约，插件无需感知彼此即可热插拔。
       case 'session.setDraftParadigm': {

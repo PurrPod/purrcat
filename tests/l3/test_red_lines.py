@@ -81,12 +81,38 @@ def test_local_file_links_route_to_preview_plugin(repo_root):
         / "history.js"
     ).read_text(encoding="utf-8")
 
+    app_js = (
+        repo_root
+        / "ui"
+        / "web-minimal"
+        / "plugins"
+        / "builtin"
+        / "builtin-files"
+        / "app.js"
+    ).read_text(encoding="utf-8")
+    tree_js = (
+        repo_root
+        / "ui"
+        / "web-minimal"
+        / "plugins"
+        / "builtin"
+        / "builtin-files"
+        / "tree.js"
+    ).read_text(encoding="utf-8")
+
     assert '"filePreview": true' in plugin_json
     assert "openFileInPreviewPanel" in links_ts
     assert "takePendingPreviewFile" in links_ts
+    assert "takePendingPreviewFolder" in links_ts
     assert "preview.takePendingFile" in actions_ts
+    assert "preview.takePendingFolder" in actions_ts
     assert "preview.openFile" in history_js
     assert "openPreview(" not in history_js
+    # 目录/文件必须由后端 stat 判定（沙盒→宿主机映射），不能靠扩展名猜
+    assert "/api/filesystem/stat" in links_ts
+    assert "is_dir" in links_ts
+    assert "preview.openFolder" in app_js
+    assert "openFolder: openFolder" in tree_js
 
 
 def test_file_manager_drag_to_chat_contract(repo_root):

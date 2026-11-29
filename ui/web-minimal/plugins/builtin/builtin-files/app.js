@@ -579,6 +579,11 @@
       if (window.FileTree && window.FileTree.ensurePreviewVisible) window.FileTree.ensurePreviewVisible();
       return;
     }
+    if (m.event === 'preview.openFolder') {
+      // 目录链接：在资源管理器里打开该目录，不占用右侧编辑区
+      if (window.FileTree) window.FileTree.openFolder((m.data || {}).path);
+      return;
+    }
     if (m.event === 'host.unmount') {
       // 宿主重挂帧（布局切换/容器重建）会先发 unmount：把当前文件暂存，
       // 新实例加载后恢复，避免「点蓝链瞬间面板被清空」的竞态。
@@ -613,9 +618,13 @@
     callAction('preview.takePendingFile').then(function (d) {
       var p = d && d.path;
       if (p) { openFile(p); return; }
-      if (tabs.length) return;
-      var restore = takeRestore();
-      if (restore) openFile(restore.path);
+      return callAction('preview.takePendingFolder').then(function (fd) {
+        var folder = fd && fd.path;
+        if (folder && window.FileTree) { window.FileTree.openFolder(folder); return; }
+        if (tabs.length) return;
+        var restore = takeRestore();
+        if (restore) openFile(restore.path);
+      });
     }).catch(function () {});
   }
 
