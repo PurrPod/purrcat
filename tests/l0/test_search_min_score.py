@@ -76,6 +76,34 @@ def test_search_tool_applies_default_filter(monkeypatch):
     assert "drop" not in text
 
 
+def test_local_route_returns_structured_json(monkeypatch):
+    """SPEC-039 AC-10：local 路由返回结构化 JSON，供前端渲染能力卡片。"""
+    _patch(monkeypatch, SKILLS, MCPS)
+
+    payload = json.loads(Search("local", "q")["content"])
+
+    assert payload["query"] == "q"
+    assert payload["route"] == "local"
+    assert payload["skills"] == [
+        {"name": "keep", "description": "keep me", "score": 0.52}
+    ]
+    assert payload["mcp_tools"] == [
+        {"server": "svr", "tool": "keep", "description": "", "score": 0.35}
+    ]
+    assert payload["hint"]
+
+
+def test_skill_route_returns_only_skills(monkeypatch):
+    """skill / mcp 单路由只返回对应分组。"""
+    _patch(monkeypatch, SKILLS, MCPS)
+
+    skill_payload = json.loads(Search("skill", "q")["content"])
+    mcp_payload = json.loads(Search("mcp", "q")["content"])
+
+    assert "skills" in skill_payload and "mcp_tools" not in skill_payload
+    assert "mcp_tools" in mcp_payload and "skills" not in mcp_payload
+
+
 def test_web_route_is_not_filtered(monkeypatch):
     monkeypatch.setattr(
         search_mod,

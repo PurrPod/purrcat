@@ -17,6 +17,7 @@
 - [ ] AC-7：`web` 路由无相似度分数，不参与置信度过滤。
 - [ ] AC-8：`search` hook 支持 `min_score`，默认 0.30 且与 `Search` 一致；`memory` 路由用它过滤事件向量相似度、经验向量相似度与图谱节点相似度（含边界），不过滤关系置信度。
 - [ ] AC-9：`Search(route='web')` 返回结构化 JSON（`query` / `results[title,url,snippet]` / `hint`），供前端渲染链接卡片。
+- [ ] AC-10：`Search(route='local'|'skill'|'mcp')` 返回结构化 JSON（`query` / `route` / `skills[name,description,score]` / `mcp_tools[server,tool,description,score]` / `hint`），单路由只带对应分组，供前端渲染能力卡片。
 
 ## 非目标
 

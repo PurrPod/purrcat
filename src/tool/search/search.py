@@ -180,36 +180,39 @@ def Search(
             json.dumps(payload, ensure_ascii=False), f"Web | {len(results)}条结果"
         )
 
-    # ---- 渲染 Local/Skill/MCP 结果 ----
+    # ---- 渲染 Local/Skill/MCP 结果：结构化 JSON，供模型引用与前端渲染能力卡片 ----
     skills = response_data.get("skills", [])
     mcp_tools = response_data.get("mcp_tools", [])
 
-    lines = [f"# 本地能力检索结果 [{route_type}] (Top{topk}):"]
+    def _clip(raw) -> str:
+        return str(raw or "").replace("\n", " ").strip()[:80]
 
+    payload: Dict[str, Any] = {"query": query, "route": route_type}
     if route_type in ["local", "skill"]:
-        lines.append("\n## Skills:")
-        if not skills:
-            lines.append("（未找到匹配的本地技能）")
-        for res in skills:
-            skill = res.get("skill", {})
-            desc = skill.get("description", "无")[:80].replace("\n", " ")
-            lines.append(
-                f"- [Skill] {skill.get('name', 'unknown')} (得分: {res.get('score', 0)}) - {desc}"
-            )
-
+        payload["skills"] = [
+            {
+                "name": str((res.get("skill") or {}).get("name") or "unknown"),
+                "description": _clip((res.get("skill") or {}).get("description")),
+                "score": res.get("score", 0),
+            }
+            for res in skills
+        ]
     if route_type in ["local", "mcp"]:
-        lines.append("\n## MCP Tools:")
-        if not mcp_tools:
-            lines.append("（未找到匹配的 MCP 工具）")
-        for res in mcp_tools:
-            desc = res.get("description", "无")[:80].replace("\n", " ")
-            lines.append(
-                f"- [MCP:{res.get('server_name', 'unknown')}] {res.get('tool_name', 'unknown')} (得分: {res.get('score', 0)}) - {desc}"
-            )
-
-    lines.append("\nTips: 若需使用上述能力，请使用 `Fetch` 工具获取完整参数与细节。")
+        payload["mcp_tools"] = [
+            {
+                "server": str(res.get("server_name") or ""),
+                "tool": str(res.get("tool_name") or "unknown"),
+                "description": _clip(res.get("description")),
+                "score": res.get("score", 0),
+            }
+            for res in mcp_tools
+        ]
+    payload["hint"] = (
+        "需要完整参数与细节时，用 Fetch(source='skill'|'mcp', name=...) 获取。"
+    )
 
     total_hits = len(skills) + len(mcp_tools)
     return text_response(
-        "\n".join(lines), f"{route_type.capitalize()} | 命中{total_hits}个能力"
+        json.dumps(payload, ensure_ascii=False),
+        f"{route_type.capitalize()} | 命中{total_hits}个能力",
     )

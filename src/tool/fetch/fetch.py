@@ -53,7 +53,14 @@ def Fetch(
                 mcp_list = list(configs.keys())
                 msg = "使用 Fetch(source='mcp', server_name='xxx') 获取工具详情"
                 return text_response(
-                    {"configured_servers": mcp_list, "message": msg},
+                    json.dumps(
+                        {
+                            "mode": "servers",
+                            "servers": mcp_list,
+                            "hint": msg,
+                        },
+                        ensure_ascii=False,
+                    ),
                     f"{len(mcp_list)}个MCP",
                 )
 
@@ -85,45 +92,48 @@ def Fetch(
         elif source == "mcp":
             if not result:
                 return text_response(
-                    "暂无工具 Schema",
+                    json.dumps(
+                        {
+                            "mode": "tools",
+                            "server": serve_name,
+                            "tools": [],
+                            "hint": "暂无工具 Schema",
+                        },
+                        ensure_ascii=False,
+                    ),
                     "暂无Schema",
                 )
 
-            res_messages = []
-            res_messages.append(f"成功找到 MCP Server '{serve_name}' 的工具信息。")
-
-            # 根据是否指定了 tool_names，决定标题和输出的详细程度
-            res_messages.append(
-                "--- 工具列表 ---" if not tool_names else "--- 工具 Schema ---"
-            )
-
+            tools = []
             for schema in result:
                 func = schema.get("function", {})
-                if not tool_names:
-                    # 渐进式披露：只显示名称和描述，省略长篇大论的 parameters
-                    name = func.get("name", "unknown")
-                    desc = func.get("description", "无描述")
-                    res_messages.append(f"- **{name}**: {desc}")
-                else:
-                    # 精确查询时：完整输出包含 parameters 的 Schema
-                    res_messages.append(json.dumps(func, ensure_ascii=False))
+                item = {
+                    "name": func.get("name", "unknown"),
+                    "description": func.get("description", "无描述"),
+                }
+                if tool_names:
+                    # 精确查询时附带完整 parameters，供模型调用工具
+                    item["parameters"] = func.get("parameters", {})
+                tools.append(item)
 
-            res_messages.append("-----")
-            res_messages.append("请使用 `CallMCP` 调用这些工具。")
-
-            # 动态调整尾部提示语
-            if not tool_names:
-                res_messages.append(
-                    "提示：如果需要获取更详细的参数说明，请再指定具体工具名 (`tool_names`)。"
-                )
+            if tool_names:
+                payload = {
+                    "mode": "schemas",
+                    "server": serve_name,
+                    "tools": tools,
+                    "hint": "请使用 CallMCP 调用这些工具；如需更多工具，不传 tool_names 即可列出全部。",
+                }
             else:
-                res_messages.append(
-                    "如需更多工具，不传 tool_names 即可列出该 Server 下的全部工具。"
-                )
+                payload = {
+                    "mode": "tools",
+                    "server": serve_name,
+                    "tools": tools,
+                    "hint": "需要更详细的参数说明时，指定 tool_names 再获取；调用工具请用 CallMCP。",
+                }
 
-            # 改造：直接返回 "\n".join() 拼接好的字符串
             return text_response(
-                "\n".join(res_messages), f"{serve_name} | {len(result)}个工具"
+                json.dumps(payload, ensure_ascii=False),
+                f"{serve_name} | {len(result)}个工具",
             )
 
         elif source == "web":
