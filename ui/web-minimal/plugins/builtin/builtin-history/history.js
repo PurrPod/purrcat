@@ -2075,13 +2075,13 @@
   // 记忆压缩：触发全局大总结并截断上下文（后台异步），轮询 compressing 标记直到结束
   function compressMemory() {
     if (compressBusy || !activeSessionId) return;
-    compressBusy = true; rerenderActions();
+    compressBusy = true; rerenderActions(); refreshCtx();
     var sid = activeSessionId;
     fetch('/api/chat/compress-memory', { method: 'POST' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json().catch(function () { return {}; }); })
       .then(function () {
         toast('记忆压缩已启动');
-        var done = function () { clearInterval(timer); compressBusy = false; rerenderActions(); };
+        var done = function () { clearInterval(timer); compressBusy = false; rerenderActions(); refreshCtx(); };
         var timer = setInterval(function () {
           fetch('/api/sessions/' + encodeURIComponent(sid) + '/status')
             .then(function (r) { return r.json(); })
@@ -2918,7 +2918,26 @@
   // 黑色弧 = 上下文已占用，浅色轨道 = 未占用；hover 显示占用明细与本会话消耗（主/子）
   var ctxArc = document.getElementById('ctxArc');
   var ctxTip = document.getElementById('ctxTip');
+  var ctxWrap = document.getElementById('ctxWrap');
   var CTX_C = 2 * Math.PI * 9;   // 圆环周长（r=9）
+  // 气泡在圆环上方，中间有一段空隙：直接靠 :hover 会在指针跨过空隙时立刻消失，
+  // 导致「压缩」几乎点不到。改成带延时关闭的 .open 状态，留出移动时间。
+  var ctxCloseTimer = null;
+  function holdCtxTip() {
+    if (ctxCloseTimer) { clearTimeout(ctxCloseTimer); ctxCloseTimer = null; }
+    if (ctxWrap) ctxWrap.classList.add('open');
+  }
+  function releaseCtxTip() {
+    if (ctxCloseTimer) clearTimeout(ctxCloseTimer);
+    ctxCloseTimer = setTimeout(function () {
+      ctxCloseTimer = null;
+      if (ctxWrap) ctxWrap.classList.remove('open');
+    }, 160);
+  }
+  if (ctxWrap) {
+    ctxWrap.addEventListener('mouseenter', holdCtxTip);
+    ctxWrap.addEventListener('mouseleave', releaseCtxTip);
+  }
 
   function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
   function renderCtx(used, max, consumedTotal, consumedMain, consumedSub) {
@@ -2933,8 +2952,26 @@
     var cMain = Number(consumedMain) || 0;
     var cSub = Number(consumedSub) || 0;
     ctxTip.innerHTML =
-      '上下文 <b>' + fmtNum(used) + ' / ' + fmtNum(max) + '</b>（<b>' + pct.toFixed(1) + '%</b>）' +
-      '<br>本会话消耗 <b>' + fmtNum(cTotal) + '</b>（主 <b>' + fmtNum(cMain) + '</b> · 子 <b>' + fmtNum(cSub) + '</b>）';
+      '<div class="ct-title">上下文使用率</div>' +
+      '<div class="ct-big"><b>' + Math.round(pct) + '%</b><span class="ct-of">of</span>' +
+        '<span class="ct-max">' + fmtShort(max) + '</span></div>' +
+      '<div class="ct-sub"' + (cTotal ? '' : ' hidden') + '>总共消耗 ' + fmtShort(cTotal) + ' token</div>' +
+      '<div class="ct-sep"></div>' +
+      '<button class="ct-compress" type="button"' + (compressBusy ? ' disabled' : '') + '>' +
+        (compressBusy ? '压缩中…' : '压缩') + '</button>';
+    var cbtn = ctxTip.querySelector('.ct-compress');
+    if (cbtn) cbtn.addEventListener('click', compressMemory);
+    // 精确值放在气泡的 title 里，正文保持一行缩写，避免撑高卡片
+    ctxTip.title = cTotal
+      ? '共 ' + fmtNum(cTotal) + '（主 ' + fmtNum(cMain) + ' · 子 ' + fmtNum(cSub) + '）'
+      : '';
+  }
+  // 300,000 → 300K；1,250,000 → 1.3M
+  function fmtShort(n) {
+    n = Number(n) || 0;
+    if (n >= 1e6) return Math.round(n / 1e5) / 10 + 'M';
+    if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+    return String(n);
   }
   var viewedSessionId = '';   // 当前“正在查看”的会话：圆环按会话展示其落盘用量
   function refreshCtx() {
