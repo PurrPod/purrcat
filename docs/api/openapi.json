@@ -3614,6 +3614,47 @@
         ]
       }
     },
+    "/api/filesystem/document": {
+      "get": {
+        "description": "把 docx / xlsx / pptx 转成 Markdown，供文件管理插件统一渲染。",
+        "operationId": "document_preview_api_filesystem_document_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Document Preview",
+        "tags": [
+          "UI Direct File Access"
+        ]
+      }
+    },
     "/api/filesystem/history_list": {
       "get": {
         "description": "直接读取 .agent_history 目录，返回真实存在的备份文件列表",
@@ -3647,6 +3688,16 @@
               "title": "Path",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "include_hidden",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Hidden",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -3670,6 +3721,47 @@
           }
         },
         "summary": "List Directory",
+        "tags": [
+          "UI Direct File Access"
+        ]
+      }
+    },
+    "/api/filesystem/office-pdf": {
+      "get": {
+        "description": "用本地 LibreOffice 把 Office 文档转成 PDF（保真度接近原生应用）。\n\n未安装引擎时返回 501，前端据此回退到 Markdown 预览。",
+        "operationId": "office_pdf_api_filesystem_office_pdf_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Office Pdf",
         "tags": [
           "UI Direct File Access"
         ]
@@ -3793,6 +3885,26 @@
           }
         },
         "summary": "Resolve Path",
+        "tags": [
+          "UI Direct File Access"
+        ]
+      }
+    },
+    "/api/filesystem/roots": {
+      "get": {
+        "description": "列出本机磁盘/宗卷根，供文件管理器浏览整台电脑。结果缓存 30 秒。",
+        "operationId": "list_roots_api_filesystem_roots_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Roots",
         "tags": [
           "UI Direct File Access"
         ]

@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Startup embedding check**: the backend only auto-downloads when the model directory is missing or empty; an older model is left untouched and reported as "outdated" instead of being silently replaced.
 - **Embedding model update**: the memory settings page can update an outdated model; the update downloads into a staging directory, swaps it atomically, then rebuilds all vectors in a background job whose button stays disabled across refreshes, and an interrupted run is reported and retryable.
 - **Event recall rejection**: event search rejects a whole query when its top-1 cosine is below 0.80 (e5-calibrated) instead of filtering each candidate, keeping secondary matches and BM25 hits for matching queries.
+- **File manager panel**: a builtin file panel with a VS Code-style activity bar switching between a colorful grid "file manager" and a collapsible explorer tree, lazy-loading with chunked rendering, tabbed independent preview/editing (text, code, Markdown and HTML can be saved), and drag-to-chat file references; the explorer starts empty with an "open folder" action, and local file links from chat only open the preview without touching the tree.
+- **Office preview**: `GET /api/filesystem/office-pdf` converts `doc/docx/xls/xlsx/ppt/pptx` with a locally installed LibreOffice or, on Windows, the installed Word/Excel/PowerPoint via COM (never bundled) and serves the PDF to Chromium's viewer; when no engine is found the panel falls back to MarkItDown Markdown.
 
 ### Changed
 
@@ -44,6 +46,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Deleted graph tasks**: a task created for a missing graph now ends in `error` instead of silently completing with no nodes; Note cards reset to `- TODO` drop their stale run record so they can be scheduled and re-dispatched again.
 - **Vector rebuild correctness**: the rebuild script no longer drops every event (`event_id` is mapped to the batch key), no longer deadlocks on the non-reentrant lock, and writes the model tag without resending `hnsw:*` index settings that Chroma refuses to modify.
+- **File preview links**: clicking a local file link while the file panel is already open no longer blanks the preview — the host stops re-running the container mount chain when it is already visible, posts to the validated frame instead of a possibly stale broadcast list, and the plugin restores the last file through `sessionStorage` if the host remounts it mid-open.
+- **File explorer shell**: icons are drawn as standalone colored glyphs instead of sitting on a white tile; the explorer holds a single project at a time (opening another folder closes the previous root); the side-panel resizer uses pointer capture so dragging no longer stalls when the cursor leaves the iframe; and switching to the browser tab explicitly hides its native view so the file preview is no longer covered.
 - **Web search results**: Bing serves its CN "domestic" index to direct connections, which collapses multi-entity queries into first-term hits (`langgraph 和 crewai 区别` returned only LangGraph pages); the same query over a foreign egress returns the international index with normal comparison articles. The tool now requests direct first and, when a query-term coverage score drops below 0.5, retries through the local proxy (`PURRCAT_SEARCH_PROXY` / `HTTPS_PROXY` / Windows proxy settings / common local ports). `ck/a` redirect links are decoded to real URLs.
 
 ### Removed

@@ -3048,6 +3048,25 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 | --- | --- | --- |
 | 200 | Successful Response | - |
 
+### `GET /api/filesystem/document`
+
+**标题**：Document Preview
+
+把 docx / xlsx / pptx 转成 Markdown，供文件管理插件统一渲染。
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| path | query | string | 是 |  |
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
 ### `GET /api/filesystem/history_list`
 
 **标题**：Get History List
@@ -3065,6 +3084,26 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 **标题**：List Directory
 
 列出目录内容，返回 { name, isDir, path }[]
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| path | query | string | 是 |  |
+| include_hidden | query | boolean | 否 |  |
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
+### `GET /api/filesystem/office-pdf`
+
+**标题**：Office Pdf
+
+用本地 LibreOffice 把 Office 文档转成 PDF（保真度接近原生应用）。
 
 #### 参数
 
@@ -3138,6 +3177,18 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 | --- | --- | --- |
 | 200 | Successful Response | - |
 | 422 | Validation Error | HTTPValidationError |
+
+### `GET /api/filesystem/roots`
+
+**标题**：List Roots
+
+列出本机磁盘/宗卷根，供文件管理器浏览整台电脑。结果缓存 30 秒。
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
 
 ### `GET /api/filesystem/stat`
 

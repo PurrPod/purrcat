@@ -22,6 +22,7 @@ interface PanelStateView {
 }
 
 export let pendingBrowserUrl: string | null = null;   // 待打开的内置浏览器链接（由动作分发/链接路由写入）
+export let pendingPreviewFile: string | null = null;  // 待打开的本地文件（交给声明 filePreview 的面板插件）
 
   // ---- 网页链接路由 ----
   // 聊天历史等插件里的网页链接（target=_blank / window.open）由主进程
@@ -82,6 +83,86 @@ export let pendingBrowserUrl: string | null = null;   // 待打开的内置浏�
     openPanelTab(hit!.p.id);
     pendingBrowserUrl = u;
     deliverPendingBrowserUrl();
+    return { status: 'ok' };
+  }
+
+  // ---- 本地文件预览路由 ----
+  // 聊天历史里的文件链接交给声明了 filePreview 能力的面板插件；与网页链接同一套
+  // 「先开标签页、等帧加载完成再投递」流程，避免页面尚未就绪时事件丢失。
+  export function filePreviewPanel(): PanelEntry | null {
+    const st = panelState as unknown as PanelStateView | null;
+    if (st) return st.plugins.find((x) => (x.p || {}).filePreview) || null;
+    if (!tileMode()) return null;
+    const p = groupState.plugins.find((x) => (x.slotDef || {}).type === 'panel' && (x as any).filePreview);
+    return p ? { p: p as PanelPluginRef } : null;
+  }
+  let previewRetryTimer: number | null = null;
+  let previewRetryCount = 0;
+  const PREVIEW_RETRY_MS = 160;
+  const PREVIEW_RETRY_MAX = 40;
+
+  function schedulePreviewRetry() {
+    if (previewRetryTimer !== null || previewRetryCount >= PREVIEW_RETRY_MAX) return;
+    previewRetryCount += 1;
+    previewRetryTimer = window.setTimeout(() => {
+      previewRetryTimer = null;
+      deliverPendingPreviewFile();
+    }, PREVIEW_RETRY_MS);
+  }
+
+  export function deliverPendingPreviewFile() {
+    if (!pendingPreviewFile) return;
+    const hit = filePreviewPanel();
+    if (!hit) { schedulePreviewRetry(); return; }
+    const st = panelState as unknown as PanelStateView | null;
+    const inTile = !st && tileMode();
+    const fr = inTile
+      ? (frames['panel'] || []).find((f) => f.pluginId === hit.p.id)
+      : (st && st.frames && st.frames[hit.p.id]);
+    // 面板关闭/重开时旧帧可能仍标记 loaded，但已经从 DOM 断开；此时等新帧就绪再投递
+    const ready = !!(fr && fr.loaded && fr.el && fr.el.isConnected && fr.iframe && fr.iframe.isConnected);
+    if (!ready) { schedulePreviewRetry(); return; }
+    // 直接发给刚校验过的帧：frames['panel'] 可能指向被重新挂载前的旧帧，广播会悄悄丢消息
+    const target = fr!.iframe!.contentWindow;
+    if (!target) { schedulePreviewRetry(); return; }
+    const path = pendingPreviewFile;
+    pendingPreviewFile = null;
+    previewRetryCount = 0;
+    if (previewRetryTimer !== null) {
+      window.clearTimeout(previewRetryTimer);
+      previewRetryTimer = null;
+    }
+    target.postMessage({ type: 'event', event: 'preview.openFile', data: { path: path } }, '*');
+  }
+  export function takePendingPreviewFile(): string {
+    const path = pendingPreviewFile || '';
+    pendingPreviewFile = null;
+    previewRetryCount = 0;
+    if (previewRetryTimer !== null) {
+      window.clearTimeout(previewRetryTimer);
+      previewRetryTimer = null;
+    }
+    return path;
+  }
+
+  export function openFileInPreviewPanel(path: string) {
+    const p = String(path || '').trim();
+    if (!p) return { status: 'noop' };
+    // HTML 走网页通道：交给内置浏览器，不在文件管理插件里当文件预览
+    if (/\.html?$/i.test(p)) {
+      const url = new URL('/api/filesystem/preview?path=' + encodeURIComponent(p), location.origin).href;
+      return openUrlInBrowserPanel(url);
+    }
+    const hit = filePreviewPanel();
+    // 没有文件预览插件时退回内置浏览器直接打开后端预览端点（至少能看到内容）
+    if (!hit) {
+      const url = new URL('/api/filesystem/preview?path=' + encodeURIComponent(p), location.origin).href;
+      return openUrlInBrowserPanel(url);
+    }
+    openPanelTab(hit.p.id);
+    pendingPreviewFile = p;
+    previewRetryCount = 0;
+    deliverPendingPreviewFile();
     return { status: 'ok' };
   }
 

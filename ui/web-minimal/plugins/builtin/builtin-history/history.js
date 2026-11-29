@@ -772,7 +772,7 @@
     return '';
   }
   // 链接处理：绝对外链加 target=_blank（在新标签页打开，聊天作为返回点始终保留＝能返回）；
-  // 本地文件链接去掉 href（防 iframe 跳走）后挂 data-fpath，由点击处理器唤起预览弹窗；
+  // 本地文件链接去掉 href（防 iframe 跳走）后挂 data-fpath，由点击处理器交给文件管理插件；
   // 其余相对/未知/危险链接去掉 href 退化为纯文本（仍可选中复制）
   function safeLinks(html) {
     return String(html).replace(/<a\b([^>]*)>/g, function (m, attrs) {
@@ -863,7 +863,7 @@
     return '<span class="fico" style="color:' + kind[1] + '" title="' + esc(kind[0]) + '">'
       + (FILE_GLYPHS[g] || FILE_GLYPHS.file) + '</span>';
   }
-  // 文件名蓝链：复用消息里的文件预览委托（data-fpath → openPreview）。不带 href，避免 iframe 跳走
+  // 文件名蓝链：点击后交给「文件预览」插件（data-fpath → preview.openFile）。不带 href，避免 iframe 跳走
   function fileLink(path, label) {
     var p = String(path || '');
     return '<a class="filelink" data-fpath="' + esc(p) + '" title="' + esc(p) + '">'
@@ -2216,73 +2216,18 @@
     if (stick) listEl.scrollTop = listEl.scrollHeight;
   }
 
-  // ---------- 文件预览弹窗（图片 / 视频 / PDF / 文本）----------
-  // 内容由后端文件接口提供：媒体与 PDF 走 /api/filesystem/preview（FileResponse 带正确 MIME），
-  // 文本走 /api/filesystem/read 取原文用 pre 展示（对齐完整模式的链接预览能力）。
-  var pvMask = document.getElementById('pvMask');
-  var pvBody = document.getElementById('pvBody');
-  var pvName = document.getElementById('pvName');
-  var pvPath = '';
-  var PV_IMG = ['png','jpg','jpeg','gif','webp','svg','bmp','ico'];
-  var PV_VIDEO = ['mp4','webm','mov','ogg','avi','mkv'];
-  var PV_PDF = ['pdf'];
+  // ---------- 文件预览 ----------
+  // 消息内图片缩略图仍直接走后端预览端点；点击文件链接则交给「文件预览」面板插件。
   function previewURL(path) { return '/api/filesystem/preview?path=' + encodeURIComponent(path); }
-  function fileNameOf(path) { return String(path).replace(/\\/g, '/').split('/').pop() || String(path); }
-  function openPreview(path) {
-    if (!path) return;
-    pvPath = path;
-    pvName.textContent = fileNameOf(path);
-    pvName.title = path;
-    pvBody.innerHTML = '';
-    var ext = (String(path).split('.').pop() || '').toLowerCase();
-    if (PV_IMG.indexOf(ext) >= 0) {
-      var img = document.createElement('img');
-      img.className = 'pv-img'; img.alt = fileNameOf(path); img.src = previewURL(path);
-      pvBody.appendChild(img);
-    } else if (PV_VIDEO.indexOf(ext) >= 0) {
-      var v = document.createElement('video');
-      v.className = 'pv-video'; v.src = previewURL(path); v.controls = true; v.autoplay = true;
-      pvBody.appendChild(v);
-    } else if (PV_PDF.indexOf(ext) >= 0) {
-      // PDF 交给 Chromium 内置查看器渲染，避免按文本读取后展示二进制内容
-      var fr = document.createElement('iframe');
-      fr.className = 'pv-pdf'; fr.title = fileNameOf(path); fr.src = previewURL(path);
-      pvBody.appendChild(fr);
-    } else {
-      var pre = document.createElement('pre');
-      pre.className = 'pv-text'; pre.textContent = '加载中…';
-      pvBody.appendChild(pre);
-      fetch('/api/filesystem/read?path=' + encodeURIComponent(path))
-        .then(function (r) {
-          if (!r.ok) {
-            // 404 是路径已失效（文件被移动/改名/删除），不是内容二进制，提示要区分开
-            if (r.status === 404) throw new Error('文件不存在，可能已被移动或重命名');
-            throw new Error('HTTP ' + r.status);
-          }
-          return r.json();
-        })
-        .then(function (d) { pre.textContent = (d && d.content) || '(空文件)'; })
-        .catch(function (e) { pre.textContent = (e && e.message) || '无法预览该文件'; });
-    }
-    pvMask.classList.add('on');
-  }
-  function closePreview() { pvMask.classList.remove('on'); pvBody.innerHTML = ''; pvPath = ''; }
-  document.getElementById('pvClose').addEventListener('click', closePreview);
-  document.getElementById('pvExt').addEventListener('click', function () {
-    if (!pvPath) return;
-    var full = window.location.origin + previewURL(pvPath);
-    if (window.purrcat && window.purrcat.openExternal) window.purrcat.openExternal(full);
-    else window.open(full, '_blank');
-  });
-  pvMask.addEventListener('click', function (e) { if (e.target === pvMask) closePreview(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pvMask.classList.contains('on')) closePreview(); });
-  // 消息里的本地文件链接（.filelink）点击 → 唤起预览
+  // 消息里的本地文件链接（.filelink）点击 → 唤起文件管理插件
   listEl.addEventListener('click', function (e) {
     var a = e.target && e.target.closest ? e.target.closest('a.filelink') : null;
     if (!a) return;
     e.preventDefault();
-    openPreview(a.getAttribute('data-fpath') || '');
+    var p = a.getAttribute('data-fpath') || '';
+    if (p) callAction('preview.openFile', { path: p }).catch(function () {});
   });
+
 
   // ---------- 数据装载 ----------
   var activeSessionId = '';
@@ -3086,9 +3031,22 @@
     attachFiles(files);
   });
   var barWrap = input.closest('.bar-wrap');
+  var FILE_DRAG = 'application/x-purrcat-file';
+  function draggedFile(e) {
+    try {
+      var raw = e.dataTransfer && e.dataTransfer.getData(FILE_DRAG);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      return d && d.path ? d : null;
+    } catch (_) { return null; }
+  }
+  function hasFileDrag(e) {
+    var types = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.types || []) : [];
+    return types.indexOf('Files') >= 0 || types.indexOf(FILE_DRAG) >= 0;
+  }
   ['dragenter', 'dragover'].forEach(function (ev) {
     barWrap.addEventListener(ev, function (e) {
-      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) {
+      if (hasFileDrag(e)) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -3097,11 +3055,17 @@
   barWrap.addEventListener('drop', function (e) {
     e.preventDefault();
     e.stopPropagation();
+    var dragged = draggedFile(e);
+    if (dragged) {
+      var name = dragged.name || String(dragged.path).split(/[\\/]/).pop();
+      addQuote('file-quote', 'user quote the file：' + dragged.path, name);
+      return;
+    }
     attachFiles(e.dataTransfer.files);
   });
   // 拖到输入框以外时阻止 Electron 把主窗口导航到 file://
   window.addEventListener('dragover', function (e) {
-    if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) e.preventDefault();
+    if (hasFileDrag(e)) e.preventDefault();
   });
   window.addEventListener('drop', function (e) { e.preventDefault(); });
 

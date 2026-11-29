@@ -83,6 +83,9 @@ const _inspectListeners = new Map(); // tabId -> cleanup function (CDP inspect m
 let detachedWin = null;
 let browserDetached = false;
 let browserHidden = false; // 面板是否处于隐藏状态（browser:hide 置 true，set-bounds 重新可见时复位）
+// 面板最近一次有效上报 bounds 的时间：作为可见性租约，插件/宿主失联后自动收起视图
+let lastBoundsAt = 0;
+const VIEW_LEASE_MS = 2500;
 
 function getTargetWin() {
   return (browserDetached && detachedWin && !detachedWin.isDestroyed()) ? detachedWin : mainWindow;
@@ -114,6 +117,7 @@ function reattachBrowser() {
     try { detachedWin.contentView.removeChildView(t.view); } catch (_) {}
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.contentView.addChildView(t.view);
+      t.win = mainWindow;
     }
   }
   browserDetached = false;
@@ -136,6 +140,8 @@ function reattachBrowser() {
 function showView(tabId) {
   const t = tabs.get(tabId);
   if (!t) return;
+  // 面板已隐藏（关闭容器 / 切到其它面板 / 卸载中）：任何迟到的显示请求都不能把视图拉回屏幕
+  if (browserHidden && !browserDetached) return;
   if (browserDetached && detachedWin) {
     updateDetachedBounds();
   } else if (mainWindow && _boundsInitialized) {
@@ -175,6 +181,17 @@ function reconcileViews() {
   showView(activeTabId);
 }
 
+// 可见性租约：面板只要还在显示，就会持续上报 bounds 续约。
+// 快速切面板 / 关容器 / 宿主忙住导致 hide 指令丢失时，租约到期自动把视图移出屏幕，
+// 避免原生视图永久盖在界面上且无入口关闭。
+function enforceViewLease() {
+  if (browserDetached || browserHidden || !activeTabId || !lastBoundsAt) return;
+  if (Date.now() - lastBoundsAt <= VIEW_LEASE_MS) return;
+  browserHidden = true;
+  for (const id of tabs.keys()) hideView(id);
+}
+setInterval(enforceViewLease, 1000);
+
 // 🌟 宿主整页刷新（Ctrl+R / F5 / 崩溃自愈重载）时的原生图层清场：
 //    内置浏览器的 WebContentsView 是主进程的原生图层，不随宿主页面刷新而销毁。
 //    刷新后宿主 DOM 全部重建、浏览器面板已不存在，但旧视图仍停留在刷新前的 bounds 上，
@@ -187,6 +204,7 @@ function resetBrowserForHostReload() {
   _boundsInitialized = false;
   currentBounds = { x: 0, y: 0, width: 0, height: 0 };
   currentScale = 1;
+  lastBoundsAt = 0;
   for (const [id, t] of tabs) {
     _pickModeTabs.delete(id);
     const cleanup = _inspectListeners.get(id);
@@ -707,7 +725,7 @@ ipcMain.handle('browser:new-tab', (_e, url) => {
     }
   });
 
-  tabs.set(tabId, { view, url: url || '', title: '' });
+  tabs.set(tabId, { view, url: url || '', title: '', win: targetWin });
   if (url) view.webContents.loadURL(url);
 
   // 新建即激活：隐藏旧的，显示新的
@@ -727,8 +745,9 @@ ipcMain.handle('browser:close-tab', (_e, tabId, nextTabId) => {
   _pickModeTabs.delete(tabId);
   const inspectCleanup = _inspectListeners.get(tabId);
   if (inspectCleanup) { inspectCleanup(); _inspectListeners.delete(tabId); }
-  const targetWin = getTargetWin();
-  if (targetWin) targetWin.contentView.removeChildView(t.view);
+  // 视图挂在创建时所属的窗口上；getTargetWin 在 detach/reattach 或窗口销毁后可能已变化
+  const owner = (t.win && !t.win.isDestroyed()) ? t.win : getTargetWin();
+  try { if (owner) owner.contentView.removeChildView(t.view); } catch (_) {}
   try { t.view.webContents.destroy(); } catch (_) {}
   tabs.delete(tabId);
   if (activeTabId === tabId) {
@@ -745,6 +764,27 @@ ipcMain.handle('browser:close-tab', (_e, tabId, nextTabId) => {
   // 🌟 收尾对账：无论前面状态是否错位，强制回到"只有 activeTabId 的 view 在屏幕上"，
   //    自愈"关掉标签页后画面仍停留在旧页面"的错位
   reconcileViews();
+});
+
+// 插件被卸载 / 面板重挂载时的整体清场：销毁全部标签并复位可见性状态。
+// 由宿主在 iframe 移除前显式调用，不再只依赖插件尽力而为的逐条关闭消息。
+ipcMain.handle('browser:close-all', () => {
+  if (browserDetached) return; // 独立窗口中的视图由该窗口自行维护
+  for (const [id, t] of tabs) {
+    _pickModeTabs.delete(id);
+    const cleanup = _inspectListeners.get(id);
+    if (cleanup) { cleanup(); _inspectListeners.delete(id); }
+    const owner = (t.win && !t.win.isDestroyed()) ? t.win : getTargetWin();
+    try { if (owner) owner.contentView.removeChildView(t.view); } catch (_) {}
+    try { t.view.webContents.destroy(); } catch (_) {}
+  }
+  tabs.clear();
+  activeTabId = null;
+  browserHidden = true;
+  _boundsInitialized = false;
+  currentBounds = { x: 0, y: 0, width: 0, height: 0 };
+  currentScale = 1;
+  lastBoundsAt = 0;
 });
 
 ipcMain.handle('browser:switch-tab', (_e, tabId) => {
@@ -797,6 +837,7 @@ ipcMain.handle('browser:go-forward', (_e, tabId) => {
 // 同一组值重复上报（ResizeObserver 与 window.resize 同时触发）在此按值跳过，避免重复 setBounds。
 ipcMain.handle('browser:set-bounds', (_e, { x, y, w, h, scale }) => {
   if (browserDetached) return;
+  lastBoundsAt = Date.now();   // 续约可见性租约（即使下面因值未变提前返回）
 
   const safeW = Math.min(Math.max(Math.round(w) || 1, 1), 3840);
   const safeH = Math.min(Math.max(Math.round(h) || 1, 1), 2160);
@@ -1668,6 +1709,7 @@ ipcMain.handle('browser:detach', () => {
   for (const [, t] of tabs) {
     try { mainWindow.contentView.removeChildView(t.view); } catch (_) {}
     detachedWin.contentView.addChildView(t.view);
+    t.win = detachedWin;
   }
   // 🌟 立刻显式调用一次 updateDetachedBounds，防止 loadURL 的 did-finish-load 已经触发（竞态）
   // 即使 did-finish-load 慢一点，用户打开独立窗口后不会看到空白
@@ -1688,6 +1730,8 @@ ipcMain.handle('browser:detached-comment', (_e, { pixelData, comment, url }) => 
 // 自动更新：生产模式从 GitHub Releases 检查（Windows/Linux 可用；macOS 未签名不支持静默更新，需重新下载 dmg）
 function initAutoUpdate() {
   if (IS_DEV) return;
+  // 便携安装与 `--dir` 构建没有更新配置，跳过检查，避免每次启动报 ENOENT
+  if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
   try {
     const { autoUpdater } = require('electron-updater');
     autoUpdater.autoDownload = true;

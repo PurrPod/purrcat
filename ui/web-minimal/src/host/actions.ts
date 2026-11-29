@@ -2,7 +2,7 @@
 import { broadcast, broadcastAll } from './bus.js';
 import { activeSessionBusy, applyConfigTo, ensureSessionId, saveConfig } from './config-apply.js';
 import { apiErrorMessage, pickPath } from './dialog.js';
-import { openUrlInBrowserPanel } from './links.js';
+import { openFileInPreviewPanel, takePendingPreviewFile, openUrlInBrowserPanel } from './links.js';
 import { reloadManifest } from './manifest.js';
 import { showNotice, type NoticeOption } from './notice.js';
 import { buildRail, setPluginHidden } from './rail.js';
@@ -17,6 +17,11 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
     origin?: import('./types.js').ActionOrigin,
   ): Promise<unknown> {
     payload = payload || {};
+    // 已从 DOM 移除的插件 iframe 仍可能有迟到的异步调用（快速切面板 / 卸载竞态）：
+    // 原生浏览器视图相关指令一律丢弃，避免已卸载的实例把视图重新拉回屏幕。
+    if (actionId.indexOf('browser.') === 0 && origin && origin.iframe && !origin.iframe.isConnected) {
+      throw new Error('插件已卸载');
+    }
     switch (actionId) {
       case 'chat.send': {
         let sessionId = await ensureSessionId(payload.session_id || groupState.activeSessionId, payload.message);
@@ -84,11 +89,21 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
       case 'sessions.new': {
         // Agent 忙碌时禁止新建并切走，避免打断正在进行的任务
         if (await activeSessionBusy()) return { status: 'busy' };
-        // 已在草稿态：停留在当前草稿，不重复创建
+        // 已在同一上下文（默认区或同一项目）的草稿态：停留，不重复创建。
+        // 换项目新建时必须继续往下走，由后端回收上一份空草稿后创建新草稿。
         const current = groupState.activeSessionId
           ? groupState.sessions.find((s) => s.id === groupState.activeSessionId)
           : undefined;
-        if (groupState.draft && groupState.activeSessionId && (!current || current.draft)) {
+        const requestedProject = String(payload.project_id || '');
+        const currentProject = current
+          ? String(current.project_id || '')
+          : String(groupState.draftProjectId || '');
+        if (
+          groupState.draft &&
+          groupState.activeSessionId &&
+          (!current || current.draft) &&
+          currentProject === requestedProject
+        ) {
           return { status: 'ok', draft: true, session_id: groupState.activeSessionId };
         }
         // 草稿即真实会话：先落盘进列表，系统提示词延迟到首条消息到达时构建
@@ -486,7 +501,16 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         if (!pc || !pc.browserSetBounds) throw new Error('内置浏览器仅在 Electron 内可用');
         let ox = 0, oy = 0;
         const fr = origin && origin.iframe;
-        if (fr && fr.getBoundingClientRect) { const r = fr.getBoundingClientRect(); ox = r.left; oy = r.top; }
+        if (fr && fr.getBoundingClientRect) {
+          const r = fr.getBoundingClientRect();
+          // 面板被关闭 / 切到其它标签页时 iframe 仍存活但不可见：只隐藏原生视图，不上报 bounds
+          const cs = HOST.getComputedStyle(fr);
+          if (!fr.isConnected || r.width < 2 || r.height < 2 || cs.display === 'none' || cs.visibility === 'hidden') {
+            if (pc.browserHide) await pc.browserHide();
+            return { status: 'hidden' };
+          }
+          ox = r.left; oy = r.top;
+        }
         await pc.browserSetBounds(
           Math.round(ox + (Number(payload.x) || 0)),
           Math.round(oy + (Number(payload.y) || 0)),
@@ -498,6 +522,10 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
       }
       case 'browser.hide': {
         if (HOST.purrcat && HOST.purrcat.browserHide) await HOST.purrcat.browserHide();
+        return { status: 'ok' };
+      }
+      case 'browser.closeAll': {
+        if (HOST.purrcat && HOST.purrcat.browserCloseAll) await HOST.purrcat.browserCloseAll();
         return { status: 'ok' };
       }
       case 'browser.newTab': {
@@ -551,6 +579,12 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
       // 网页链接统一路由：主进程拦下的 target=_blank/window.open 与插件显式调用都走这里
       case 'browser.openUrl':
         return openUrlInBrowserPanel(payload.url);
+      // 本地文件链接：交给声明 filePreview 能力的面板插件预览
+      case 'preview.openFile':
+        return openFileInPreviewPanel(payload.path);
+      // 插件加载完成/重新挂载后主动取一次待预览文件，避免事件投递早于监听器
+      case 'preview.takePendingFile':
+        return { path: takePendingPreviewFile() };
       // 草稿态下选择 Agent Loop（范式）：仅记录在宿主，待首条消息建会话时生效。
       // 与 session.* 系列同属宿主对外契约，插件无需感知彼此即可热插拔。
       case 'session.setDraftParadigm': {

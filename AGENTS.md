@@ -105,6 +105,7 @@ uv run pytest -m l3             # 静态红线
 | 设置中心 | `src/host/config-center.ts`、`settings-tabs.ts` |
 | 面板容器 | `src/host/panel.ts` + `plugins/builtin/builtin-panel` |
 | 内置浏览器 | `plugins/builtin/builtin-browser/index.html` + `electron/main.js`（`browser:*` IPC） |
+| 文件管理 / 目录树 | `plugins/builtin/builtin-files/` + `src/server/api/filesystem.py`（`/roots`、`/list`） |
 | 新增 UI 插件 | `~/.purrcat/webmin-plugins/<id>/` 或 `plugins/builtin/<id>/` |
 | 记忆 / 传感器 / 自进化 | `src/memory/` / `src/sensor/` + `src/server/acp/` / `src/evolve/<type>/` |
 | 记忆检索打分 / 过滤 | `src/memory/purrmemo/core/scoring.py`、`filters.py` |

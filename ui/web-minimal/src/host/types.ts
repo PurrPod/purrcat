@@ -162,6 +162,7 @@ export interface PurrCatBridge {
   browserNewTab?(url: string): Promise<string>;
   browserSetBounds?(x: number, y: number, w: number, h: number, scale?: number): Promise<unknown>;
   browserHide?(): Promise<void>;
+  browserCloseAll?(): Promise<void>;
   browserCloseTab?(tabId: string, nextTabId?: string): Promise<void>;
   browserSwitchTab?(tabId: string): Promise<void>;
   browserNavigate?(tabId: string, url: string): Promise<void>;

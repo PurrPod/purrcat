@@ -410,6 +410,8 @@ import type { PluginDescriptor, PluginFrame, SlotDef } from './types.js';
       st.closeBtn!.addEventListener('click', () => { setContainerHidden(true); closePanelMenus(); });
       st.body = el.querySelector('.wm-pp_body') as HTMLElement;
       st.emptyEl = el.querySelector('.wm-pp_empty') as HTMLElement;
+      // 外壳被重建时旧视图已脱离文档：先给插件收尾机会并清掉原生浏览器视图，再重置映射
+      Object.keys(st.views).forEach((id) => notifyUnmount(st.views[id]));
       st.views = {};
       st.frames = {};
       bindTileScrollSync(st);
@@ -498,6 +500,17 @@ import type { PluginDescriptor, PluginFrame, SlotDef } from './types.js';
       if (on && t.scrollIntoView) { try { t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {} }
     });
     scrollActiveTileIntoView(st);
+    // 持有原生网页视图的插件（内置浏览器）：切走时必须显式隐藏，否则原生层会盖在
+    // 其它标签（如文件预览）上，看起来像「刚打开的文件消失了」
+    st.plugins.forEach(({ p }) => {
+      if (!p.openUrl) return;
+      const fr = st.frames && st.frames[p.id];
+      const cw = fr && fr.iframe && fr.iframe.contentWindow;
+      if (!cw) return;
+      try {
+        cw.postMessage({ type: 'event', event: 'browser.activeChanged', data: { active: st.activeId === p.id } }, '*');
+      } catch (_) { /* 跨域/已卸载忽略 */ }
+    });
   }
   // 切换激活标签并持久化
   export function setActivePanelTab(st: PanelState, id: string): void {
@@ -541,7 +554,8 @@ import type { PluginDescriptor, PluginFrame, SlotDef } from './types.js';
     activeBySlot['panel'] = id;
     if (added) renderPanel(st); else applyActivePanelTab(st);
     savePanelSel();
-    setContainerHidden(false);   // 面板被关掉时自动重新打开
+    // 仅在容器确实被关掉时才重算整条区域链路：重复调用会触发无谓的挂载/卸载竞态
+    if (!panelContainerVisible()) setContainerHidden(false);
   }
   // 关闭某标签页：优先激活右邻、其次左邻；空则回到空态
   export function closePanelTab(id: string): void {

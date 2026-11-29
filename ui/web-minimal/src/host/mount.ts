@@ -4,7 +4,7 @@ import { broadcastAll, nativeCoverActive } from './bus.js';
 import { applyConfigTo } from './config-apply.js';
 import { applyFloatSize, applyModalSize, attachFloatHandles, centerFloat } from './float.js';
 import { activeRowIndex, bindRemountLayout, layoutState, tileMode } from './layout.js';
-import { deliverPendingBrowserUrl } from './links.js';
+import { deliverPendingBrowserUrl, deliverPendingPreviewFile } from './links.js';
 import { applyManifestState } from './manifest.js';
 import { applyPanelContainerCfg, adoptLayoutRowsForTabs, mountPanels, panelContainerVisible, reconcilePanels } from './panel.js';
 import { applyPersistedHidden, applySlotHidden, buildRail, railHidden } from './rail.js';
@@ -32,6 +32,14 @@ import type { PluginDescriptor, PluginFrame } from './types.js';
       try {
         if (f.contentWindow) f.contentWindow.postMessage({ type: 'event', event: 'host.unmount', data: {} }, '*');
       } catch (_) { /* noop */ }
+      const pid = f.dataset && f.dataset.pid;
+      const plugin = pid ? groupState.plugins.find((x) => x.id === pid) : null;
+      // 持有原生浏览器视图的插件：iframe 一旦移除，主进程里的 WebContentsView 不会自己消失，
+      // 必须由宿主显式整批关闭，才能避免「面板已关、网页画面还盖在界面上」。
+      if (plugin && (plugin as unknown as { openUrl?: boolean }).openUrl
+        && HOST.purrcat && HOST.purrcat.browserCloseAll) {
+        HOST.purrcat.browserCloseAll().catch(function () { /* noop */ });
+      }
       if (f.dataset && f.dataset.backend === '1' && f.dataset.pid) {
         syncPluginBackend(f.dataset.pid, 'stop');
       }
@@ -109,6 +117,7 @@ import type { PluginDescriptor, PluginFrame } from './types.js';
         }
       } catch (_) { /* noop */ }
       deliverPendingBrowserUrl();   // 帧刚就绪：补投挂起的网页链接（若有）
+      deliverPendingPreviewFile();  // 帧刚就绪：补投挂起的本地文件（若有）
       iframe.removeEventListener('load', onLoad);
     });
     return rec;

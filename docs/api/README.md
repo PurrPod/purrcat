@@ -38,7 +38,7 @@
 | Note 日归档 | `/api/note` | 3 | [note.md](note.md) |
 | 定时任务 | `/api/timer` | 6 | [timer.md](timer.md) |
 | MCP Apps | `/api/mcp/apps` | 3 | [mcp-apps.md](mcp-apps.md) |
-| 文件系统 | `/api/filesystem` | 12 | [filesystem.md](filesystem.md) |
+| 文件系统 | `/api/filesystem` | 15 | [filesystem.md](filesystem.md) |
 | 进化工厂 | `/api/evolve` | 12 | [evolve.md](evolve.md) |
 | 系统 | `/api/system` | 10 | [system.md](system.md) |
 | 任务 | `/api/tasks` | 12 | [task.md](task.md) |

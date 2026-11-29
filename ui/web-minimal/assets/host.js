@@ -5183,6 +5183,12 @@
         if (f.contentWindow) f.contentWindow.postMessage({ type: "event", event: "host.unmount", data: {} }, "*");
       } catch (_) {
       }
+      const pid = f.dataset && f.dataset.pid;
+      const plugin = pid ? groupState.plugins.find((x) => x.id === pid) : null;
+      if (plugin && plugin.openUrl && HOST.purrcat && HOST.purrcat.browserCloseAll) {
+        HOST.purrcat.browserCloseAll().catch(function() {
+        });
+      }
       if (f.dataset && f.dataset.backend === "1" && f.dataset.pid) {
         syncPluginBackend(f.dataset.pid, "stop");
       }
@@ -5256,6 +5262,7 @@
       } catch (_) {
       }
       deliverPendingBrowserUrl();
+      deliverPendingPreviewFile();
       iframe.removeEventListener("load", onLoad);
     });
     return rec;
@@ -5778,6 +5785,7 @@
       });
       st.body = el.querySelector(".wm-pp_body");
       st.emptyEl = el.querySelector(".wm-pp_empty");
+      Object.keys(st.views).forEach((id) => notifyUnmount(st.views[id]));
       st.views = {};
       st.frames = {};
       bindTileScrollSync(st);
@@ -5875,6 +5883,16 @@
       }
     });
     scrollActiveTileIntoView(st);
+    st.plugins.forEach(({ p }) => {
+      if (!p.openUrl) return;
+      const fr = st.frames && st.frames[p.id];
+      const cw = fr && fr.iframe && fr.iframe.contentWindow;
+      if (!cw) return;
+      try {
+        cw.postMessage({ type: "event", event: "browser.activeChanged", data: { active: st.activeId === p.id } }, "*");
+      } catch (_) {
+      }
+    });
   }
   function setActivePanelTab(st, id) {
     if (st.activeId === id) return;
@@ -5915,7 +5933,7 @@
     if (added) renderPanel(st);
     else applyActivePanelTab(st);
     savePanelSel();
-    setContainerHidden(false);
+    if (!panelContainerVisible()) setContainerHidden(false);
   }
   function closePanelTab(id) {
     if (tileMode()) {
@@ -6051,6 +6069,7 @@
 
   // ui/web-minimal/src/host/links.ts
   var pendingBrowserUrl = null;
+  var pendingPreviewFile = null;
   function browserPanel() {
     const st = panelState;
     if (st) return st.plugins.find((x) => (x.p || {}).openUrl) || null;
@@ -6092,6 +6111,82 @@
     openPanelTab(hit.p.id);
     pendingBrowserUrl = u;
     deliverPendingBrowserUrl();
+    return { status: "ok" };
+  }
+  function filePreviewPanel() {
+    const st = panelState;
+    if (st) return st.plugins.find((x) => (x.p || {}).filePreview) || null;
+    if (!tileMode()) return null;
+    const p = groupState.plugins.find((x) => (x.slotDef || {}).type === "panel" && x.filePreview);
+    return p ? { p } : null;
+  }
+  var previewRetryTimer = null;
+  var previewRetryCount = 0;
+  var PREVIEW_RETRY_MS = 160;
+  var PREVIEW_RETRY_MAX = 40;
+  function schedulePreviewRetry() {
+    if (previewRetryTimer !== null || previewRetryCount >= PREVIEW_RETRY_MAX) return;
+    previewRetryCount += 1;
+    previewRetryTimer = window.setTimeout(() => {
+      previewRetryTimer = null;
+      deliverPendingPreviewFile();
+    }, PREVIEW_RETRY_MS);
+  }
+  function deliverPendingPreviewFile() {
+    if (!pendingPreviewFile) return;
+    const hit = filePreviewPanel();
+    if (!hit) {
+      schedulePreviewRetry();
+      return;
+    }
+    const st = panelState;
+    const inTile = !st && tileMode();
+    const fr = inTile ? (frames["panel"] || []).find((f) => f.pluginId === hit.p.id) : st && st.frames && st.frames[hit.p.id];
+    const ready = !!(fr && fr.loaded && fr.el && fr.el.isConnected && fr.iframe && fr.iframe.isConnected);
+    if (!ready) {
+      schedulePreviewRetry();
+      return;
+    }
+    const target = fr.iframe.contentWindow;
+    if (!target) {
+      schedulePreviewRetry();
+      return;
+    }
+    const path = pendingPreviewFile;
+    pendingPreviewFile = null;
+    previewRetryCount = 0;
+    if (previewRetryTimer !== null) {
+      window.clearTimeout(previewRetryTimer);
+      previewRetryTimer = null;
+    }
+    target.postMessage({ type: "event", event: "preview.openFile", data: { path } }, "*");
+  }
+  function takePendingPreviewFile() {
+    const path = pendingPreviewFile || "";
+    pendingPreviewFile = null;
+    previewRetryCount = 0;
+    if (previewRetryTimer !== null) {
+      window.clearTimeout(previewRetryTimer);
+      previewRetryTimer = null;
+    }
+    return path;
+  }
+  function openFileInPreviewPanel(path) {
+    const p = String(path || "").trim();
+    if (!p) return { status: "noop" };
+    if (/\.html?$/i.test(p)) {
+      const url = new URL("/api/filesystem/preview?path=" + encodeURIComponent(p), location.origin).href;
+      return openUrlInBrowserPanel(url);
+    }
+    const hit = filePreviewPanel();
+    if (!hit) {
+      const url = new URL("/api/filesystem/preview?path=" + encodeURIComponent(p), location.origin).href;
+      return openUrlInBrowserPanel(url);
+    }
+    openPanelTab(hit.p.id);
+    pendingPreviewFile = p;
+    previewRetryCount = 0;
+    deliverPendingPreviewFile();
     return { status: "ok" };
   }
 
@@ -6208,6 +6303,9 @@
   // ui/web-minimal/src/host/actions.ts
   async function dispatch(actionId, payload = {}, origin) {
     payload = payload || {};
+    if (actionId.indexOf("browser.") === 0 && origin && origin.iframe && !origin.iframe.isConnected) {
+      throw new Error("\u63D2\u4EF6\u5DF2\u5378\u8F7D");
+    }
     switch (actionId) {
       case "chat.send": {
         let sessionId = await ensureSessionId(payload.session_id || groupState.activeSessionId, payload.message);
@@ -6265,7 +6363,9 @@
       case "sessions.new": {
         if (await activeSessionBusy()) return { status: "busy" };
         const current = groupState.activeSessionId ? groupState.sessions.find((s) => s.id === groupState.activeSessionId) : void 0;
-        if (groupState.draft && groupState.activeSessionId && (!current || current.draft)) {
+        const requestedProject = String(payload.project_id || "");
+        const currentProject = current ? String(current.project_id || "") : String(groupState.draftProjectId || "");
+        if (groupState.draft && groupState.activeSessionId && (!current || current.draft) && currentProject === requestedProject) {
           return { status: "ok", draft: true, session_id: groupState.activeSessionId };
         }
         const res = await fetch("/api/sessions/new", {
@@ -6644,6 +6744,11 @@
         const fr = origin && origin.iframe;
         if (fr && fr.getBoundingClientRect) {
           const r = fr.getBoundingClientRect();
+          const cs = HOST.getComputedStyle(fr);
+          if (!fr.isConnected || r.width < 2 || r.height < 2 || cs.display === "none" || cs.visibility === "hidden") {
+            if (pc.browserHide) await pc.browserHide();
+            return { status: "hidden" };
+          }
           ox = r.left;
           oy = r.top;
         }
@@ -6658,6 +6763,10 @@
       }
       case "browser.hide": {
         if (HOST.purrcat && HOST.purrcat.browserHide) await HOST.purrcat.browserHide();
+        return { status: "ok" };
+      }
+      case "browser.closeAll": {
+        if (HOST.purrcat && HOST.purrcat.browserCloseAll) await HOST.purrcat.browserCloseAll();
         return { status: "ok" };
       }
       case "browser.newTab": {
@@ -6711,6 +6820,12 @@
       // 网页链接统一路由：主进程拦下的 target=_blank/window.open 与插件显式调用都走这里
       case "browser.openUrl":
         return openUrlInBrowserPanel(payload.url);
+      // 本地文件链接：交给声明 filePreview 能力的面板插件预览
+      case "preview.openFile":
+        return openFileInPreviewPanel(payload.path);
+      // 插件加载完成/重新挂载后主动取一次待预览文件，避免事件投递早于监听器
+      case "preview.takePendingFile":
+        return { path: takePendingPreviewFile() };
       // 草稿态下选择 Agent Loop（范式）：仅记录在宿主，待首条消息建会话时生效。
       // 与 session.* 系列同属宿主对外契约，插件无需感知彼此即可热插拔。
       case "session.setDraftParadigm": {
@@ -6974,6 +7089,10 @@
       });
       const pcHost = HOST.document.querySelector('[data-slot="panel-container"]');
       if (pcHost && thirdPartyContainerPlugin()) pcHost.style.display = hidden ? "none" : "";
+      if (hidden && HOST.purrcat && HOST.purrcat.browserHide) {
+        HOST.purrcat.browserHide().catch(function() {
+        });
+      }
       if (hidden) {
         HOST.document.body.classList.remove("has-panels");
         if (pbar) pbar.style.display = "none";

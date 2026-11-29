@@ -119,6 +119,7 @@ window.parent.postMessage({ type: 'callAction', id: id, actionId: 'state.get', p
 | `layout.empty` | `{empty}` | `session` | 当前区域是否为空（未挂载任何插件） |
 | `config.updated` | `{plugin_id, config}` | `settings` | 配置已变更（普通插件用 `configApply` 消息即可） |
 | `browser.openUrl` | `{url}` | 命中槽 | 请求在浏览器打开某链接 |
+| `preview.openFile` | `{path}` | 命中槽 | 请求预览本地文件 |
 | `conversation.local` | `{session_id, events}` | `session` / `sidebar` | 本会话消息流变化（本地即时插入） |
 | `conversation.updated` | `{session_id}` | `session` / `sidebar` | 会话消息流变化；**只有 `session_id`，没有消息内容或"完成"标记** |
 
@@ -211,12 +212,14 @@ window.parent.postMessage({ type: 'callAction', id: id, actionId: 'state.get', p
 | `browser.reload` / `browser.goBack` / `browser.goForward` | `{tabId}` | `{status:"ok"}` |
 | `browser.bounds` | `{x, y, w, h}`（相对 iframe 的 CSS 像素） | `{status:"ok"}` |
 | `browser.hide` | 无 | `{status:"ok"}` |
+| `browser.closeAll` | 无 | `{status:"ok"}`（关闭全部标签） |
 | `browser.pickStart` | `{tabId}` | `{imageDataUrl, width, height, viewportCssWidth, viewportCssHeight}` |
 | `browser.pickEnd` | `{tabId}` | `{status:"ok"}` |
 | `browser.locate` | `{tabId, x, y}` | 元素定位结果；不可用 → `null` |
 | `browser.pickElement` | `{tabId, x, y}` | 元素语义信息（`outerHTML` / `innerText` / `attributes` / `cssSelector` / `rect`）；不可用 → `null` |
 | `browser.openExternal` | `{url}` | `{status:"ok"}`（系统浏览器打开） |
 | `browser.openUrl` | `{url}` | 统一链接路由结果（http → 内置浏览器） |
+| `preview.openFile` | `{path}` | 交给声明 `filePreview` 的面板插件预览本地文件 |
 
 ### 5.3 文件与上传通道
 

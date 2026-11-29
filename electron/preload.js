@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('purrcat', {
   browserSetBounds: (x, y, w, h, scale) => ipcRenderer.invoke('browser:set-bounds', { x, y, w, h, scale }),
   // 隐藏内置浏览器（面板卸载时调用，把原生 view 移到屏外，避免盖住 React 工作区）
   browserHide: () => ipcRenderer.invoke('browser:hide'),
+  // 关闭全部内置浏览器标签（插件 iframe 被移除时由宿主调用，避免原生视图残留）
+  browserCloseAll: () => ipcRenderer.invoke('browser:close-all'),
   // 独立窗口模式：把浏览器 view 移到独立 BrowserWindow
   browserDetach: () => ipcRenderer.invoke('browser:detach'),
   // 回归主窗口：把浏览器 view 移回主窗口

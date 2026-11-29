@@ -108,6 +108,7 @@ DSL 约定：
 | 设置中心 | `src/host/config-center.ts`、`settings-tabs.ts` |
 | 面板容器 | `src/host/panel.ts` + `plugins/builtin/builtin-panel` |
 | 内置浏览器 | `plugins/builtin/builtin-browser/index.html` + `electron/main.js` 的 `browser:*` IPC |
+| 文件管理 | `plugins/builtin/builtin-files/`（左侧活动栏切换「文件管理器」网格与「资源管理器」树；树初始为空态、点「打开文件夹」再懒加载，打开文件只走右侧不改树；可收起/调宽并记忆，窄面板打开预览时自动收起侧栏；盘符与目录懒加载、按 300 条分片渲染；右侧独立标签编辑/预览，docx/xlsx/pptx 优先经本机 Office 引擎（LibreOffice，或 Windows COM 调用 Word/Excel/PowerPoint）转 PDF（`/api/filesystem/office-pdf`），缺失时回退 markitdown Markdown，PDF 走 Chromium 内置查看器；文件行可拖到聊天框生成引用；`preview.openFile` 路由，`.html/.htm` 交给内置浏览器） |
 | 随手记插件 | `plugins/builtin/builtin-note/`（`core.js` 纯逻辑 + 行级实时预览 + 卡片执行状态；规范 `tests/specs/SPEC-032-note-plugin.md`） |
 | 新增 UI 插件 | `~/.purrcat/webmin-plugins/<id>/` 或 `plugins/builtin/<id>/` |
 

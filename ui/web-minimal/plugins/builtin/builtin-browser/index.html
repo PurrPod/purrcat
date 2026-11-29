@@ -600,6 +600,9 @@
   }
   try { new ResizeObserver(onResize).observe(wrap); } catch (_) { /* noop */ }
   window.addEventListener('resize', onResize);
+  // 可见性心跳：面板可见时持续续约主进程的视图租约；hide 指令在快速切换中丢失时，
+  // 租约到期由主进程自动把原生视图移出屏幕，避免画面永久残留且无法关闭。
+  setInterval(function () { if (mode === 'browse') syncBounds(); }, 800);
 
   // ---- 宿主事件 ----
   window.addEventListener('message', function (e) {
@@ -613,6 +616,12 @@
     if (m.event === 'host.nativeCover') {
       covered = !!(m.data && m.data.covered);
       syncBounds();
+      return;
+    }
+    // 面板切到其它标签（如文件预览）时必须立刻收回原生视图，避免盖住别的内容
+    if (m.event === 'browser.activeChanged') {
+      if (m.data && m.data.active) { lastHidden = null; syncBounds(); }
+      else { ensureHidden(); }
       return;
     }
     // 布局切换/平铺窗口滚动、改宽、重排后同步原生视图位置
@@ -640,9 +649,14 @@
     cleanup.done = true;
     pendingUrl = null;
     ensureHidden();
-    tabs.slice().forEach(function (t) { silent('browser.closeTab', { tabId: t.id }); });
+    var snapshot = tabs.slice();
     tabs = [];
     activeId = null;
+    // 优先整批关闭：漏掉任何一条逐条消息都会让原生视图永久残留
+    silent('browser.closeAll').then(function (r) {
+      if (r) return;
+      snapshot.forEach(function (t) { silent('browser.closeTab', { tabId: t.id }); });
+    });
   }
   window.addEventListener('pagehide', cleanup);
 

@@ -53,6 +53,7 @@ ui-plugins/<id>/               # 市场仓库中的单元
 | `builtin` | 否 | 是否随宿主内置（内置插件不受用户删除影响）|
 | `dependency` | 否 | 依赖数组，见 [README.md](README.md#依赖机制dependency) |
 | `requires` | 否 | 宿主共享运行时依赖（前端库），见第 3.1 节 |
+| `openUrl` / `filePreview` | 否 | 能力声明：`openUrl` 接收网页链接路由；`filePreview` 接收本地文件打开路由（只打开右侧预览，不改动左侧目录树；`.html/.htm` 走内置浏览器） |
 | `configSchema` | 否 | 声明式配置表单，见第 4 节 |
 | `backend` | 否 | 后端形态；`{ "kind": "npm" }` 表示插件自带 `server/server.js`（Node 后端）|
 
@@ -196,14 +197,19 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `browser.switchTab` | `{tabId}` | `{status:"ok"}` |
 | `browser.navigate` | `{tabId, url}` | `{status:"ok"}` |
 | `browser.reload` / `browser.goBack` / `browser.goForward` | `{tabId}` | `{status:"ok"}` |
-| `browser.bounds` | `{x, y, w, h}`（相对 iframe 的 CSS 像素） | `{status:"ok"}` |
+| `browser.bounds` | `{x, y, w, h}`（相对 iframe 的 CSS 像素） | `{status:"ok"}`；iframe 不可见时自动隐藏视图并返回 `{status:"hidden"}` |
 | `browser.hide` | 无 | `{status:"ok"}` |
+| `browser.closeAll` | 无 | `{status:"ok"}`（关闭全部标签；插件 iframe 卸载时宿主会自动调用） |
 | `browser.pickStart` | `{tabId}` | `{imageDataUrl, width, height, viewportCssWidth, viewportCssHeight}` |
 | `browser.pickEnd` | `{tabId}` | `{status:"ok"}` |
 | `browser.locate` | `{tabId, x, y}` | 元素定位结果；不可用 → `null` |
 | `browser.pickElement` | `{tabId, x, y}` | 元素语义信息（`outerHTML` / `innerText` / `attributes` / `cssSelector` / `rect`）；不可用 → `null` |
 | `browser.openExternal` | `{url}` | `{status:"ok"}`（系统浏览器打开） |
 | `browser.openUrl` | `{url}` | 统一链接路由结果（http → 内置浏览器） |
+| `preview.openFile` | `{path}` | `{status:"ok"}`（交给声明 `filePreview` 的面板插件；缺省时退回内置浏览器） |
+| `preview.takePendingFile` | `{}` | `{path}`（取走并清空待预览文件，供插件挂载后补取） |
+
+> 文件管理插件的文件行支持拖拽到聊天输入框：drag payload 使用 `application/x-purrcat-file`（JSON：`{path,name,isDir}`），聊天插件读取后以 `file-quote` 引用入输入区。
 
 > 完整 / 权威实现见宿主源码 `ui/web-minimal/src/host/actions.ts` 的 `dispatch()`（由 esbuild 打包为 `assets/host.js`）；
 > 宿主 HTTP 接口清单见 [../api/webmin.md](../api/webmin.md)。
@@ -226,6 +232,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `layout.empty` | 布局空置（无会话等）| `{ empty }` | `session` |
 | `config.updated` | 插件配置被更新 | `{ plugin_id, config }` | `settings` |
 | `browser.openUrl` | 请求在浏览器打开某链接 | `{ url }` | 命中槽 |
+| `preview.openFile` | 请求预览本地文件 | `{ path }` | 命中槽 |
 | `conversation.local` | 本会话消息流本地即时插入 | `{ session_id, events }` | `session` / `sidebar` |
 | `conversation.updated` | 本会话消息流发生变化 | `{ session_id }` | `session` / `sidebar` |
 | `projects.updated` | 项目增删改或会话归属变化 | `{ project_id }` | `sidebar` |

@@ -1,6 +1,6 @@
 # 文件系统
 
-> 源码：`src/server/api/filesystem.py` ｜ 前缀：`/api/filesystem` ｜ 端点：12 个
+> 源码：`src/server/api/filesystem.py` ｜ 前缀：`/api/filesystem` ｜ 端点：14 个
 
 面向 IDE Panel / 前端 UI 的文件直连操作（浏览器端降级用）。路径以 `/agent_vm` 沙盒路径为主，服务端会通过 `convert_sandbox_path` 自动映射为宿主真实绝对路径，并含沙盒层缺失时的回退查找。用户在设置页配置的挂载目录同样支持 `/mount/<别名>/...` 形式，映射规则见 [文件挂载配置](config.md#get-apiconfigmounts)。
 文件改动以备份快照（`backup_id`）+ 未确认变更（diff）为核心：`undo` 回滚、`ack`/`ack_all` 确认清理备份。
@@ -9,13 +9,14 @@
 
 ## GET `/api/filesystem/list`
 
-列出目录内容，跳过以 `.` 开头的隐藏项。
+列出目录内容，默认跳过以 `.` 开头的隐藏项。
 
 **请求**
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
 | `path` | query | string | 是 | 目标目录路径（可为沙盒路径） |
+| `include_hidden` | query | bool | 否 | 为 `true` 时返回以 `.` 开头的项，默认 `false` |
 
 **响应**
 
@@ -32,6 +33,27 @@
 
 ```bash
 curl 'http://127.0.0.1:8000/api/filesystem/list?path=/agent_vm'
+```
+
+---
+
+## GET `/api/filesystem/roots`
+
+列出本机磁盘 / 宗卷根，供文件管理器浏览整台电脑。Windows 使用 Win32 API 枚举盘符（不逐盘 `stat`），结果缓存 30 秒。
+
+**响应**
+
+```json
+[
+  { "name": "本地磁盘 (C:)", "path": "C:/", "isDir": true },
+  { "name": "本地磁盘 (D:)", "path": "D:/", "isDir": true }
+]
+```
+
+**示例**
+
+```bash
+curl 'http://127.0.0.1:8000/api/filesystem/roots'
 ```
 
 ---
@@ -312,4 +334,73 @@ curl 'http://127.0.0.1:8000/api/filesystem/resolve?path=/agent_vm/index.html'
 
 ```bash
 curl 'http://127.0.0.1:8000/api/filesystem/preview?path=/agent_vm/index.html' -o preview.html
+```
+
+---
+
+## GET `/api/filesystem/document`
+
+把 `docx` / `xlsx` / `xls` / `pptx` 转成 Markdown，供文件管理插件统一渲染。使用 `markitdown`（已随依赖安装），不启动外部 Office 进程；结果按文件路径 + 修改时间 + 大小缓存，最多 24 条，单文件上限 20 MB。
+
+**请求**
+
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| `path` | query | string | 是 | 文档路径（绝对路径或沙盒路径） |
+
+**响应**
+
+```json
+{ "kind": "markdown", "content": "# 标题\n\n..." }
+```
+
+**错误**
+
+| 状态码 | 说明 |
+| --- | --- |
+| `404` | 文件不存在 |
+| `413` | 超过 20 MB |
+| `415` | 不是支持的文档扩展名 |
+| `400` | 解析失败 |
+
+**示例**
+
+```bash
+curl 'http://127.0.0.1:8000/api/filesystem/document?path=/agent_vm/demo.docx'
+```
+
+---
+
+## GET `/api/filesystem/office-pdf`
+
+用**本机已安装的 Office 引擎**（不随安装包分发）把 `doc` / `docx` / `xls` / `xlsx` / `ppt` / `pptx` 转成 PDF，供 Chromium 内置 PDF 查看器渲染，版式最接近原生应用。引擎顺序：
+
+1. LibreOffice：探测 `soffice` / `libreoffice` 及常见安装路径；
+2. Windows 本机 Office：通过 COM 调用 Word / Excel / PowerPoint 导出 PDF（首次启动应用较慢，之后走缓存）。
+
+转换结果按 路径哈希 + 修改时间 + 大小 缓存在系统临时目录。未检测到任何引擎时返回 `501`，前端回退到 `/document` 的 Markdown 渲染（这也是未装引擎时预览“秒开但排版不一致”的原因）。
+
+**请求**
+
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| `path` | query | string | 是 | 文档路径（绝对路径或沙盒路径） |
+
+**响应**
+
+返回 `application/pdf` 文件流。
+
+**错误**
+
+| 状态码 | 说明 |
+| --- | --- |
+| `404` | 文件不存在 |
+| `413` | 超过 50 MB |
+| `415` | 不是支持的 Office 扩展名 |
+| `501` | 未检测到本地 LibreOffice |
+
+**示例**
+
+```bash
+curl 'http://127.0.0.1:8000/api/filesystem/office-pdf?path=/agent_vm/demo.docx' -o demo.pdf
 ```

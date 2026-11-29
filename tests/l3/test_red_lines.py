@@ -34,6 +34,74 @@ def test_electron_windows_use_preload_script(repo_root):
     assert main_js.count("preload: path.join(__dirname, 'preload.js')") >= 1
 
 
+def test_browser_native_views_are_cleaned_up_on_unmount(repo_root):
+    """内置浏览器的原生视图不能比插件 iframe 活得更久。
+
+    WebContentsView 是主进程原生图层，iframe 被移除后不会自行消失；
+    若只依赖插件自己逐条发 closeTab，快速切面板/关容器时消息一丢，
+    网页画面就永久盖在界面上且没有入口关闭。卸载时必须由宿主整批关闭。
+    """
+    main_js = (repo_root / ELECTRON_DIR / "main.js").read_text(encoding="utf-8")
+    host_mount = (repo_root / HOST_SRC_DIR / "mount.ts").read_text(encoding="utf-8")
+    plugin_html = (
+        repo_root
+        / "ui"
+        / "web-minimal"
+        / "plugins"
+        / "builtin"
+        / "builtin-browser"
+        / "index.html"
+    ).read_text(encoding="utf-8")
+
+    assert "browser:close-all" in main_js
+    assert "browserCloseAll" in host_mount
+    assert "browser.closeAll" in plugin_html
+
+
+def test_local_file_links_route_to_preview_plugin(repo_root):
+    """消息里的文件链接必须交给文件管理插件，而不是留在聊天插件内自我弹窗。"""
+    plugin_json = (
+        repo_root
+        / "ui"
+        / "web-minimal"
+        / "plugins"
+        / "builtin"
+        / "builtin-files"
+        / "plugin.json"
+    ).read_text(encoding="utf-8")
+    links_ts = (repo_root / HOST_SRC_DIR / "links.ts").read_text(encoding="utf-8")
+    actions_ts = (repo_root / HOST_SRC_DIR / "actions.ts").read_text(encoding="utf-8")
+    history_js = (
+        repo_root
+        / "ui"
+        / "web-minimal"
+        / "plugins"
+        / "builtin"
+        / "builtin-history"
+        / "history.js"
+    ).read_text(encoding="utf-8")
+
+    assert '"filePreview": true' in plugin_json
+    assert "openFileInPreviewPanel" in links_ts
+    assert "takePendingPreviewFile" in links_ts
+    assert "preview.takePendingFile" in actions_ts
+    assert "preview.openFile" in history_js
+    assert "openPreview(" not in history_js
+
+
+def test_file_manager_drag_to_chat_contract(repo_root):
+    """文件行拖到聊天输入框必须用同一自定义 MIME，并由聊天插件转成 file-quote。"""
+    plugin_dir = repo_root / "ui" / "web-minimal" / "plugins" / "builtin"
+    tree_js = (plugin_dir / "builtin-files" / "tree.js").read_text(encoding="utf-8")
+    fm_js = (plugin_dir / "builtin-files" / "fm.js").read_text(encoding="utf-8")
+    history_js = (plugin_dir / "builtin-history" / "history.js").read_text(encoding="utf-8")
+
+    assert "application/x-purrcat-file" in tree_js
+    assert "application/x-purrcat-file" in fm_js
+    assert "application/x-purrcat-file" in history_js
+    assert "addQuote('file-quote'" in history_js
+
+
 def test_host_sources_do_not_bypass_typecheck(repo_root):
     offenders = []
     for path in sorted((repo_root / HOST_SRC_DIR).rglob("*.ts")):

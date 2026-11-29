@@ -216,6 +216,7 @@ EXPECTED_ROUTES = {
     ],
     "filesystem": [
         ("/api/filesystem/list", "GET", "list_directory"),
+        ("/api/filesystem/roots", "GET", "list_roots"),
         ("/api/filesystem/read", "GET", "read_file"),
         ("/api/filesystem/stat", "GET", "stat_file"),
         ("/api/filesystem/write", "POST", "write_file"),
@@ -227,6 +228,8 @@ EXPECTED_ROUTES = {
         ("/api/filesystem/diffs", "GET", "api_get_global_diffs"),
         ("/api/filesystem/resolve", "GET", "resolve_path"),
         ("/api/filesystem/preview", "GET", "preview_file"),
+        ("/api/filesystem/document", "GET", "document_preview"),
+        ("/api/filesystem/office-pdf", "GET", "office_pdf"),
     ],
     "evolve": [
         ("/api/evolve/list", "GET", "list_workplaces"),

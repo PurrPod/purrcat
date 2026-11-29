@@ -1,5 +1,10 @@
 import os
+import time
+import threading
 import mimetypes
+import shutil
+import subprocess
+import tempfile
 import traceback
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -30,14 +35,14 @@ class UIWriteReq(BaseModel):
 
 # ===== IDEPanel 文件操作（浏览器端降级用）=====
 @router.get("/list")
-def list_directory(path: str):
+def list_directory(path: str, include_hidden: bool = False):
     """列出目录内容，返回 { name, isDir, path }[]"""
     try:
         entries = []
         for entry in sorted(
             os.scandir(path), key=lambda e: (not e.is_dir(), e.name.lower())
         ):
-            if entry.name.startswith("."):
+            if entry.name.startswith(".") and not include_hidden:
                 continue
             entries.append(
                 {
@@ -49,6 +54,60 @@ def list_directory(path: str):
         return entries
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+_roots_cache: tuple[float, list[dict]] | None = None
+_ROOTS_TTL = 30.0
+
+
+def _windows_roots() -> list[dict]:
+    """用 Win32 API 枚举盘符，避免对断开的网络盘逐盘 stat 造成卡顿。"""
+    import ctypes
+
+    roots = []
+    mask = ctypes.windll.kernel32.GetLogicalDrives()
+    kinds = {
+        2: "可移动磁盘",
+        3: "本地磁盘",
+        4: "网络驱动器",
+        5: "光驱",
+    }
+    for i, letter in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
+        if not (mask >> i) & 1:
+            continue
+        path = f"{letter}:\\"
+        label = kinds.get(ctypes.windll.kernel32.GetDriveTypeW(path), "磁盘")
+        roots.append(
+            {"name": f"{label} ({letter}:)", "path": f"{letter}:/", "isDir": True}
+        )
+    return roots
+
+
+@router.get("/roots")
+def list_roots():
+    """列出本机磁盘/宗卷根，供文件管理器浏览整台电脑。结果缓存 30 秒。"""
+    global _roots_cache
+    now = time.time()
+    if _roots_cache and now - _roots_cache[0] < _ROOTS_TTL:
+        return _roots_cache[1]
+    try:
+        if os.name == "nt":
+            roots = _windows_roots()
+        else:
+            roots = [{"name": "/", "path": "/", "isDir": True}]
+            home = os.path.expanduser("~")
+            if home and os.path.isdir(home) and home != "/":
+                roots.append(
+                    {
+                        "name": os.path.basename(home) or home,
+                        "path": home,
+                        "isDir": True,
+                    }
+                )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _roots_cache = (now, roots)
+    return roots
 
 
 @router.get("/read")
@@ -265,3 +324,210 @@ def preview_file(path: str):
         mime_type = "application/octet-stream"
 
     return FileResponse(resolved_path, media_type=mime_type)
+
+
+_DOC_EXTS = {".docx", ".xlsx", ".xls", ".pptx"}
+_DOC_MAX_BYTES = 20 * 1024 * 1024
+_DOC_MAX_CHARS = 2_000_000
+_DOC_CACHE: dict[str, tuple[float, int, str]] = {}
+_DOC_CACHE_LOCK = threading.Lock()
+_DOC_CONVERT_LOCK = threading.Lock()
+_MARKITDOWN = None
+
+
+def _markitdown():
+    global _MARKITDOWN
+    if _MARKITDOWN is None:
+        from markitdown import MarkItDown
+
+        _MARKITDOWN = MarkItDown()
+    return _MARKITDOWN
+
+
+@router.get("/document")
+def document_preview(path: str):
+    """把 docx / xlsx / pptx 转成 Markdown，供文件管理插件统一渲染。"""
+    resolved = _resolve_preview_path(path)
+    if not os.path.isfile(resolved):
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    ext = os.path.splitext(resolved)[1].lower()
+    if ext not in _DOC_EXTS:
+        raise HTTPException(status_code=415, detail=f"Unsupported document: {ext}")
+
+    size = os.path.getsize(resolved)
+    if size > _DOC_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Document too large (20 MB limit)")
+    mtime = os.path.getmtime(resolved)
+
+    with _DOC_CACHE_LOCK:
+        cached = _DOC_CACHE.get(resolved)
+        if cached and cached[0] == mtime and cached[1] == size:
+            return {"kind": "markdown", "content": cached[2]}
+
+    try:
+        with _DOC_CONVERT_LOCK:
+            result = _markitdown().convert(resolved)
+        content = str(result.text_content or "")
+        if len(content) > _DOC_MAX_CHARS:
+            content = content[:_DOC_MAX_CHARS] + "\n\n…"
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"文档解析失败：{e}")
+
+    with _DOC_CACHE_LOCK:
+        if len(_DOC_CACHE) >= 24:
+            _DOC_CACHE.pop(next(iter(_DOC_CACHE)))
+        _DOC_CACHE[resolved] = (mtime, size, content)
+    return {"kind": "markdown", "content": content}
+
+
+# ---- 本地 Office 引擎：优先 LibreOffice，其次 Windows 已安装的 Office（COM）----
+# 引擎都来自用户本机，不随安装包分发；都没有时前端回退到上面的 Markdown 渲染。
+_OFFICE_EXTS = {".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"}
+_OFFICE_MAX_BYTES = 50 * 1024 * 1024
+_OFFICE_CACHE_DIR = os.path.join(tempfile.gettempdir(), "purrcat_office_pdf")
+_OFFICE_ENGINE: tuple[str, str] | None | bool = (
+    False  # False=未探测；None=无引擎；('libreoffice', exe) / ('com', '')
+)
+_OFFICE_ENGINE_LOCK = threading.Lock()
+_OFFICE_CONVERT_LOCK = threading.Lock()
+
+
+def _find_office_engine() -> tuple[str, str] | None:
+    """返回可用引擎：('libreoffice', soffice 路径) 或 ('com', '')；结果缓存。"""
+    global _OFFICE_ENGINE
+    with _OFFICE_ENGINE_LOCK:
+        if _OFFICE_ENGINE is not False:
+            return _OFFICE_ENGINE  # type: ignore[return-value]
+        candidates = [
+            shutil.which("soffice"),
+            shutil.which("libreoffice"),
+            r"C:\Program Files\LibreOffice\program\soffice.exe",
+            r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+            "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+            "/usr/bin/soffice",
+        ]
+        found = next((c for c in candidates if c and os.path.isfile(c)), None)
+        if found:
+            _OFFICE_ENGINE = ("libreoffice", found)
+        elif os.name == "nt":
+            try:
+                import win32com.client  # noqa: F401
+
+                _OFFICE_ENGINE = ("com", "")
+            except Exception:
+                _OFFICE_ENGINE = None
+        else:
+            _OFFICE_ENGINE = None
+        return _OFFICE_ENGINE
+
+
+def _convert_with_com(src: str, out_pdf: str) -> bool:
+    """用本机 Word / Excel / PowerPoint 导出 PDF（保真度最高，首次启动较慢）。"""
+    ext = os.path.splitext(src)[1].lower()
+    try:
+        import pythoncom
+        import win32com.client as win32
+    except Exception:
+        return False
+    pythoncom.CoInitialize()
+    app = None
+    doc = None
+    try:
+        if ext in (".doc", ".docx"):
+            app = win32.DispatchEx("Word.Application")
+            app.Visible = False
+            app.DisplayAlerts = 0
+            doc = app.Documents.Open(src, ReadOnly=True, AddToRecentFiles=False)
+            doc.SaveAs(out_pdf, FileFormat=17)
+        elif ext in (".xls", ".xlsx"):
+            app = win32.DispatchEx("Excel.Application")
+            app.Visible = False
+            app.DisplayAlerts = False
+            doc = app.Workbooks.Open(src, ReadOnly=True)
+            doc.ExportAsFixedFormat(0, out_pdf)
+        elif ext in (".ppt", ".pptx"):
+            app = win32.DispatchEx("PowerPoint.Application")
+            doc = app.Presentations.Open(src, ReadOnly=True, WithWindow=False)
+            doc.SaveAs(out_pdf, 32)
+        else:
+            return False
+        return os.path.isfile(out_pdf)
+    except Exception:
+        return False
+    finally:
+        try:
+            if doc is not None:
+                doc.Close(False)
+        except Exception:
+            pass
+        try:
+            if app is not None:
+                app.Quit()
+        except Exception:
+            pass
+        try:
+            pythoncom.CoUninitialize()
+        except Exception:
+            pass
+
+
+def _office_pdf_path(resolved: str) -> str | None:
+    """把 Office 文档转换为 PDF 并缓存；无引擎或失败时返回 None。"""
+    engine = _find_office_engine()
+    if not engine:
+        return None
+    mtime = os.path.getmtime(resolved)
+    size = os.path.getsize(resolved)
+    stem = os.path.splitext(os.path.basename(resolved))[0]
+    # 缓存键带上路径哈希，避免同名文件互相覆盖
+    key = f"{abs(hash(resolved)):x}_{int(mtime)}_{size}"
+    out_dir = os.path.join(_OFFICE_CACHE_DIR, key)
+    out_pdf = os.path.join(out_dir, stem + ".pdf")
+    if os.path.isfile(out_pdf):
+        return out_pdf
+    os.makedirs(out_dir, exist_ok=True)
+    with _OFFICE_CONVERT_LOCK:
+        if os.path.isfile(out_pdf):
+            return out_pdf
+        if engine[0] == "libreoffice":
+            try:
+                subprocess.run(
+                    [
+                        engine[1],
+                        "--headless",
+                        "--norestore",
+                        "--convert-to",
+                        "pdf",
+                        "--outdir",
+                        out_dir,
+                        resolved,
+                    ],
+                    capture_output=True,
+                    timeout=90,
+                    check=False,
+                )
+            except Exception:
+                return None
+        else:
+            _convert_with_com(resolved, out_pdf)
+    return out_pdf if os.path.isfile(out_pdf) else None
+
+
+@router.get("/office-pdf")
+def office_pdf(path: str):
+    """用本地 LibreOffice 把 Office 文档转成 PDF（保真度接近原生应用）。
+
+    未安装引擎时返回 501，前端据此回退到 Markdown 预览。
+    """
+    resolved = _resolve_preview_path(path)
+    if not os.path.isfile(resolved):
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    ext = os.path.splitext(resolved)[1].lower()
+    if ext not in _OFFICE_EXTS:
+        raise HTTPException(status_code=415, detail=f"Unsupported document: {ext}")
+    if os.path.getsize(resolved) > _OFFICE_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Document too large (50 MB limit)")
+    pdf = _office_pdf_path(resolved)
+    if not pdf:
+        raise HTTPException(status_code=501, detail="未检测到本地 LibreOffice")
+    return FileResponse(pdf, media_type="application/pdf")

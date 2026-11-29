@@ -44,6 +44,10 @@ import { saveWebminConfig, slotOfPlugin } from './utils.js';
       // 由第三方容器插件入驻时的容器锚点（内置容器另由 .wm-ppanel 统辖）同样受总开关统辖
       const pcHost = HOST.document.querySelector('[data-slot="panel-container"]') as HTMLElement | null;
       if (pcHost && thirdPartyContainerPlugin()) pcHost.style.display = hidden ? 'none' : '';
+      // 面板整体隐藏时同步把原生浏览器视图移出屏幕，不依赖 iframe 内 ResizeObserver 的时序
+      if (hidden && HOST.purrcat && HOST.purrcat.browserHide) {
+        HOST.purrcat.browserHide().catch(function () { /* noop */ });
+      }
       if (hidden) { HOST.document.body.classList.remove('has-panels'); if (pbar) pbar.style.display = 'none'; }
       else {
         HOST.document.body.classList.add('has-panels');
