@@ -14,6 +14,9 @@
   var upBtn = document.getElementById('fmUp');
   var homeBtn = document.getElementById('fmHome');
   var viewBtn = document.getElementById('fmViewToggle');
+  var editPathBtn = document.getElementById('fmEditPath');
+  var tabListEl = document.getElementById('fmTabList');
+  var tabNewBtn = document.getElementById('fmTabNew');
 
   var onOpen = null;
   var loaded = false;
@@ -167,6 +170,94 @@
       : '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
   }
 
+  // ---- 多标签：每个标签保存自己的路径、前进/后退栈与滚动位置 ----
+  var fmTabs = [];
+  var fmActive = '';
+  var fmTabSeq = 0;
+  var pendingScroll = null;
+
+  function findFmTab(id) {
+    for (var i = 0; i < fmTabs.length; i++) if (fmTabs[i].id === id) return fmTabs[i];
+    return null;
+  }
+  function tabLabel(path) {
+    var parts = norm(path).split('/').filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : '此电脑';
+  }
+  function renderTabs() {
+    if (!tabListEl) return;
+    tabListEl.innerHTML = '';
+    fmTabs.forEach(function (t) {
+      var el = document.createElement('div');
+      el.className = 'fm-tab' + (t.id === fmActive ? ' active' : '');
+      el.title = t.path || '此电脑';
+      var name = document.createElement('span');
+      name.className = 'fm-tab-name';
+      name.textContent = tabLabel(t.path);
+      el.appendChild(name);
+      // 只剩一个标签时不显示关闭按钮，避免把面板关空
+      if (fmTabs.length > 1) {
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'fm-tab-x';
+        x.title = '关闭标签';
+        x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M2 2 10 10"/><path d="M10 2 2 10"/></svg>';
+        x.addEventListener('click', function (ev) { ev.stopPropagation(); closeFmTab(t.id); });
+        el.appendChild(x);
+      }
+      el.addEventListener('click', function () { switchFmTab(t.id); });
+      tabListEl.appendChild(el);
+    });
+  }
+  function saveActiveTab() {
+    var t = findFmTab(fmActive);
+    if (!t) return;
+    t.path = current;
+    t.history = history.slice();
+    t.index = index;
+    t.scrollTop = gridEl.scrollTop;
+  }
+  function switchFmTab(id) {
+    if (id === fmActive || !findFmTab(id)) return;
+    saveActiveTab();
+    var t = findFmTab(id);
+    fmActive = id;
+    current = t.path;
+    history = t.history.slice();
+    index = t.index;
+    pendingScroll = t.scrollTop;
+    renderTabs();
+    navigate(t.path, false);
+  }
+  function newFmTab() {
+    saveActiveTab();
+    var t = { id: 't' + (++fmTabSeq), path: '', history: [''], index: 0, scrollTop: 0 };
+    fmTabs.push(t);
+    fmActive = t.id;
+    current = '';
+    history = [''];
+    index = 0;
+    pendingScroll = 0;
+    renderTabs();
+    navigate('', false);
+  }
+  function closeFmTab(id) {
+    if (fmTabs.length <= 1) return;
+    var i = -1;
+    for (var k = 0; k < fmTabs.length; k++) if (fmTabs[k].id === id) { i = k; break; }
+    if (i < 0) return;
+    var wasActive = fmActive === id;
+    if (wasActive) saveActiveTab();
+    fmTabs.splice(i, 1);
+    if (wasActive) {
+      var next = fmTabs[i] || fmTabs[i - 1];
+      fmActive = '';
+      switchFmTab(next.id);
+    } else {
+      renderTabs();
+    }
+  }
+
   function navigate(path, push) {
     var target = norm(path);
     if (push && pathKey(target) !== pathKey(current)) {
@@ -175,7 +266,10 @@
       index = history.length - 1;
     }
     current = target;
+    if (push) pendingScroll = 0;
     try { localStorage.setItem(PATH_KEY, current); } catch (_) { /* 忽略 */ }
+    saveActiveTab();
+    renderTabs();
     syncCrumb();
     syncNav();
     loaded = true;
@@ -197,6 +291,11 @@
         if (token !== seq) return;
         entries = Array.isArray(data) ? data : [];
         renderEntries();
+        if (pendingScroll != null) {
+          gridEl.scrollTop = pendingScroll;
+          pendingScroll = null;
+          saveActiveTab();
+        }
       })
       .catch(function () {
         if (token !== seq) return;
@@ -230,6 +329,45 @@
     else navigate(parentOf(current), true);
   }
 
+  // 地址栏：把面包屑切成输入框，目录直接跳转，文件在右侧预览并定位到所在文件夹
+  function toast(msg) {
+    if (window.PreviewApp && window.PreviewApp.toast) window.PreviewApp.toast(msg);
+  }
+  function editPath() {
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'fm-path-input';
+    input.value = current || '';
+    input.spellcheck = false;
+    crumbEl.innerHTML = '';
+    crumbEl.appendChild(input);
+    input.focus();
+    input.select();
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); input.blur(); return; }
+      if (e.key !== 'Enter') return;
+      var v = input.value.trim();
+      if (!v) { input.blur(); return; }
+      fetch('/api/filesystem/stat?path=' + encodeURIComponent(v), { cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('not found');
+          return r.json();
+        })
+        .then(function (d) {
+          var real = (d && d.real_path) || v;
+          if (d && d.is_dir) { navigate(real, true); return; }
+          if (onOpen) onOpen(real);
+          var dir = norm(real).replace(/\/[^/]*$/, '');
+          if (dir && dir !== norm(real)) navigate(dir, true);
+          else syncCrumb();
+        })
+        .catch(function () { toast('路径不存在：' + v); syncCrumb(); });
+    });
+    input.addEventListener('blur', syncCrumb);
+  }
+  editPathBtn.addEventListener('click', editPath);
+  if (tabNewBtn) tabNewBtn.addEventListener('click', newFmTab);
+
   backBtn.addEventListener('click', goBack);
   forwardBtn.addEventListener('click', goForward);
   upBtn.addEventListener('click', goUp);
@@ -247,6 +385,11 @@
         var saved = localStorage.getItem(PATH_KEY);
         if (saved) { current = norm(saved); history = [current]; }
       } catch (_) { /* 忽略 */ }
+      if (!fmTabs.length) {
+        fmTabs.push({ id: 't' + (++fmTabSeq), path: current, history: history.slice(), index: 0, scrollTop: 0 });
+        fmActive = fmTabs[0].id;
+      }
+      renderTabs();
       syncView();
       syncCrumb();
       syncNav();

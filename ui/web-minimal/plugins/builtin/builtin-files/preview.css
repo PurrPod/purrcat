@@ -65,6 +65,26 @@ body { display: flex; flex-direction: column; }
 .tree-view { position: absolute; inset: 0; overflow: auto; padding: 0 0 12px; }
 
 .fm-view { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
+/* 文件管理器多标签：每个标签独立路径与前进/后退历史 */
+.fm-tabs {
+  flex: none; display: flex; align-items: stretch; height: 28px; padding: 0 2px;
+  border-bottom: 1px solid var(--line);
+}
+.fm-tab-list { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; overflow-x: auto; }
+.fm-tab-list::-webkit-scrollbar { display: none; }
+.fm-tab {
+  flex: none; max-width: 130px; display: flex; align-items: center; gap: 4px;
+  padding: 0 4px 0 8px; border-radius: 4px; font-size: 11.5px; color: var(--ink-2); cursor: pointer;
+}
+.fm-tab:hover { background: var(--field); color: var(--ink); }
+.fm-tab.active { background: var(--field); color: var(--ink); font-weight: 600; }
+.fm-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-tab-x {
+  flex: none; width: 15px; height: 15px; display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 3px; background: transparent; color: inherit; cursor: pointer;
+}
+.fm-tab-x:hover { background: rgba(0, 0, 0, .08); }
+.fm-tab-x svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .fm-bar {
   flex: none; display: flex; align-items: center; gap: 1px; height: 30px; padding: 0 4px;
   border-bottom: 1px solid var(--line);
@@ -86,6 +106,11 @@ body { display: flex; flex-direction: column; }
 }
 .fm-crumb button:hover { background: var(--field); color: var(--ink); }
 .fm-crumb .fm-sep { flex: none; color: #b8b8b8; }
+.fm-path-input {
+  flex: 1; min-width: 0; height: 22px; padding: 0 6px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 4px; outline: none;
+  background: #fff; color: var(--ink); font: inherit; font-size: 11.5px;
+}
 .fm-grid {
   flex: 1; min-height: 0; overflow: auto; padding: 10px 8px; display: grid;
   grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; align-content: start;
@@ -177,6 +202,12 @@ body.resizing * { cursor: col-resize !important; user-select: none !important; }
 .side-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tab-list { flex: 1; min-width: 0; display: flex; align-items: stretch; overflow-x: auto; }
 .tab-list::-webkit-scrollbar { display: none; }
+.tab-new {
+  flex: none; width: 30px; display: flex; align-items: center; justify-content: center;
+  border: none; background: transparent; color: var(--ink-2); cursor: pointer;
+}
+.tab-new:hover { background: var(--field); color: var(--ink); }
+.tab-new svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .tab {
   position: relative; flex: none; display: flex; align-items: center; gap: 6px;
   max-width: 220px; height: 35px; padding: 0 8px 0 12px;
@@ -231,6 +262,15 @@ body.resizing * { cursor: col-resize !important; user-select: none !important; }
 .view-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--editor); }
 .views { position: absolute; inset: 0; }
 .file-view { position: absolute; inset: 0; display: none; flex-direction: column; min-height: 0; overflow: auto; align-items: center; justify-content: center; }
+/* 新建标签页：只有一个路径输入框，输入后直接跳转 */
+.blank-view { padding: 24px; }
+.blank-pane { width: min(460px, 88%); }
+.blank-input {
+  width: 100%; height: 38px; padding: 0 14px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 10px; outline: none;
+  background: #fff; color: var(--ink); font: inherit; font-size: 13px;
+}
+.blank-input:focus { border-color: var(--accent-mid, #b9bec6); }
 
 .file-img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .file-video { max-width: 100%; max-height: 100%; background: #000; }
@@ -300,10 +340,18 @@ body.resizing * { cursor: col-resize !important; user-select: none !important; }
 .file-state { padding: 24px; text-align: center; color: var(--ink-2); font-size: 12.5px; line-height: 1.8; }
 
 .editor-empty {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px;
+  align-items: center; justify-content: center;
   background: var(--editor); pointer-events: none;
 }
-.editor-empty svg { width: 140px; height: 140px; fill: none; stroke: #ececec; stroke-width: .7; stroke-linecap: round; stroke-linejoin: round; }
+.editor-empty > svg { width: 140px; height: 140px; fill: none; stroke: #ececec; stroke-width: .7; stroke-linecap: round; stroke-linejoin: round; }
+.empty-new {
+  pointer-events: auto; display: flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.empty-new:hover { background: var(--field); color: var(--ink); }
+.empty-new svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
 .toast {
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);

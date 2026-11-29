@@ -21,6 +21,8 @@
   }
 
   var tabsEl = document.getElementById('tabList');
+  var tabNewBtn = document.getElementById('tabNew');
+  var emptyNewBtn = document.getElementById('emptyNew');
   var viewsEl = document.getElementById('views');
   var emptyEl = document.getElementById('empty');
   var toolbarEl = document.getElementById('toolbar');
@@ -81,10 +83,12 @@
       var el = document.createElement('div');
       el.className = 'tab' + (t.id === activeId ? ' active' : '');
       el.title = t.path;
-      var badge = document.createElement('span');
-      badge.className = 'tab-badge k-' + t.kind;
-      badge.textContent = PreviewFile.badge(t.kind, t.path);
-      el.appendChild(badge);
+      if (t.kind !== 'blank') {
+        var badge = document.createElement('span');
+        badge.className = 'tab-badge k-' + t.kind;
+        badge.textContent = PreviewFile.badge(t.kind, t.path);
+        el.appendChild(badge);
+      }
       var title = document.createElement('span');
       title.className = 'tab-title';
       title.textContent = t.name;
@@ -123,9 +127,9 @@
   function syncToolbar() {
     var t = activeTab();
     emptyEl.style.display = tabs.length ? 'none' : 'flex';
-    toolbarEl.hidden = !t;
+    toolbarEl.hidden = !t || t.kind === 'blank';
     renderCrumb(t);
-    if (!t) {
+    if (!t || t.kind === 'blank') {
       segEl.hidden = true;
       saveBtn.hidden = true;
       reloadBtn.disabled = true;
@@ -524,13 +528,71 @@
     }).catch(function (e) { toast('保存失败：' + (e && e.message || '')); });
   }
 
+  // 新建标签页：空白占位，输入路径或从左侧选文件后转成真实预览标签
+  function newBlankTab() {
+    var id = 'b' + (++tabSeq);
+    var view = document.createElement('div');
+    view.className = 'file-view blank-view';
+    view.dataset.id = id;
+    var pane = document.createElement('div');
+    pane.className = 'blank-pane';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'blank-input';
+    input.placeholder = '输入文件或文件夹路径';
+    input.spellcheck = false;
+    pane.appendChild(input);
+    view.appendChild(pane);
+    viewsEl.appendChild(view);
+    var tab = { id: id, path: '', name: '新标签页', kind: 'blank', mode: 'preview', view: view, dirty: false };
+    tabs.push(tab);
+    activate(id);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeTab(id); return; }
+      if (e.key !== 'Enter') return;
+      jumpTo(input.value, id);
+    });
+    setTimeout(function () { input.focus(); }, 0);
+  }
+
+  // 路径直达：目录交给资源管理器，文件在当前标签打开（无法识别时提示）
+  function jumpTo(raw, blankId) {
+    var p = normalizePath(raw);
+    if (!p) return;
+    fetch('/api/filesystem/stat?path=' + encodeURIComponent(p), { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('not found');
+        return r.json();
+      })
+      .then(function (d) {
+        var real = (d && d.real_path) || p;
+        if (d && d.is_dir) {
+          if (blankId) closeTab(blankId);
+          // 只打开资源管理器，不动文件管理器的目录标签与网格
+          if (window.FileTree) window.FileTree.openFolder(real, { fm: false });
+          return;
+        }
+        openFile(real);
+      })
+      .catch(function () { toast('路径不存在：' + p); });
+  }
+
   function openFile(raw) {
     var path = normalizePath(raw);
     if (!path) return;
     var want = pathKey(path);
+    // 当前是空白标签时先移除占位，避免每打开一个文件都多留一个空标签
+    var blank = activeTab();
+    var blankId = blank && blank.kind === 'blank' ? blank.id : null;
     for (var i = 0; i < tabs.length; i++) {
-      if (pathKey(tabs[i].path) === want) { activate(tabs[i].id); return; }
+      if (pathKey(tabs[i].path) === want) {
+        var hit = tabs[i];
+        if (blankId) closeTab(blankId);   // closeTab 会改动数组，先取到目标再关空白标签
+        activate(hit.id);
+        return;
+      }
     }
+    if (blankId) closeTab(blankId);
     var kind = PreviewFile.kindOf(path);
     var tab = {
       id: 'f' + (++tabSeq),
@@ -554,6 +616,8 @@
     renderTab(tab);
   }
 
+  tabNewBtn.addEventListener('click', newBlankTab);
+  if (emptyNewBtn) emptyNewBtn.addEventListener('click', newBlankTab);
   segEl.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('button[data-mode]') : null;
     if (!btn) return;

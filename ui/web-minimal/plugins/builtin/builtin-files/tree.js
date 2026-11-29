@@ -293,13 +293,14 @@
 
   // 聊天里的目录链接：展开侧栏、把它设成唯一项目并切到资源管理器，
   // 同时在文件管理器网格里同步该目录，方便稍后切回网格视图。
-  function openFolder(rawPath) {
+  function openFolder(rawPath, opts) {
     var p = normalizePath(rawPath);
     if (!p) return;
     setCollapsed(false);
     addRoot(p);
     setMode('tree');
-    if (window.FileManager) window.FileManager.navigate(p, false);
+    // opts.fm === false：只开资源管理器，不联动文件管理器网格（右侧空白标签跳转用）
+    if ((!opts || opts.fm !== false) && window.FileManager) window.FileManager.navigate(p, false);
   }
 
   function addRoot(dirPath) {
@@ -506,6 +507,18 @@
     currentMode: function () { return mode; }
   };
 
+  // 面板尺寸变化后重新夹紧侧栏：iframe 首次布局前 clientWidth 可能为 0，
+  // 只在加载时夹紧会把旧宽度（如 560）带进窄面板，右侧标签栏被挤到看不见。
+  function reclampSide() {
+    if (document.body.classList.contains('resizing')) return;
+    if (appEl.classList.contains('side-collapsed')) return;
+    var next = clampWidth(expandedWidth);
+    if (next !== expandedWidth) applyWidth(next);
+  }
+  if (window.ResizeObserver) new ResizeObserver(reclampSide).observe(appEl);
+  else window.addEventListener('resize', reclampSide);
+
   initSideWidth();
+  reclampSide();
   refresh();
 })();
