@@ -770,3 +770,15 @@
   .mcp-data .kv span { overflow-wrap: anywhere; }
   .mcp-data pre { margin: 0; font: 11px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
   .mcp-data .more { padding-top: 4px; font-size: 11px; color: var(--wm-label-dim, #6a6a6a); }
+
+  .compact-divider {
+    display: flex; align-items: center; gap: 10px;
+    margin: 14px 0; color: var(--wm-label-dim, #8b96a3); font-size: 12px;
+  }
+  .compact-divider::before, .compact-divider::after {
+    content: ""; height: 1px; flex: 1;
+    background: var(--wm-border, rgba(15,17,21,.12));
+  }
+  .compact-label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .compact-ico { display: inline-flex; width: 13px; height: 13px; }
+  .compact-ico svg { width: 13px; height: 13px; }

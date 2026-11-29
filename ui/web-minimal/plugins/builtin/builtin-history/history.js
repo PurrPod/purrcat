@@ -1538,6 +1538,8 @@
       case 'reinforce': return '记忆强化成功';
       case 'replace': return '记忆更新成功';
       case 'delete': return '记忆删除成功';
+      case 'compact': return '开始压缩上下文';
+      case 'get_budget': return '查看上下文使用率';
       default: return '记忆操作成功';
     }
   }
@@ -1872,6 +1874,10 @@
         return;
       }
       var row = it.row;
+      if (row.role === 'event' && row.event === 'context.compacted') {
+        events.push({ kind: 'compact', row: row });
+        return;
+      }
       if (row.role === 'assistant') {
         if (show.reasoning && row.reasoning_content) events.push({ kind: 'think', text: row.reasoning_content });
         if (row.content) events.push({ kind: 'reply', text: row.content, row: row });
@@ -1910,6 +1916,23 @@
       hydrateGenUI(mb);
     });
     return holder;
+  }
+
+  function renderCompactDivider(row) {
+    var wrap = document.createElement('div');
+    wrap.className = 'compact-divider';
+    var label = document.createElement('span');
+    label.className = 'compact-label';
+    var ico = document.createElement('span');
+    ico.className = 'compact-ico';
+    ico.innerHTML = ICON_BOOK;
+    var text = document.createElement('span');
+    text.textContent = (row && row.content) || '压缩了上下文';
+    label.appendChild(ico);
+    label.appendChild(text);
+    if (row && row.archived_at) label.title = '压缩时间：' + row.archived_at;
+    wrap.appendChild(label);
+    return wrap;
   }
 
   function renderSpecialRow(row) {
@@ -2053,6 +2076,11 @@
         if (ev.kind === 'special') {
           flushGroup();
           wrap.appendChild(renderSpecialRow(ev.row)); count++;
+          return;
+        }
+        if (ev.kind === 'compact') {
+          flushGroup();
+          wrap.appendChild(renderCompactDivider(ev.row)); count++;
           return;
         }
         // 参考内容按注入位置成组；只有连续注入的参考才合并，跨过工具/思考就另起一组
