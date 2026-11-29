@@ -10,7 +10,7 @@
       'window.close': '关闭',
       'steps.language': '语言',
       'steps.install': '安装',
-      'steps.model': '模型',
+      'steps.components': '组件',
       'steps.complete': '完成',
       'language.title': '选择语言',
       'language.description': '选择安装过程与首次启动时使用的语言。',
@@ -33,23 +33,18 @@
       'options.install': '安装',
       'options.installing': '正在安装',
       'progress.title': '正在安装 PurrCat',
-      'progress.description': '安装可能需要一些时间，请保持窗口打开。',
-      'progress.completed': '安装完成',
-      'progress.completedDescription': 'PurrCat 已准备就绪，可以开始使用了。',
+      'progress.description': '安装器正在把程序文件写入所选目录，请保持窗口打开。',
+      'progress.completed': '程序文件安装完成',
+      'progress.completedDescription': '接下来下载嵌入模型并检查运行环境。',
       'progress.failed': '安装失败',
       'progress.preparing': '准备安装',
-      'progress.dependencies': '检查依赖',
-      'progress.source': '获取源码',
-      'progress.python': '安装 Python 依赖',
-      'progress.node': '安装桌面端依赖',
-      'progress.embedding': '准备向量模型',
-      'progress.docker': '配置 Docker',
-      'progress.register': '注册命令行工具',
+      'progress.extracting': '写入程序文件',
+      'progress.register': '注册命令与快捷方式',
       'progress.done': '完成',
       'progress.starting': '正在启动',
       'progress.backOptions': '安装选项',
       'progress.retry': '重试',
-      'progress.continue': '继续设置',
+      'progress.continue': '下一步',
       'model.title': '连接模型',
       'model.description': '填入 OpenAI 兼容接口的 API Key，也可以在安装后随时修改。',
       'model.providerLabel': '服务商',
@@ -72,6 +67,31 @@
       'model.skip': '稍后配置',
       'model.next': '完成设置',
       'model.customProviderHint': '填写服务商提供的 OpenAI 兼容接口地址。',
+      'embedding.title': '下载嵌入模型',
+      'embedding.description': '记忆检索需要本地的嵌入模型（约 113MB）。现在下载会保存到你选择的数据目录。',
+      'embedding.downloading': '正在下载',
+      'embedding.done': '下载完成',
+      'embedding.failed': '下载失败',
+      'embedding.skip': '稍后下载',
+      'embedding.continue': '下一步',
+      'embedding.retry': '重试',
+      'deps.title': '检查运行环境',
+      'deps.description': '以下依赖为可选能力：Node.js 支撑插件后端，Docker 支撑沙盒执行，uv 用于 Python 工具链。',
+      'deps.checking': '正在检测…',
+      'deps.uv': 'uv',
+      'deps.node': 'Node.js',
+      'deps.docker': 'Docker 与沙盒镜像',
+      'deps.ready': '已就绪',
+      'deps.notInstalled': '未安装',
+      'deps.notRunning': '未运行',
+      'deps.imageMissing': '镜像缺失',
+      'deps.deploy': '部署',
+      'deps.deploying': '部署中…',
+      'deps.later': '稍后部署',
+      'deps.continue': '完成',
+      'deps.restartHint': '依赖安装完成后建议重启 PurrCat 生效，也可以稍后在设置中心 → 部署页处理。',
+      'deps.checkFailed': '依赖检测失败，可以稍后在设置中心 → 部署页处理。',
+      'deps.deployFailed': '部署未成功，请查看上方日志。',
       'finish.title': 'PurrCat 已准备就绪',
       'finish.descriptionConfigured': '安装已完成，并且已配置好默认模型。',
       'finish.descriptionSkipped': '安装已完成，可以稍后在设置中配置模型。',
@@ -95,10 +115,18 @@
       'errors.parentNotWritable': '没有创建该文件夹的权限',
       'errors.dataRootSaveFailed': '数据目录配置保存失败，请检查写入权限',
       'errors.busy': '已有安装任务正在运行',
-      'errors.scriptMissing': '找不到安装脚本 install.ps1',
+      'errors.programFiles': '不能安装到 Program Files，请选择用户目录（默认路径即可）',
+      'errors.payloadMissing': '安装包缺少 payload.7z，请重新下载完整安装包',
+      'errors.payloadBroken': '安装文件不完整，请重新运行安装程序',
+      'errors.extractFailed': '解压安装文件失败，请检查磁盘空间与权限',
+      'errors.swapFailed': '替换安装目录失败，请关闭占用该目录的程序后重试',
+      'errors.insufficientSpace': '磁盘空间不足',
+      'errors.backendMissing': '安装目录中缺少后端程序',
+      'errors.checkFailed': '依赖检测失败',
+      'errors.deployFailed': '部署失败，请查看日志',
+      'errors.missingItem': '缺少部署项参数',
       'errors.cancelled': '安装已取消',
       'errors.installFailed': '安装未能完成',
-      'errors.finalizeFailed': '完成安装时出错',
       'dataRootErrors.empty': '请输入数据目录',
       'dataRootErrors.notAbsolute': '请输入完整的数据目录绝对路径',
       'dataRootErrors.fsRoot': '不能直接使用磁盘根目录',
@@ -118,10 +146,12 @@
       'model.saveErrors.missing': '请填写完整的模型配置',
       'model.saveFailed': '模型配置保存失败',
       'finish.warnings.env': '未能写入 PURRCAT_HOME 环境变量，请手动设置后重启应用。',
-      'finish.warnings.launcher': '未能创建启动器，请通过 purrcat desktop start 启动。',
-      'finish.warnings.command': '未找到 purrcat 命令，请重新运行安装。',
+      'finish.warnings.envPath': '未能把命令行目录加入 PATH，请重新打开终端后重试。',
+      'finish.warnings.launcher': '未能创建 purrcat 命令，请重新运行安装。',
       'finish.warnings.desktopShortcut': '未能创建桌面快捷方式。',
       'finish.warnings.startMenuShortcut': '未能创建开始菜单快捷方式。',
+      'finish.warnings.uninstallShortcut': '未能创建卸载快捷方式，可从应用和功能中卸载。',
+      'finish.warnings.registry': '未能登记到「应用和功能」，不影响使用。',
       'finish.warnings.launch': '未能自动启动 PurrCat，请手动打开。',
     },
     en: {
@@ -132,7 +162,7 @@
       'window.close': 'Close',
       'steps.language': 'Language',
       'steps.install': 'Install',
-      'steps.model': 'Model',
+      'steps.components': 'Components',
       'steps.complete': 'Finish',
       'language.title': 'Choose a language',
       'language.description': 'Select the language used during setup and on first launch.',
@@ -155,23 +185,18 @@
       'options.install': 'Install',
       'options.installing': 'Installing',
       'progress.title': 'Installing PurrCat',
-      'progress.description': 'This may take a while. Please keep this window open.',
-      'progress.completed': 'Installation complete',
-      'progress.completedDescription': 'PurrCat is ready to use on your computer.',
+      'progress.description': 'Writing program files to the selected folder. Please keep this window open.',
+      'progress.completed': 'Program files installed',
+      'progress.completedDescription': 'Next, download the embedding model and check the runtime environment.',
       'progress.failed': 'Installation failed',
       'progress.preparing': 'Preparing',
-      'progress.dependencies': 'Checking dependencies',
-      'progress.source': 'Getting source code',
-      'progress.python': 'Installing Python dependencies',
-      'progress.node': 'Installing desktop dependencies',
-      'progress.embedding': 'Preparing embedding model',
-      'progress.docker': 'Setting up Docker',
-      'progress.register': 'Registering command line tool',
+      'progress.extracting': 'Writing program files',
+      'progress.register': 'Registering command and shortcuts',
       'progress.done': 'Finished',
       'progress.starting': 'Starting',
       'progress.backOptions': 'Install options',
       'progress.retry': 'Retry',
-      'progress.continue': 'Continue setup',
+      'progress.continue': 'Next',
       'model.title': 'Connect a model',
       'model.description': 'Add an API key for an OpenAI-compatible endpoint. You can change this later in Settings.',
       'model.providerLabel': 'Provider',
@@ -194,6 +219,31 @@
       'model.skip': 'Configure later',
       'model.next': 'Finish setup',
       'model.customProviderHint': 'Enter the OpenAI-compatible endpoint provided by your service.',
+      'embedding.title': 'Download the embedding model',
+      'embedding.description': 'Memory search needs a local embedding model (about 113MB). It will be stored in the data directory you chose.',
+      'embedding.downloading': 'Downloading',
+      'embedding.done': 'Download complete',
+      'embedding.failed': 'Download failed',
+      'embedding.skip': 'Download later',
+      'embedding.continue': 'Next',
+      'embedding.retry': 'Retry',
+      'deps.title': 'Check the runtime',
+      'deps.description': 'These dependencies power optional features: Node.js for plugin backends, Docker for the sandbox, uv for the Python toolchain.',
+      'deps.checking': 'Checking…',
+      'deps.uv': 'uv',
+      'deps.node': 'Node.js',
+      'deps.docker': 'Docker and sandbox image',
+      'deps.ready': 'Ready',
+      'deps.notInstalled': 'Not installed',
+      'deps.notRunning': 'Not running',
+      'deps.imageMissing': 'Image missing',
+      'deps.deploy': 'Deploy',
+      'deps.deploying': 'Deploying…',
+      'deps.later': 'Deploy later',
+      'deps.continue': 'Finish',
+      'deps.restartHint': 'Restart PurrCat after deploying dependencies, or handle them later in Settings → Deploy.',
+      'deps.checkFailed': 'Dependency check failed. You can retry later in Settings → Deploy.',
+      'deps.deployFailed': 'Deployment did not succeed. Check the log above.',
       'finish.title': 'PurrCat is ready',
       'finish.descriptionConfigured': 'Installation is complete and your default model is configured.',
       'finish.descriptionSkipped': 'Installation is complete. You can configure a model later in Settings.',
@@ -217,10 +267,18 @@
       'errors.parentNotWritable': 'No permission to create that folder',
       'errors.dataRootSaveFailed': 'Could not save the data directory settings. Check write permissions.',
       'errors.busy': 'Another installation is already running',
-      'errors.scriptMissing': 'The install script could not be found',
+      'errors.programFiles': 'PurrCat cannot be installed into Program Files. Choose a user folder (the default is fine).',
+      'errors.payloadMissing': 'payload.7z is missing. Download the complete installer again.',
+      'errors.payloadBroken': 'The installer payload is incomplete. Run setup again.',
+      'errors.extractFailed': 'Failed to extract the program files. Check free space and permissions.',
+      'errors.swapFailed': 'Could not replace the install folder. Close programs using it and retry.',
+      'errors.insufficientSpace': 'Not enough disk space',
+      'errors.backendMissing': 'The installed folder is missing the backend executable',
+      'errors.checkFailed': 'Dependency check failed',
+      'errors.deployFailed': 'Deployment failed. Check the log.',
+      'errors.missingItem': 'Missing deployment item',
       'errors.cancelled': 'Installation was cancelled',
       'errors.installFailed': 'Installation did not complete',
-      'errors.finalizeFailed': 'Something went wrong while finishing setup',
       'dataRootErrors.empty': 'Enter a data directory',
       'dataRootErrors.notAbsolute': 'Enter a full absolute path for the data directory',
       'dataRootErrors.fsRoot': 'A drive root cannot be used as the data directory',
@@ -240,10 +298,12 @@
       'model.saveErrors.missing': 'Fill in the full model configuration',
       'model.saveFailed': 'Could not save the model configuration',
       'finish.warnings.env': 'Could not set PURRCAT_HOME. Set it manually and restart the app.',
-      'finish.warnings.launcher': 'Could not create the launcher. Start the app with purrcat desktop start.',
-      'finish.warnings.command': 'The purrcat command was not found. Run the installer again.',
+      'finish.warnings.envPath': 'Could not add the launcher folder to PATH. Reopen your terminal and retry.',
+      'finish.warnings.launcher': 'Could not create the purrcat command. Run setup again.',
       'finish.warnings.desktopShortcut': 'Could not create the desktop shortcut.',
       'finish.warnings.startMenuShortcut': 'Could not create the Start menu shortcut.',
+      'finish.warnings.uninstallShortcut': 'Could not create the uninstall shortcut. Use Apps & features instead.',
+      'finish.warnings.registry': 'Could not register in Apps & features. The app still works.',
       'finish.warnings.launch': 'PurrCat could not be launched automatically. Open it manually.',
     },
   };
@@ -314,6 +374,9 @@
     installDone: false,
     installError: '',
     progress: { stage: 'preparing', percent: 0 },
+    embedVersion: '',
+    embedding: { running: false, done: false, skipped: false, error: '', log: [] },
+    deps: { loading: false, failed: false, items: null, deploying: '', logs: [] },
     model: {
       providerId: 'deepseek',
       apiKey: '',
@@ -381,6 +444,18 @@
     dom.progressBack = document.getElementById('progressBack');
     dom.progressRetry = document.getElementById('progressRetry');
     dom.progressContinue = document.getElementById('progressContinue');
+    dom.embeddingStage = document.getElementById('embeddingStage');
+    dom.embeddingPercent = document.getElementById('embeddingPercent');
+    dom.embeddingFill = document.getElementById('embeddingFill');
+    dom.embeddingLog = document.getElementById('embeddingLog');
+    dom.embeddingError = document.getElementById('embeddingError');
+    dom.embeddingSkip = document.getElementById('embeddingSkip');
+    dom.embeddingContinue = document.getElementById('embeddingContinue');
+    dom.depList = document.getElementById('depList');
+    dom.depLog = document.getElementById('depLog');
+    dom.depsError = document.getElementById('depsError');
+    dom.depsLater = document.getElementById('depsLater');
+    dom.depsContinue = document.getElementById('depsContinue');
     dom.providerSelect = document.getElementById('providerSelect');
     dom.apiKeyInput = document.getElementById('apiKeyInput');
     dom.toggleKeyBtn = document.getElementById('toggleKeyBtn');
@@ -473,7 +548,19 @@
 
     dom.progressRetry.addEventListener('click', handleInstall);
     dom.progressBack.addEventListener('click', () => showStep('options'));
-    dom.progressContinue.addEventListener('click', () => showStep('model'));
+    dom.progressContinue.addEventListener('click', () => {
+      showStep('embedding');
+      startEmbeddingDownload();
+    });
+
+    dom.embeddingSkip.addEventListener('click', () => {
+      state.embedding.skipped = true;
+      showStep('model');
+    });
+    dom.embeddingContinue.addEventListener('click', () => showStep('model'));
+
+    dom.depsLater.addEventListener('click', () => showStep('finish'));
+    dom.depsContinue.addEventListener('click', () => showStep('finish'));
 
     dom.providerSelect.addEventListener('change', handleProviderChange);
     dom.apiKeyInput.addEventListener('input', () => {
@@ -501,7 +588,8 @@
     dom.modelNextBtn.addEventListener('click', handleModelNext);
     dom.skipModelBtn.addEventListener('click', () => {
       state.modelSaved = false;
-      showStep('finish');
+      showStep('deps');
+      startDepsCheck();
     });
     dom.launchAfterInstall.addEventListener('change', () => {
       // 仅记录选中状态，完成时读取
@@ -539,7 +627,29 @@
         state.installError = '';
         state.progress.percent = 100;
         state.progress.stage = 'done';
+        state.embedVersion = event.version || '';
         updateProgress();
+        return;
+      }
+
+      if (event.type === 'deploy-start') {
+        state.deps.deploying = event.item || '';
+        state.deps.logs = [];
+        updateDeps();
+        return;
+      }
+
+      if (event.type === 'deploy-log') {
+        state.deps.logs = [...state.deps.logs, event.line].slice(-120);
+        updateDeps();
+        return;
+      }
+
+      if (event.type === 'deploy-done') {
+        state.deps.deploying = '';
+        updateDeps();
+        startDepsCheck();
+        return;
       }
     });
   }
@@ -613,6 +723,8 @@
     updateOptionsControls();
     syncModelControls();
     updateProgress();
+    updateEmbedding();
+    updateDeps();
     updateFinish();
   }
 
@@ -634,13 +746,17 @@
       updateProgress();
     } else if (step === 'model') {
       syncModelControls();
+    } else if (step === 'embedding') {
+      updateEmbedding();
+    } else if (step === 'deps') {
+      updateDeps();
     } else if (step === 'finish') {
       updateFinish();
     }
   }
 
   function updateStepIndicator() {
-    const map = { options: 0, progress: 1, model: 2, finish: 3 };
+    const map = { options: 0, progress: 1, embedding: 2, model: 2, deps: 2, finish: 3 };
     const activeIndex = map[state.step];
     dom.stepItems.forEach((item, index) => {
       item.classList.toggle('active', index === activeIndex);
@@ -1028,7 +1144,8 @@
     }
 
     state.modelSaved = true;
-    showStep('finish');
+    showStep('deps');
+    startDepsCheck();
   }
 
   function updateFinish() {
@@ -1054,37 +1171,215 @@
     updateFinish();
     setButtonLoading(dom.finishBtn, true);
 
-    let result = null;
-    try {
-      result = await api.finalize({
-        installPath: state.options.installPath,
-        desktopShortcut: state.options.desktopShortcut,
-        startMenu: state.options.startMenu,
-        launch: dom.launchAfterInstall.checked,
-      });
-    } catch (error) {
-      result = { ok: false, message: error.message };
+    if (dom.launchAfterInstall.checked) {
+      try {
+        await api.launch(state.options.installPath);
+      } catch (error) {
+        state.finishError = t('finish.warnings.launch');
+      }
     }
 
     state.finishing = false;
     setButtonLoading(dom.finishBtn, false);
 
-    if (!result || !result.ok) {
-      state.finishError = (result && result.message) || t('errors.finalizeFailed');
-      updateFinish();
-      return;
-    }
-
-    const warnings = (result.warnings || []).filter((key) =>
-      ['env', 'launcher', 'command', 'desktopShortcut', 'startMenuShortcut', 'launch'].includes(key)
-    );
-    if (warnings.includes('launch') || warnings.includes('command')) {
-      state.finishError = t(`finish.warnings.${warnings[0]}`);
+    if (state.finishError) {
       updateFinish();
       return;
     }
 
     api.close();
+  }
+
+  function appendLog(lines) {
+    return lines.slice(-120);
+  }
+
+  async function startEmbeddingDownload() {
+    if (state.embedding.running) return;
+    state.embedding.running = true;
+    state.embedding.done = false;
+    state.embedding.error = '';
+    state.embedding.log = [];
+    updateEmbedding();
+
+    let result = null;
+    try {
+      result = await api.deploy({
+        installDir: state.options.installPath,
+        item: 'embedding',
+      });
+    } catch (error) {
+      result = { ok: false, errorCode: 'deployFailed' };
+    }
+
+    state.embedding.running = false;
+    state.embedding.done = !!result.ok;
+    state.embedding.error = result.ok
+      ? ''
+      : t(result.errorCode === 'busy' ? 'errors.busy' : 'embedding.failed');
+    updateEmbedding();
+  }
+
+  function updateEmbedding() {
+    const embed = state.embedding;
+    const failed = !!embed.error;
+    dom.embeddingStage.textContent = embed.running
+      ? t('embedding.downloading')
+      : embed.done
+        ? t('embedding.done')
+        : failed
+          ? t('embedding.failed')
+          : t('embedding.downloading');
+    dom.embeddingFill.classList.toggle('completed', embed.done);
+    dom.embeddingPercent.textContent = embed.running ? '' : embed.done ? '100%' : '';
+    dom.embeddingLog.hidden = !embed.log.length;
+    dom.embeddingLog.textContent = embed.log.join('\n');
+    dom.embeddingError.hidden = !failed;
+    dom.embeddingError.textContent = embed.error;
+
+    dom.embeddingSkip.hidden = embed.running || embed.done;
+    dom.embeddingContinue.hidden = !(embed.done || failed || embed.skipped);
+    dom.embeddingContinue.disabled = embed.running;
+    dom.embeddingSkip.disabled = embed.running;
+  }
+
+  async function startDepsCheck() {
+    if (state.deps.loading) return;
+    state.deps.loading = true;
+    state.deps.failed = false;
+    state.deps.items = null;
+    updateDeps();
+
+    let result = null;
+    try {
+      result = await api.checkDeps(state.options.installPath);
+    } catch (error) {
+      result = { ok: false };
+    }
+
+    state.deps.loading = false;
+    if (result && result.ok) {
+      state.deps.items = result.items;
+      state.deps.failed = false;
+    } else {
+      state.deps.failed = true;
+    }
+    updateDeps();
+  }
+
+  function depRows() {
+    const items = state.deps.items || {};
+    const uv = items.uv || {};
+    const node = items.node || {};
+    const sandbox = items.sandbox || {};
+    let dockerDetail = t('deps.notInstalled');
+    let dockerStatus = t('deps.notInstalled');
+    let dockerReady = false;
+    if (sandbox.docker_installed) {
+      if (!sandbox.docker_running) {
+        dockerDetail = t('deps.notRunning');
+        dockerStatus = t('deps.notRunning');
+      } else if (!sandbox.image_ready) {
+        dockerDetail = t('deps.imageMissing');
+        dockerStatus = t('deps.imageMissing');
+      } else {
+        dockerDetail = sandbox.detail || t('deps.ready');
+        dockerStatus = t('deps.ready');
+        dockerReady = true;
+      }
+    }
+    return [
+      {
+        id: 'uv',
+        label: t('deps.uv'),
+        ready: !!uv.ready,
+        detail: uv.detail || '',
+        status: uv.ready ? t('deps.ready') : t('deps.notInstalled'),
+      },
+      {
+        id: 'node',
+        label: t('deps.node'),
+        ready: !!node.ready,
+        detail: node.detail || '',
+        status: node.ready ? t('deps.ready') : t('deps.notInstalled'),
+      },
+      {
+        id: 'sandbox',
+        label: t('deps.docker'),
+        ready: dockerReady,
+        detail: dockerDetail,
+        status: dockerStatus,
+      },
+    ];
+  }
+
+  function updateDeps() {
+    if (!dom.depList) return;
+    const deps = state.deps;
+    dom.depList.innerHTML = '';
+
+    if (deps.loading) {
+      const line = document.createElement('p');
+      line.className = 'field-hint';
+      line.textContent = t('deps.checking');
+      dom.depList.appendChild(line);
+    } else if (deps.failed) {
+      const line = document.createElement('p');
+      line.className = 'field-hint';
+      line.textContent = t('deps.checkFailed');
+      dom.depList.appendChild(line);
+    } else {
+      depRows().forEach((row) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'dep-row';
+        wrapper.innerHTML = `
+          <div class="dep-row__main">
+            <div class="dep-row__name">${escapeHtml(row.label)}</div>
+            <div class="dep-row__detail">${escapeHtml(row.detail)}</div>
+          </div>
+          <span class="dep-status ${row.ready ? 'dep-status--ready' : 'dep-status--warn'}">${escapeHtml(
+            row.status
+          )}</span>
+        `;
+        if (!row.ready) {
+          const button = document.createElement('button');
+          button.className = 'btn btn-fill btn-sm dep-row__action';
+          const deploying = deps.deploying === row.id;
+          button.textContent = deploying ? t('deps.deploying') : t('deps.deploy');
+          button.disabled = !!deps.deploying;
+          button.addEventListener('click', () => handleDeploy(row.id));
+          wrapper.appendChild(button);
+        }
+        dom.depList.appendChild(wrapper);
+      });
+    }
+
+    dom.depLog.hidden = !deps.logs.length;
+    dom.depLog.textContent = deps.logs.join('\n');
+    dom.depsError.hidden = !deps.failed;
+    dom.depsError.textContent = deps.failed ? t('deps.checkFailed') : '';
+    dom.depsContinue.disabled = !!deps.deploying;
+  }
+
+  async function handleDeploy(item) {
+    if (state.deps.deploying) return;
+    state.deps.deploying = item;
+    state.deps.logs = [];
+    updateDeps();
+
+    let result = null;
+    try {
+      result = await api.deploy({ installDir: state.options.installPath, item });
+    } catch (error) {
+      result = { ok: false };
+    }
+
+    state.deps.deploying = '';
+    if (!result.ok) {
+      state.deps.logs = appendLog([...state.deps.logs, t('deps.deployFailed')]);
+    }
+    updateDeps();
+    await startDepsCheck();
   }
 
   function setButtonLoading(button, loading) {
@@ -1182,28 +1477,50 @@
         timers = [];
         const stages = [
           ['preparing', 2],
-          ['dependencies', 6],
-          ['source', 14],
-          ['python', 24],
-          ['node', 48],
-          ['embedding', 64],
-          ['docker', 76],
+          ['extracting', 12],
+          ['extracting', 55],
           ['register', 90],
           ['done', 100],
         ];
         stages.forEach(([stage, percent], index) => {
           const timer = setTimeout(() => {
+            installEvents({ type: 'progress', stage, percent });
             if (stage === 'done') {
-              installEvents({ type: 'progress', stage, percent });
-              installEvents({ type: 'done', path: 'C:\\Users\\Preview\\purrcat' });
-            } else {
-              installEvents({ type: 'progress', stage, percent });
+              installEvents({ type: 'done', path: 'C:\\Users\\Preview\\purrcat', version: '0.1.0' });
             }
           }, 500 + index * 700);
           timers.push(timer);
         });
         return { ok: true, path: 'C:\\Users\\Preview\\purrcat' };
       },
+      checkDeps: async () => {
+        await sleep(500);
+        return {
+          ok: true,
+          items: {
+            uv: { ready: false, detail: '未检测到 uv 命令' },
+            node: { ready: true, detail: 'v20.11.0' },
+            sandbox: {
+              ready: false,
+              docker_installed: true,
+              docker_running: false,
+              image_ready: false,
+              detail: 'Docker 已安装，但 daemon 未运行',
+            },
+          },
+        };
+      },
+      deploy: async (payload) => {
+        const stages = ['[*] 准备部署…', '[*] 下载中…', '[+] 部署成功'];
+        for (const line of stages) {
+          installEvents({ type: 'deploy-log', item: payload.item, line });
+          await sleep(600);
+        }
+        installEvents({ type: 'deploy-done', item: payload.item, ok: true });
+        return { ok: true };
+      },
+      stopDeploy: async () => ({ ok: true }),
+      launch: async () => ({ ok: true }),
       testModel: async (payload) => {
         await sleep(900);
         if (!payload.apiKey) return { success: false, errorCode: 'missingKey' };
@@ -1222,12 +1539,7 @@
         };
         return { ok: true };
       },
-      finalize: async () => {
-        await sleep(800);
-        return { ok: true, warnings: [] };
-      },
-      openPath: async () => ({ ok: true }),
-      minimize: () => {},
+      openPath: async () => ({ ok: true }),      minimize: () => {},
       close: () => {
         if (window.confirm('关闭安装程序预览？')) window.close();
       },

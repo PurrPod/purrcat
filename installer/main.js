@@ -1,4 +1,4 @@
-// PurrCat 安装器主进程：窗口、路径校验、流式安装、模型配置与快捷方式
+// PurrCat 安装器主进程：窗口、路径校验、payload 解压、命令/快捷方式注册与依赖部署
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -6,24 +6,30 @@ const fsp = fs.promises;
 const os = require('os');
 const { spawn } = require('child_process');
 
-const REQUIRED_BYTES = 500 * 1024 * 1024;
+const MIN_FREE_BYTES = 500 * 1024 * 1024;
 const SETTINGS_FILE = path.join(os.homedir(), '.purrcat', 'settings.json');
 const DEFAULT_DATA_ROOT_NAME = 'purrcat_data';
+const APP_EXE = 'PurrCat.exe';
+const APP_ID = 'com.purrpod.purrcat';
+const UNINSTALL_REG_KEY =
+  'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PurrCat';
+const START_MENU_GROUP = 'PurrCat';
 
 let mainWindow = null;
-let installProcess = null;
+let extractProcess = null;
+let deployProcess = null;
 let installCancelled = false;
-let stdoutBuffer = '';
-let stderrBuffer = '';
+let deployLines = [];
+let deployItem = null;
 
 app.setAppUserModelId('com.purrpod.purrcat.installer');
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 760,
-    height: 560,
+    height: 600,
     minWidth: 700,
-    minHeight: 480,
+    minHeight: 500,
     frame: false,
     resizable: true,
     maximizable: false,
@@ -45,17 +51,16 @@ function createWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
-  mainWindow.on('close', () => stopInstall());
+  mainWindow.on('close', () => {
+    stopExtract();
+    stopDeploy();
+  });
 }
 
 function sendEvent(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('installer:event', payload);
   }
-}
-
-function stripAnsi(text) {
-  return text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '');
 }
 
 function normalizeInputPath(input) {
@@ -81,12 +86,22 @@ function findExistingAncestor(target) {
   return null;
 }
 
+function isProtectedPrefix(target) {
+  const prefixes = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramW6432]
+    .filter(Boolean)
+    .map((item) => path.resolve(item).toLowerCase());
+  const lower = target.toLowerCase();
+  return prefixes.some((prefix) => lower === prefix || lower.startsWith(prefix + path.sep));
+}
+
 function validatePath(input) {
   const raw = normalizeInputPath(input);
   if (!raw) return { ok: false, errorCode: 'empty' };
   if (!path.isAbsolute(raw)) return { ok: false, errorCode: 'notAbsolute' };
 
   const target = path.resolve(raw);
+  if (isProtectedPrefix(target)) return { ok: false, errorCode: 'programFiles' };
+
   const parsed = path.parse(target);
   if (parsed.root.toLowerCase() === target.toLowerCase()) {
     return { ok: false, errorCode: 'fsRoot' };
@@ -109,7 +124,7 @@ function validatePath(input) {
     } catch (error) {
       return { ok: false, errorCode: 'inspectFailed' };
     }
-    existingInstall = fs.existsSync(path.join(target, '.git'));
+    existingInstall = fs.existsSync(path.join(target, APP_EXE));
     if (entries.length > 0 && !existingInstall) {
       return { ok: false, errorCode: 'dirNotEmpty' };
     }
@@ -129,57 +144,6 @@ function validatePath(input) {
   }
 
   return { ok: true, path: target, existingInstall };
-}
-
-async function getDiskSpace(input) {
-  const validation = validatePath(input);
-  const base = validation.ok
-    ? findExistingAncestor(validation.path)
-    : findExistingAncestor(path.dirname(path.resolve(normalizeInputPath(input) || '.')));
-
-  if (!base) {
-    return { required: REQUIRED_BYTES, available: REQUIRED_BYTES, sufficient: true };
-  }
-
-  try {
-    const stats = await fsp.statfs(base);
-    const available = Number(stats.bsize) * Number(stats.bavail);
-    return {
-      required: REQUIRED_BYTES,
-      available,
-      sufficient: available >= REQUIRED_BYTES,
-    };
-  } catch (error) {
-    return { required: REQUIRED_BYTES, available: 0, sufficient: false };
-  }
-}
-
-function readExistingModel() {
-  try {
-    const file = path.join(os.homedir(), '.purrcat', 'model.json');
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const main = data && data.main ? data.main : {};
-    const key = Object.keys(main)[0];
-    if (!key) return null;
-    const entry = main[key] || {};
-    return {
-      key,
-      model: key.includes(':') ? key.split(':').slice(1).join(':') : key,
-      baseUrl: entry.base_url || '',
-      apiKey: (entry.api_keys && entry.api_keys[0]) || entry.api_key || '',
-    };
-  } catch (error) {
-    return null;
-  }
-}
-
-function readExistingSettings() {
-  try {
-    const data = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
-    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
-  } catch (error) {
-    return {};
-  }
 }
 
 function validateDataRoot(input) {
@@ -220,6 +184,92 @@ function validateDataRoot(input) {
   return { ok: true, path: target };
 }
 
+function resolveResource(candidates) {
+  return candidates.find((file) => file && fs.existsSync(file)) || null;
+}
+
+function resolvePayloadPath() {
+  return resolveResource([
+    path.join(process.resourcesPath || '', 'payload.7z'),
+    path.join(__dirname, '..', 'build', 'payload.7z'),
+  ]);
+}
+
+function resolvePayloadMeta() {
+  const file = resolveResource([
+    path.join(process.resourcesPath || '', 'payload.json'),
+    path.join(__dirname, '..', 'build', 'payload.json'),
+  ]);
+  if (!file) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return data && typeof data === 'object' ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function resolve7zaPath() {
+  return resolveResource([
+    path.join(process.resourcesPath || '', '7za.exe'),
+    path.join(__dirname, '..', 'node_modules', '7zip-bin', 'win', 'x64', '7za.exe'),
+  ]);
+}
+
+function requiredBytes() {
+  const meta = resolvePayloadMeta();
+  const raw = meta && Number(meta.bytes) > 0 ? Number(meta.bytes) : MIN_FREE_BYTES;
+  return Math.max(MIN_FREE_BYTES, Math.round(raw * 1.05));
+}
+
+async function getDiskSpace(input) {
+  const validation = validatePath(input);
+  const base = validation.ok
+    ? findExistingAncestor(validation.path)
+    : findExistingAncestor(path.dirname(path.resolve(normalizeInputPath(input) || '.')));
+
+  const required = requiredBytes();
+  if (!base) {
+    return { required, available: required, sufficient: true };
+  }
+
+  try {
+    const stats = await fsp.statfs(base);
+    const available = Number(stats.bsize) * Number(stats.bavail);
+    return { required, available, sufficient: available >= required };
+  } catch (error) {
+    return { required, available: 0, sufficient: false };
+  }
+}
+
+function readExistingModel() {
+  try {
+    const file = path.join(os.homedir(), '.purrcat', 'model.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const main = data && data.main ? data.main : {};
+    const key = Object.keys(main)[0];
+    if (!key) return null;
+    const entry = main[key] || {};
+    return {
+      key,
+      model: key.includes(':') ? key.split(':').slice(1).join(':') : key,
+      baseUrl: entry.base_url || '',
+      apiKey: (entry.api_keys && entry.api_keys[0]) || entry.api_key || '',
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+function readExistingSettings() {
+  try {
+    const data = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch (error) {
+    return {};
+  }
+}
+
 async function saveDataRoot(target) {
   await fsp.mkdir(path.dirname(SETTINGS_FILE), { recursive: true });
   const settings = readExistingSettings();
@@ -228,105 +278,408 @@ async function saveDataRoot(target) {
   await fsp.mkdir(target, { recursive: true });
 }
 
-function resolveInstallScript() {
-  const candidates = [
-    path.join(process.resourcesPath || '', 'install.ps1'),
-    path.join(__dirname, '..', 'install.ps1'),
-    path.join(process.cwd(), 'install.ps1'),
-  ];
-  return candidates.find((file) => fs.existsSync(file)) || null;
+function runPowerShell(command, options = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      'powershell.exe',
+      ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command],
+      { windowsHide: true, ...options }
+    );
+    let output = '';
+    if (child.stdout) child.stdout.on('data', (chunk) => (output += chunk.toString('utf8')));
+    if (child.stderr) child.stderr.on('data', (chunk) => (output += chunk.toString('utf8')));
+    child.on('close', (code) => resolve({ ok: code === 0, code, output }));
+    child.on('error', () => resolve({ ok: false, code: -1, output }));
+  });
 }
 
-function resolveAppIcon() {
-  const candidates = [
-    path.join(process.resourcesPath || '', 'app.ico'),
-    path.join(__dirname, 'assets', 'app.ico'),
-    path.join(__dirname, '..', 'electron', 'app.ico'),
-  ];
-  return candidates.find((file) => fs.existsSync(file)) || '';
+function psQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
 }
 
-const STAGE_RULES = [
-  { key: 'done', percent: 100, re: /PurrCat installed successfully/i },
-  { key: 'register', percent: 90, re: /PurrCat CLI launcher|Added .* to (user )?PATH|Register/i },
-  { key: 'docker', percent: 76, re: /Docker/i },
-  { key: 'embedding', percent: 64, re: /embedding model/i },
-  { key: 'node', percent: 48, re: /Installing desktop dependencies|npm install/i },
-  { key: 'python', percent: 24, re: /Syncing Python dependencies|uv sync/i },
-  { key: 'source', percent: 14, re: /Cloning PurrCat|Existing source|git pull/i },
-  {
-    key: 'dependencies',
-    percent: 6,
-    re: /Installing git|Installing uv|Installing Node|git detected|uv detected|Node\.js detected/i,
-  },
-];
-
-function handleInstallLine(line, source) {
-  const text = stripAnsi(line).trim();
-  if (!text) return;
-
-  if (source === 'stderr') {
-    stderrBuffer += `${text}\n`;
-    if (stderrBuffer.length > 8000) stderrBuffer = stderrBuffer.slice(-8000);
-    return;
-  }
-
-  stdoutBuffer += `${text}\n`;
-  if (stdoutBuffer.length > 16000) stdoutBuffer = stdoutBuffer.slice(-16000);
-
-  for (const rule of STAGE_RULES) {
-    if (rule.re.test(text)) {
-      sendEvent({ type: 'progress', stage: rule.key, percent: rule.percent });
-      break;
-    }
-  }
-
-  if (ruleError(text)) {
-    sendEvent({ type: 'log', line: text });
+async function stopRunningApp(installDir) {
+  if (!installDir) return;
+  const script = [
+    `$root = ${psQuote(installDir)}`,
+    `$procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {`,
+    `  $_.ProcessId -ne $PID -and $_.ProcessId -ne ${process.pid} -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)`,
+    `}`,
+    `foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }`,
+  ].join('\n');
+  await runPowerShell(script);
+  for (let i = 0; i < 20; i += 1) {
+    const check = await runPowerShell(
+      `$root = ${psQuote(installDir)}; @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) }).Count`
+    );
+    if (check.ok && check.output.trim() === '0') return;
+    await new Promise((resolve) => setTimeout(resolve, 300));
   }
 }
 
-function ruleError(text) {
-  return /\[x\]|错误|失败/i.test(text);
-}
-
-function readStreamChunk(chunk, source) {
-  const text = stripAnsi(chunk.toString('utf8'));
-  const parts = text.split(/\r?\n/);
-  for (const part of parts) {
-    if (part.trim()) handleInstallLine(part, source);
-  }
-}
-
-function buildFailureMessage(code) {
-  const stderrLines = stderrBuffer
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const stdoutLines = stdoutBuffer
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  const candidates = stderrLines.length ? stderrLines : stdoutLines;
-  const meaningful =
-    candidates.find((line) => /\[x\]|exception|error|failed|失败|无法|不允许/i.test(line)) ||
-    candidates[0];
-
-  if (meaningful) return meaningful;
-  return `安装脚本退出，代码 ${code}`;
-}
-
-function stopInstall() {
-  if (!installProcess) return;
+function stopExtract() {
+  if (!extractProcess) return;
   installCancelled = true;
-  const pid = installProcess.pid;
   try {
-    spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true });
+    spawn('taskkill', ['/pid', String(extractProcess.pid), '/T', '/F'], { windowsHide: true });
   } catch (error) {
     // 忽略结束进程失败
   }
-  installProcess = null;
+  extractProcess = null;
+}
+
+function extractPayload(payloadPath, targetDir, onPercent) {
+  return new Promise((resolve) => {
+    const sevenZip = resolve7zaPath();
+    if (!sevenZip) {
+      resolve({ ok: false, message: 'missing7za' });
+      return;
+    }
+    const child = spawn(sevenZip, ['x', payloadPath, `-o${targetDir}`, '-bsp1', '-y'], {
+      windowsHide: true,
+    });
+    extractProcess = child;
+    let buffer = '';
+
+    const handle = (chunk) => {
+      const text = chunk.toString('utf8');
+      buffer += text;
+      const parts = buffer.split(/[\r\n]+/);
+      buffer = parts.pop() || '';
+      for (const part of parts) {
+        const match = part.match(/(\d{1,3})%/);
+        if (match) onPercent(Math.min(100, parseInt(match[1], 10)));
+      }
+    };
+
+    child.stdout.on('data', handle);
+    child.stderr.on('data', handle);
+    child.on('error', () => {
+      extractProcess = null;
+      resolve({ ok: false, message: 'extractFailed' });
+    });
+    child.on('close', (code) => {
+      extractProcess = null;
+      if (installCancelled) {
+        resolve({ ok: false, cancelled: true });
+        return;
+      }
+      resolve({ ok: code === 0, message: code === 0 ? '' : `7za exited with ${code}` });
+    });
+  });
+}
+
+function writeLauncherCmd(installDir) {
+  const binDir = path.join(os.homedir(), '.local', 'bin');
+  fs.mkdirSync(binDir, { recursive: true });
+  // 命令文件保持纯 ASCII，安装路径（可能含中文）通过 PURRCAT_HOME 环境变量传递
+  const content = [
+    '@echo off',
+    'rem PurrCat CLI launcher',
+    'if "%PURRCAT_HOME%"=="" (',
+    '  echo [PurrCat] PURRCAT_HOME is not set. Reinstall PurrCat.',
+    '  exit /b 1',
+    ')',
+    'start "" "%PURRCAT_HOME%\\PurrCat.exe" %*',
+    '',
+  ].join('\r\n');
+  fs.writeFileSync(path.join(binDir, 'purrcat.cmd'), content, 'ascii');
+  // 清理源码模式遗留的 vbs 启动器
+  const legacyVbs = path.join(binDir, 'purrcat-desktop.vbs');
+  if (fs.existsSync(legacyVbs)) {
+    try {
+      fs.rmSync(legacyVbs);
+    } catch (error) {
+      // 忽略
+    }
+  }
+  return binDir;
+}
+
+async function ensureUserPath(binDir) {
+  const script = [
+    `$bin = ${psQuote(binDir)}`,
+    `$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)`,
+    `$userPath = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)`,
+    `if ("$userPath" -notlike "*$bin*") {`,
+    `  try { $kind = $key.GetValueKind('Path') } catch { $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString }`,
+    `  $next = if ([string]::IsNullOrEmpty($userPath)) { $bin } else { "$userPath;$bin" }`,
+    `  $key.SetValue('Path', $next, $kind)`,
+    `}`,
+    `$key.Close()`,
+  ].join('\n');
+  const result = await runPowerShell(script);
+  return result.ok;
+}
+
+async function setUserEnv(installDir) {
+  const result = await runPowerShell(
+    `[Environment]::SetEnvironmentVariable('PURRCAT_HOME', ${psQuote(installDir)}, 'User')`
+  );
+  return result.ok;
+}
+
+function createShortcut(linkPath, target, args, icon) {
+  fs.mkdirSync(path.dirname(linkPath), { recursive: true });
+  const operation = fs.existsSync(linkPath) ? 'update' : 'create';
+  return shell.writeShortcutLink(linkPath, operation, {
+    target,
+    args: args || '',
+    icon,
+    iconIndex: 0,
+    cwd: path.dirname(target),
+    description: 'PurrCat',
+    appUserModelId: APP_ID,
+  });
+}
+
+function safeAppPath(name, fallback) {
+  try {
+    return app.getPath(name);
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function createShortcuts(installDir, options = {}) {
+  const warnings = [];
+  const exe = path.join(installDir, APP_EXE);
+  const icon = exe;
+  const desktopDir = safeAppPath('desktop', path.join(os.homedir(), 'Desktop'));
+  const roamingDir = safeAppPath(
+    'appData',
+    process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
+  );
+  const wantDesktop = options.desktopShortcut !== false;
+  const wantStartMenu = options.startMenu !== false;
+  if (wantDesktop) {
+    try {
+      const desktopLink = path.join(desktopDir, 'PurrCat.lnk');
+      if (!createShortcut(desktopLink, exe, '', icon)) warnings.push('desktopShortcut');
+    } catch (error) {
+      warnings.push('desktopShortcut');
+    }
+  }
+  if (wantStartMenu) {
+    try {
+      const groupDir = path.join(roamingDir, 'Microsoft', 'Windows', 'Start Menu', 'Programs', START_MENU_GROUP);
+      if (!createShortcut(path.join(groupDir, 'PurrCat.lnk'), exe, '', icon)) {
+        warnings.push('startMenuShortcut');
+      }
+      if (!createShortcut(path.join(groupDir, '卸载 PurrCat.lnk'), exe, '--uninstall', icon)) {
+        warnings.push('uninstallShortcut');
+      }
+    } catch (error) {
+      warnings.push('startMenuShortcut');
+    }
+  }
+  return warnings;
+}
+
+async function writeUninstallRegistry(installDir, version) {
+  const exe = path.join(installDir, APP_EXE);
+  const script = [
+    `$key = ${psQuote(UNINSTALL_REG_KEY)}`,
+    `New-Item -Path $key -Force | Out-Null`,
+    `Set-ItemProperty -Path $key -Name DisplayName -Value 'PurrCat'`,
+    `Set-ItemProperty -Path $key -Name DisplayVersion -Value ${psQuote(version)}`,
+    `Set-ItemProperty -Path $key -Name Publisher -Value 'PurrPod'`,
+    `Set-ItemProperty -Path $key -Name DisplayIcon -Value ${psQuote(`${exe},0`)}`,
+    `Set-ItemProperty -Path $key -Name InstallLocation -Value ${psQuote(installDir)}`,
+    `Set-ItemProperty -Path $key -Name UninstallString -Value ${psQuote(`"${exe}" --uninstall`)}`,
+    `Set-ItemProperty -Path $key -Name QuietUninstallString -Value ${psQuote(`"${exe}" --uninstall --yes`)}`,
+    `New-ItemProperty -Path $key -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null`,
+    `New-ItemProperty -Path $key -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null`,
+    `New-ItemProperty -Path $key -Name EstimatedSize -Value 1500000 -PropertyType DWord -Force | Out-Null`,
+  ].join('\n');
+  const result = await runPowerShell(script);
+  return result.ok;
+}
+
+async function removePathRecursive(target) {
+  for (let i = 0; i < 5; i += 1) {
+    try {
+      await fsp.rm(target, { recursive: true, force: true });
+      return true;
+    } catch (error) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+  }
+  return false;
+}
+
+async function renameWithRetry(from, to, attempts = 8) {
+  let lastError = null;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  throw lastError;
+}
+
+async function installTo(payload) {
+  const validation = validatePath(payload && payload.installPath);
+  if (!validation.ok) return validation;
+
+  const dataRootValidation = validateDataRoot(payload && payload.dataRoot);
+  if (!dataRootValidation.ok) return dataRootValidation;
+
+  const payloadPath = resolvePayloadPath();
+  if (!payloadPath) return { ok: false, errorCode: 'payloadMissing' };
+
+  const installDir = validation.path;
+  const disk = await getDiskSpace(installDir);
+  if (disk.sufficient === false) return { ok: false, errorCode: 'insufficientSpace' };
+
+  try {
+    await saveDataRoot(dataRootValidation.path);
+  } catch (error) {
+    return { ok: false, errorCode: 'dataRootSaveFailed' };
+  }
+
+  installCancelled = false;
+  sendEvent({ type: 'progress', stage: 'preparing', percent: 2 });
+  await stopRunningApp(installDir);
+
+  const stagingDir = `${installDir}.purrnew`;
+  const backupDir = `${installDir}.purrold`;
+  await removePathRecursive(stagingDir);
+
+  sendEvent({ type: 'progress', stage: 'extracting', percent: 8 });
+  const extracted = await extractPayload(payloadPath, stagingDir, (percent) => {
+    const mapped = 8 + Math.round((percent / 100) * 77);
+    sendEvent({ type: 'progress', stage: 'extracting', percent: mapped });
+  });
+
+  if (!extracted.ok) {
+    await removePathRecursive(stagingDir);
+    if (extracted.cancelled) {
+      sendEvent({ type: 'error', errorCode: 'cancelled', message: '' });
+      return { ok: false, errorCode: 'cancelled' };
+    }
+    return { ok: false, errorCode: 'extractFailed', message: extracted.message };
+  }
+
+  if (!fs.existsSync(path.join(stagingDir, APP_EXE))) {
+    await removePathRecursive(stagingDir);
+    return { ok: false, errorCode: 'payloadBroken' };
+  }
+
+  // 目录切换：旧目录先改名，失败可回滚
+  let backupCreated = false;
+  try {
+    if (fs.existsSync(installDir)) {
+      await removePathRecursive(backupDir);
+      await renameWithRetry(installDir, backupDir);
+      backupCreated = true;
+    }
+    await renameWithRetry(stagingDir, installDir);
+  } catch (error) {
+    if (backupCreated && !fs.existsSync(installDir)) {
+      try {
+        fs.renameSync(backupDir, installDir);
+      } catch (rollbackError) {
+        // 回滚失败时保留备份目录，交给用户手动恢复
+      }
+    }
+    await removePathRecursive(stagingDir);
+    return { ok: false, errorCode: 'swapFailed', message: error.message };
+  }
+
+  if (backupCreated) {
+    removePathRecursive(backupDir);
+  }
+
+  sendEvent({ type: 'progress', stage: 'register', percent: 90 });
+  const warnings = [];
+  try {
+    const binDir = writeLauncherCmd(installDir);
+    if (!(await ensureUserPath(binDir))) warnings.push('envPath');
+  } catch (error) {
+    warnings.push('launcher');
+  }
+  if (!(await setUserEnv(installDir))) warnings.push('env');
+  warnings.push(
+    ...createShortcuts(installDir, {
+      desktopShortcut: payload ? payload.desktopShortcut : true,
+      startMenu: payload ? payload.startMenu : true,
+    })
+  );
+
+  const meta = resolvePayloadMeta();
+  const version = (meta && meta.appVersion) || app.getVersion();
+  if (!(await writeUninstallRegistry(installDir, version))) warnings.push('registry');
+
+  sendEvent({ type: 'progress', stage: 'done', percent: 100 });
+  sendEvent({ type: 'done', path: installDir, version, warnings });
+  return { ok: true, path: installDir, version, warnings };
+}
+
+// ===== 后端部署 CLI =====
+function backendExe(installDir) {
+  return path.join(installDir, 'resources', 'backend', 'main.exe');
+}
+
+function stopDeploy() {
+  if (!deployProcess) return;
+  try {
+    spawn('taskkill', ['/pid', String(deployProcess.pid), '/T', '/F'], { windowsHide: true });
+  } catch (error) {
+    // 忽略
+  }
+  deployProcess = null;
+  deployItem = null;
+}
+
+function runBackend(installDir, args, onLine) {
+  return new Promise((resolve) => {
+    const exe = backendExe(installDir);
+    if (!fs.existsSync(exe)) {
+      resolve({ ok: false, errorCode: 'backendMissing' });
+      return;
+    }
+    const child = spawn(exe, args, {
+      cwd: path.dirname(exe),
+      windowsHide: true,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    });
+    deployProcess = child;
+    let buffer = '';
+    const events = [];
+    const handle = (chunk) => {
+      buffer += chunk.toString('utf8');
+      const parts = buffer.split(/\r?\n/);
+      buffer = parts.pop() || '';
+      for (const raw of parts) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line.startsWith('@@')) {
+          try {
+            events.push(JSON.parse(line.slice(2)));
+            continue;
+          } catch (error) {
+            // 非 JSON 的 @@ 行按普通日志处理
+          }
+        }
+        deployLines = [...deployLines, line].slice(-200);
+        if (onLine) onLine(line);
+      }
+    };
+    child.stdout.on('data', handle);
+    child.stderr.on('data', handle);
+    child.on('error', (error) => {
+      deployProcess = null;
+      resolve({ ok: false, message: error.message, events });
+    });
+    child.on('close', (code) => {
+      deployProcess = null;
+      resolve({ ok: code === 0, code, events });
+    });
+  });
 }
 
 ipcMain.handle('installer:get-defaults', async () => {
@@ -335,9 +688,11 @@ ipcMain.handle('installer:get-defaults', async () => {
     typeof settings.data_root === 'string' && settings.data_root.trim()
       ? settings.data_root.trim()
       : '';
+  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const meta = resolvePayloadMeta();
   return {
-    version: app.getVersion(),
-    defaultPath: path.join(os.homedir(), 'purrcat'),
+    version: (meta && meta.appVersion) || app.getVersion(),
+    defaultPath: path.join(localAppData, 'Programs', 'PurrCat'),
     defaultDataRoot: configuredDataRoot || path.join(os.homedir(), DEFAULT_DATA_ROOT_NAME),
     dataRootConfigured: !!configuredDataRoot,
     existingModel: readExistingModel(),
@@ -373,89 +728,8 @@ ipcMain.handle('installer:validate-data-root', async (event, target) => validate
 ipcMain.handle('installer:disk-space', async (event, target) => getDiskSpace(target));
 
 ipcMain.handle('installer:start-install', async (event, payload) => {
-  if (installProcess) return { ok: false, errorCode: 'busy' };
-
-  const validation = validatePath(payload && payload.installPath);
-  if (!validation.ok) return validation;
-
-  const dataRootValidation = validateDataRoot(payload && payload.dataRoot);
-  if (!dataRootValidation.ok) return dataRootValidation;
-
-  const scriptPath = resolveInstallScript();
-  if (!scriptPath) return { ok: false, errorCode: 'scriptMissing' };
-
-  // 先把数据目录写入 settings.json，安装脚本才能把向量模型等大文件放到用户选的盘
-  try {
-    await saveDataRoot(dataRootValidation.path);
-  } catch (error) {
-    return { ok: false, errorCode: 'dataRootSaveFailed' };
-  }
-
-  stdoutBuffer = '';
-  stderrBuffer = '';
-  installCancelled = false;
-
-  sendEvent({ type: 'progress', stage: 'preparing', percent: 2 });
-
-  const escapedScript = scriptPath.replace(/'/g, "''");
-  const command =
-    `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); ` +
-    `& '${escapedScript}'; exit $LASTEXITCODE`;
-
-  const env = {
-    ...process.env,
-    PURRCAT_HOME: validation.path,
-    PYTHONIOENCODING: 'utf-8',
-    PYTHONUTF8: '1',
-  };
-
-  const child = spawn(
-    'powershell.exe',
-    ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command],
-    {
-      cwd: fs.existsSync(validation.path) ? validation.path : os.homedir(),
-      env,
-      windowsHide: true,
-    }
-  );
-
-  installProcess = child;
-  let finished = false;
-
-  child.stdout.on('data', (chunk) => readStreamChunk(chunk, 'stdout'));
-  child.stderr.on('data', (chunk) => readStreamChunk(chunk, 'stderr'));
-
-  child.on('error', (error) => {
-    if (finished) return;
-    finished = true;
-    installProcess = null;
-    sendEvent({ type: 'error', message: error.message });
-  });
-
-  child.on('close', (code) => {
-    if (finished) return;
-    finished = true;
-    installProcess = null;
-
-    if (installCancelled) {
-      sendEvent({ type: 'error', errorCode: 'cancelled', message: '' });
-      return;
-    }
-
-    if (code === 0) {
-      sendEvent({ type: 'progress', stage: 'done', percent: 100 });
-      sendEvent({
-        type: 'done',
-        path: validation.path,
-        existingInstall: validation.existingInstall,
-      });
-      return;
-    }
-
-    sendEvent({ type: 'error', message: buildFailureMessage(code) });
-  });
-
-  return { ok: true, path: validation.path, existingInstall: validation.existingInstall };
+  if (extractProcess) return { ok: false, errorCode: 'busy' };
+  return installTo(payload);
 });
 
 ipcMain.handle('installer:test-model', async (event, payload) => {
@@ -578,109 +852,49 @@ ipcMain.handle('installer:save-model', async (event, payload) => {
   }
 });
 
-function runPowerShell(command) {
-  return new Promise((resolve) => {
-    const child = spawn(
-      'powershell.exe',
-      ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command],
-      { windowsHide: true }
-    );
-    child.on('close', (code) => resolve(code === 0));
-    child.on('error', () => resolve(false));
+ipcMain.handle('installer:check-deps', async (event, installDir) => {
+  deployLines = [];
+  const result = await runBackend(installDir, ['--check-deps']);
+  const depsEvent = (result.events || []).find((item) => item && item.type === 'deps');
+  if (!depsEvent) {
+    return { ok: false, errorCode: 'checkFailed' };
+  }
+  return { ok: true, items: depsEvent.items || {} };
+});
+
+ipcMain.handle('installer:deploy', async (event, payload) => {
+  if (deployProcess) return { ok: false, errorCode: 'busy' };
+  const installDir = payload && payload.installDir;
+  const item = payload && payload.item;
+  if (!installDir || !item) return { ok: false, errorCode: 'missingItem' };
+  deployItem = item;
+  deployLines = [];
+  sendEvent({ type: 'deploy-start', item });
+  const result = await runBackend(installDir, ['--deploy', item], (line) => {
+    sendEvent({ type: 'deploy-log', item, line });
   });
-}
+  const done = (result.events || []).find((entry) => entry && entry.type === 'done');
+  const ok = !!(done && done.ok);
+  sendEvent({ type: 'deploy-done', item, ok });
+  deployItem = null;
+  return { ok, errorCode: ok ? '' : 'deployFailed' };
+});
 
-function writeDesktopLauncher(cmdPath) {
-  const binDir = path.join(os.homedir(), '.local', 'bin');
-  fs.mkdirSync(binDir, { recursive: true });
-  const vbsPath = path.join(binDir, 'purrcat-desktop.vbs');
-  const escaped = cmdPath.replace(/"/g, '""');
-  const content =
-    'Set sh = CreateObject("WScript.Shell")\r\n' +
-    `sh.Run """" & "${escaped}" & """ desktop start", 0, False\r\n`;
-  fs.writeFileSync(vbsPath, content, 'utf8');
-  return vbsPath;
-}
+ipcMain.handle('installer:stop-deploy', async () => {
+  stopDeploy();
+  return { ok: true };
+});
 
-function createShortcut(linkPath, vbsPath, iconPath) {
-  fs.mkdirSync(path.dirname(linkPath), { recursive: true });
-  const operation = fs.existsSync(linkPath) ? 'update' : 'create';
-  return shell.writeShortcutLink(linkPath, operation, {
-    target: 'wscript.exe',
-    args: `"${vbsPath}"`,
-    icon: iconPath,
-    iconIndex: 0,
-    description: 'PurrCat',
-    appUserModelId: 'com.purrpod.purrcat',
-  });
-}
-
-ipcMain.handle('installer:finalize', async (event, payload) => {
-  const installPath = normalizeInputPath(payload && payload.installPath);
-  const warnings = [];
-
-  if (installPath) {
-    const safePath = installPath.replace(/'/g, "''");
-    const envOk = await runPowerShell(
-      `[Environment]::SetEnvironmentVariable('PURRCAT_HOME', '${safePath}', 'User')`
-    );
-    if (!envOk) warnings.push('env');
+ipcMain.handle('installer:launch', async (event, installDir) => {
+  const exe = path.join(normalizeInputPath(installDir), APP_EXE);
+  if (!fs.existsSync(exe)) return { ok: false };
+  try {
+    const child = spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: false });
+    child.unref();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error.message };
   }
-
-  const cmdPath = path.join(os.homedir(), '.local', 'bin', 'purrcat.cmd');
-  let vbsPath = null;
-  const iconPath = resolveAppIcon();
-
-  if (fs.existsSync(cmdPath)) {
-    try {
-      vbsPath = writeDesktopLauncher(cmdPath);
-    } catch (error) {
-      warnings.push('launcher');
-    }
-  } else {
-    warnings.push('command');
-  }
-
-  if (vbsPath && payload && payload.desktopShortcut) {
-    try {
-      const desktopLink = path.join(app.getPath('desktop'), 'PurrCat.lnk');
-      if (!createShortcut(desktopLink, vbsPath, iconPath)) warnings.push('desktopShortcut');
-    } catch (error) {
-      warnings.push('desktopShortcut');
-    }
-  }
-
-  if (vbsPath && payload && payload.startMenu) {
-    try {
-      const startMenuLink = path.join(
-        app.getPath('appData'),
-        'Microsoft',
-        'Windows',
-        'Start Menu',
-        'Programs',
-        'PurrCat',
-        'PurrCat.lnk'
-      );
-      if (!createShortcut(startMenuLink, vbsPath, iconPath)) warnings.push('startMenuShortcut');
-    } catch (error) {
-      warnings.push('startMenuShortcut');
-    }
-  }
-
-  if (vbsPath && payload && payload.launch) {
-    try {
-      const child = spawn('wscript.exe', [vbsPath], {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      });
-      child.unref();
-    } catch (error) {
-      warnings.push('launch');
-    }
-  }
-
-  return { ok: true, warnings };
 });
 
 ipcMain.handle('installer:open-path', async (event, target) => {
@@ -695,15 +909,50 @@ ipcMain.on('installer:minimize', () => {
 });
 
 ipcMain.on('installer:close', () => {
-  stopInstall();
+  stopExtract();
+  stopDeploy();
   if (mainWindow) mainWindow.close();
 });
 
-app.whenReady().then(createWindow);
+function parseSmokeArgs() {
+  const argv = process.argv.slice(1);
+  const index = argv.indexOf('--smoke-install');
+  if (index < 0) return null;
+  const installPath = argv[index + 1];
+  if (!installPath) return null;
+  const dataIndex = argv.indexOf('--data-root');
+  return {
+    installPath,
+    dataRoot: dataIndex >= 0 && argv[dataIndex + 1] ? argv[dataIndex + 1] : `${installPath}_data`,
+    desktopShortcut: false,
+    startMenu: false,
+  };
+}
+
+const SMOKE_PAYLOAD = parseSmokeArgs();
+
+app.whenReady().then(async () => {
+  if (SMOKE_PAYLOAD) {
+    const result = await installTo(SMOKE_PAYLOAD);
+    try {
+      fs.writeFileSync(`${SMOKE_PAYLOAD.installPath}.smoke.json`, JSON.stringify(result));
+    } catch (error) {
+      // 结果文件仅用于构建验证，写失败不影响退出码
+    }
+    console.log(`@@SMOKE${JSON.stringify(result)}`);
+    app.exit(result && result.ok ? 0 : 1);
+    return;
+  }
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
-  stopInstall();
+  stopExtract();
+  stopDeploy();
   app.quit();
 });
 
-app.on('before-quit', () => stopInstall());
+app.on('before-quit', () => {
+  stopExtract();
+  stopDeploy();
+});

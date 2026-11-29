@@ -26,10 +26,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Startup embedding check**: the backend only auto-downloads when the model directory is missing or empty; an older model is left untouched and reported as "outdated" instead of being silently replaced.
 - **Embedding model update**: the memory settings page can update an outdated model; the update downloads into a staging directory, swaps it atomically, then rebuilds all vectors in a background job whose button stays disabled across refreshes, and an interrupted run is reported and retryable.
 - **Event recall rejection**: event search rejects a whole query when its top-1 cosine is below 0.80 (e5-calibrated) instead of filtering each candidate, keeping secondary matches and BM25 hits for matching queries.
+- **Portable installer**: the setup app now installs the prebuilt desktop build from a bundled `payload.7z`, registers the `purrcat` command, shortcuts and an Apps & features entry, then guides through embedding-model download, LLM configuration and runtime dependency checks.
+- **Deploy CLI**: `main.py --check-deps` / `--deploy <item>` reuse the deploy probe and installers for the installer, emitting a line-based `@@{json}` protocol with streamed logs.
+- **Uninstaller**: `PurrCat.exe --uninstall` removes shortcuts, the `purrcat` command, the registry entry and the install folder, with optional deletion of the embedding model and `~/.purrcat`.
+- **Installer build pipeline**: `npm run dist:installer` rebuilds the backend, desktop build, payload archive and portable setup exe, asserting that `ui/web-minimal` and the eleven builtin plugins are present.
 - **File manager panel**: a builtin file panel with a VS Code-style activity bar switching between a colorful grid "file manager" and a collapsible explorer tree, lazy-loading with chunked rendering, tabbed independent preview/editing (text, code, Markdown and HTML can be saved), and drag-to-chat file references; the explorer starts empty with an "open folder" action, and local file links from chat only open the preview without touching the tree.
 - **Office preview**: `GET /api/filesystem/office-pdf` converts `doc/docx/xls/xlsx/ppt/pptx` with a locally installed LibreOffice or, on Windows, the installed Word/Excel/PowerPoint via COM (never bundled) and serves the PDF to Chromium's viewer; when no engine is found the panel falls back to MarkItDown Markdown.
 
 ### Changed
+
+- **Installer flow**: source-mode installation (`install.ps1`, git/uv/npm) is replaced by payload extraction; the wizard is now language → install/data folders → install → embedding model → model config → runtime checks → finish.
 
 - **Single paradigm template**: the default AgentLoop template now lives only in `src/agent/system_rules/PARADIGM.yaml` and is read by both first-run seeding and the read fallback, removing the duplicated literal; the now-redundant `exist_check @RULES` step was dropped.
 - **Managed default graph**: the built-in `default` graph is compared byte-for-byte at startup and restored from `src/harness/graph_templates/default/graph.json` when missing or modified; saving, deleting or evolving it is rejected and the canvas shows a read-only badge.

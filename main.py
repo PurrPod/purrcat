@@ -151,6 +151,12 @@ def _setup_file_logging():
 
 _setup_file_logging()
 
+# 安装器调用：依赖检测与单项部署（不导入 Agent，避免初始化副作用与长启动）
+if "--check-deps" in sys.argv or "--deploy" in sys.argv:
+    from src.utils.deploy_cli import main as _deploy_cli_main
+
+    raise SystemExit(_deploy_cli_main(sys.argv[1:]))
+
 # 核心模块
 from src.agent import init_agent, shutdown_agent, branch_session
 from src.tool.callmcp.session_manager import mcp_manager

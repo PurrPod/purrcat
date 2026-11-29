@@ -13,6 +13,8 @@
     "dev:split": "node scripts/dev.mjs",
     "electron:dev": "cross-env ELECTRON_DEV=1 electron .",
     "installer:dev": "electron installer",
+    "pack:app": "electron-builder --win --dir",
+    "dist:installer": "node scripts/build_installer.mjs",
     "typecheck": "tsc --noEmit",
     "build:ui": "esbuild ui/web-minimal/src/host/main.ts --bundle --format=iife --target=chrome120 --outfile=ui/web-minimal/assets/host.js --sourcemap",
     "watch:ui": "esbuild ui/web-minimal/src/host/main.ts --bundle --format=iife --target=chrome120 --outfile=ui/web-minimal/assets/host.js --sourcemap --watch",

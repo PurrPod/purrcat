@@ -1,0 +1,36 @@
+appId: com.purrpod.purrcat.setup
+productName: PurrCat Setup
+copyright: Copyright © PurrPod
+
+directories:
+  output: ../release-installer
+  buildResources: assets
+
+files:
+  - main.js
+  - preload.js
+  - renderer/**/*
+  - assets/**/*
+
+extraResources:
+  - from: ../build/payload.7z
+    to: payload.7z
+  - from: ../build/payload.json
+    to: payload.json
+  - from: ../build/7za.exe
+    to: 7za.exe
+  - from: assets/app.ico
+    to: app.ico
+
+asar: true
+compression: normal
+electronVersion: 31.7.7
+npmRebuild: false
+
+win:
+  icon: assets/app.ico
+  target:
+    - portable
+
+portable:
+  artifactName: PurrCat-Setup-${version}.exe

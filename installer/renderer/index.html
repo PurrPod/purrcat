@@ -38,7 +38,7 @@
       <ol>
         <li data-step-index="0"><span data-i18n="steps.language"></span></li>
         <li data-step-index="1"><span data-i18n="steps.install"></span></li>
-        <li data-step-index="2"><span data-i18n="steps.model"></span></li>
+        <li data-step-index="2"><span data-i18n="steps.components"></span></li>
         <li data-step-index="3"><span data-i18n="steps.complete"></span></li>
       </ol>
     </nav>
@@ -185,6 +185,37 @@
         </div>
       </section>
 
+      <section class="page" data-page="embedding" hidden>
+        <div class="page-shell">
+          <div class="page-scroll">
+            <div class="page-container page-container--center">
+              <div class="page-heading">
+                <h2 data-i18n="embedding.title"></h2>
+                <p class="page-description" data-i18n="embedding.description"></p>
+              </div>
+              <div class="progress-block" id="embeddingBlock">
+                <div class="progress-meta">
+                  <span id="embeddingStage" data-i18n="embedding.downloading"></span>
+                  <span id="embeddingPercent"></span>
+                </div>
+                <div class="progress-track progress-track--indeterminate">
+                  <span class="progress-fill" id="embeddingFill"></span>
+                </div>
+              </div>
+              <pre class="install-log" id="embeddingLog" hidden></pre>
+              <p class="field-error install-error" id="embeddingError" hidden></p>
+            </div>
+          </div>
+          <div class="page-footer page-footer--split">
+            <button class="btn btn-text" id="embeddingSkip" type="button" data-i18n="embedding.skip"></button>
+            <button class="btn btn-primary" id="embeddingContinue" type="button" hidden>
+              <span class="btn-label" data-i18n="embedding.continue"></span>
+              <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section class="page" data-page="model" hidden>
         <div class="page-shell">
           <div class="page-scroll">
@@ -254,6 +285,30 @@
               <span class="btn-label" data-i18n="model.next"></span>
               <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
               <span class="spinner" hidden></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="deps" hidden>
+        <div class="page-shell">
+          <div class="page-scroll">
+            <div class="page-container">
+              <div class="page-heading">
+                <h2 data-i18n="deps.title"></h2>
+                <p class="page-description" data-i18n="deps.description"></p>
+              </div>
+              <div class="dep-list" id="depList"></div>
+              <pre class="install-log" id="depLog" hidden></pre>
+              <p class="field-hint" data-i18n="deps.restartHint"></p>
+              <p class="field-error install-error" id="depsError" hidden></p>
+            </div>
+          </div>
+          <div class="page-footer page-footer--split">
+            <button class="btn btn-text" id="depsLater" type="button" data-i18n="deps.later"></button>
+            <button class="btn btn-primary" id="depsContinue" type="button">
+              <span class="btn-label" data-i18n="deps.continue"></span>
+              <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
             </button>
           </div>
         </div>

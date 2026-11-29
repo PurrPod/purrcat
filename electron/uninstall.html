@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>卸载 PurrCat</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #fdfdfd;
+      --panel: #ffffff;
+      --text: rgba(0, 0, 0, 0.82);
+      --muted: #6a6a6a;
+      --border: rgba(16, 26, 39, 0.12);
+      --danger: #bd1b19;
+      --primary: rgba(0, 0, 0, 0.8);
+      --primary-text: #ffffff;
+      --subtle: rgba(16, 26, 39, 0.05);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #0e0e10;
+        --panel: #1c1c1f;
+        --text: rgba(255, 255, 255, 0.82);
+        --muted: #858585;
+        --border: rgba(255, 255, 255, 0.15);
+        --danger: #f68b8d;
+        --primary: rgba(255, 255, 255, 0.16);
+        --primary-text: #f3f3f5;
+        --subtle: rgba(255, 255, 255, 0.06);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 28px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      user-select: none;
+    }
+    h1 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+    p { margin: 0; color: var(--muted); line-height: 1.7; }
+    .info {
+      margin: 16px 0;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+    }
+    .info-row { display: flex; gap: 10px; margin: 4px 0; font-size: 12px; }
+    .info-label { flex: none; width: 84px; color: var(--muted); }
+    .info-value { flex: 1; word-break: break-all; }
+    .option {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin: 10px 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .option input { margin-top: 2px; }
+    .option strong { display: block; font-weight: 600; margin-bottom: 2px; }
+    .option span.hint { color: var(--muted); font-size: 12px; word-break: break-all; white-space: pre-line; }
+    .danger { color: var(--danger); font-size: 12px; margin-top: 12px; }
+    .footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    button {
+      min-width: 96px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--subtle); }
+    button.primary { border: none; background: var(--primary); color: var(--primary-text); }
+    button.danger-button { border: none; background: var(--danger); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    #status { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <h1 id="title">卸载 PurrCat</h1>
+  <p id="description"></p>
+
+  <div class="info">
+    <div class="info-row"><span class="info-label" id="lblInstall"></span><span class="info-value" id="installDir"></span></div>
+    <div class="info-row"><span class="info-label" id="lblData"></span><span class="info-value" id="dataRoot"></span></div>
+  </div>
+
+  <label class="option">
+    <input type="checkbox" id="deleteEmbedding">
+    <span>
+      <strong id="optEmbedding"></strong>
+      <span class="hint" id="embeddingHint"></span>
+    </span>
+  </label>
+  <label class="option">
+    <input type="checkbox" id="deleteUserData">
+    <span>
+      <strong id="optUserData"></strong>
+      <span class="hint" id="userDataHint"></span>
+    </span>
+  </label>
+
+  <p class="danger" id="warning"></p>
+  <p id="status"></p>
+
+  <div class="footer">
+    <button id="cancelBtn"></button>
+    <button id="uninstallBtn" class="danger-button"></button>
+  </div>
+
+  <script src="uninstall.js"></script>
+</body>
+</html>

@@ -35,6 +35,10 @@ if (fs.existsSync(GPU_FLAG)) {
 }
 
 const IS_DEV = !!process.env.ELECTRON_DEV;
+// 卸载模式：由开始菜单「卸载 PurrCat」或「应用和功能」以 PurrCat.exe --uninstall 拉起，
+// 只显示卸载界面，不启动后端、不抢单实例锁
+const IS_UNINSTALL = process.argv.includes('--uninstall');
+const UNINSTALL_QUIET = IS_UNINSTALL && process.argv.includes('--yes');
 
 let apiPort = DEFAULT_API_PORT;
 let backendConfigError = null;
@@ -53,7 +57,7 @@ function getMinimalUrl() {
 // 新后端绑不上 API 端口，前端实际连的是旧后端 —— 旧后端持有安装 uv/node 之前的
 // 过期环境变量，MCP/Sensor 子进程全部拉不起来，用户只能重启电脑才恢复。
 // 加锁后第二实例只聚焦已有窗口，不重复拉后端。
-if (!app.requestSingleInstanceLock()) {
+if (!IS_UNINSTALL && !app.requestSingleInstanceLock()) {
   app.quit();
 }
 app.on('second-instance', () => {
@@ -1761,7 +1765,207 @@ function initAutoUpdate() {
   }
 }
 
+// ===== 卸载模式 =====
+function uninstallPaths() {
+  const installDir = path.dirname(process.execPath);
+  const purrcatDir = path.join(os.homedir(), '.purrcat');
+  let dataRoot = purrcatDir;
+  try {
+    const settings = JSON.parse(fs.readFileSync(path.join(purrcatDir, 'settings.json'), 'utf8'));
+    if (settings && typeof settings.data_root === 'string' && settings.data_root.trim()) {
+      dataRoot = settings.data_root.trim();
+    }
+  } catch (_) {}
+  return {
+    installDir,
+    purrcatDir,
+    dataRoot,
+    embeddingDir: path.join(dataRoot, 'embedding'),
+  };
+}
+
+function runPs(script) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      'powershell.exe',
+      ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      { windowsHide: true }
+    );
+    child.on('close', (code) => resolve(code === 0));
+    child.on('error', () => resolve(false));
+  });
+}
+
+function psQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+async function killProcessesUnder(root, excludePid) {
+  const selfPid = Number(excludePid) || 0;
+  const script = [
+    `$root = ${psQuote(root)}`,
+    `Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {`,
+    `  $_.ProcessId -ne $PID -and $_.ProcessId -ne ${selfPid} -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)`,
+    `} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+  ].join('\n');
+  await runPs(script);
+}
+
+function removeIfExists(target) {
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function removeUserPathEntry(binDir) {
+  const script = [
+    `$bin = ${psQuote(binDir)}`,
+    `$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)`,
+    `$userPath = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)`,
+    `if (-not [string]::IsNullOrEmpty($userPath)) {`,
+    `  $parts = $userPath.Split(';') | Where-Object { $_ -and $_.Trim().TrimEnd('\\') -ne $bin.TrimEnd('\\') }`,
+    `  try { $kind = $key.GetValueKind('Path') } catch { $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString }`,
+    `  $key.SetValue('Path', ($parts -join ';'), $kind)`,
+    `}`,
+    `$key.Close()`,
+  ].join('\n');
+  const result = await runPs(script);
+  return result;
+}
+
+function safeAppPath(name, fallback) {
+  try {
+    return app.getPath(name);
+  } catch (_) {
+    return fallback;
+  }
+}
+
+async function performUninstall(options) {
+  const paths = uninstallPaths();
+  const warnings = [];
+  await killProcessesUnder(paths.installDir, process.pid);
+
+  removeIfExists(path.join(safeAppPath('desktop', path.join(os.homedir(), 'Desktop')), 'PurrCat.lnk'));
+  removeIfExists(
+    path.join(
+      safeAppPath('appData', process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')),
+      'Microsoft',
+      'Windows',
+      'Start Menu',
+      'Programs',
+      'PurrCat'
+    )
+  );
+  removeIfExists(path.join(os.homedir(), '.local', 'bin', 'purrcat.cmd'));
+  removeIfExists(path.join(os.homedir(), '.local', 'bin', 'purrcat-desktop.vbs'));
+  await removeUserPathEntry(path.join(os.homedir(), '.local', 'bin'));
+
+  const registryOk = await runPs(
+    `Remove-Item -Path ${psQuote('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PurrCat')} -Recurse -Force -ErrorAction SilentlyContinue`
+  );
+  if (!registryOk) warnings.push('registry');
+
+  const envOk = await runPs(
+    `[Environment]::SetEnvironmentVariable('PURRCAT_HOME', $null, 'User')`
+  );
+  if (!envOk) warnings.push('env');
+
+  if (options && options.deleteEmbedding) {
+    if (!removeIfExists(paths.embeddingDir)) warnings.push('embedding');
+  }
+  if (options && options.deleteUserData) {
+    if (!removeIfExists(paths.purrcatDir)) warnings.push('userData');
+  }
+
+  return { ok: true, warnings, paths };
+}
+
+async function scheduleInstallDirRemoval(installDir) {
+  // Electron 退出时会让子进程随任务对象一起结束，改为经 WMI 创建独立进程执行删除
+  try {
+    const scriptPath = path.join(os.tmpdir(), `purrcat-uninstall-${Date.now()}.ps1`);
+    const body = [
+      'Start-Sleep -Seconds 2',
+      `Remove-Item -LiteralPath ${psQuote(installDir)} -Recurse -Force -ErrorAction SilentlyContinue`,
+      'Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue',
+    ].join('\r\n');
+    fs.writeFileSync(scriptPath, `\ufeff${body}`, 'utf8');
+    const commandLine = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}"`;
+    await runPs(
+      `$cmd = ${psQuote(commandLine)}; Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd } | Out-Null`
+    );
+  } catch (_) {}
+}
+
+async function finishUninstall(options) {
+  const result = await performUninstall(options);
+  await scheduleInstallDirRemoval(result.paths.installDir);
+  return result;
+}
+
+ipcMain.handle('uninstall:get-info', async () => {
+  const paths = uninstallPaths();
+  return {
+    ...paths,
+    version: app.getVersion(),
+    locale: app.getLocale(),
+  };
+});
+
+ipcMain.handle('uninstall:run', async (event, options) => {
+  try {
+    const result = await finishUninstall(options || {});
+    setTimeout(() => app.quit(), 120);
+    return result;
+  } catch (error) {
+    return { ok: false, warnings: [], error: error.message };
+  }
+});
+
+ipcMain.on('uninstall:close', () => app.quit());
+
+function createUninstallWindow() {
+  const win = new BrowserWindow({
+    width: 560,
+    height: 460,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    title: 'PurrCat',
+    icon: APP_ICON,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'uninstall-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+  win.setMenuBarVisibility(false);
+  win.loadFile(path.join(__dirname, 'uninstall.html'));
+  win.once('ready-to-show', () => win.show());
+}
+
 app.whenReady().then(async () => {
+  if (IS_UNINSTALL) {
+    if (UNINSTALL_QUIET) {
+      let result = { ok: false };
+      try {
+        result = await finishUninstall({});
+      } catch (error) {
+        console.error(`[PurrCat] 卸载失败: ${error.message}`);
+      }
+      console.log(`@@UNINSTALL${JSON.stringify(result)}`);
+      app.exit(result && result.ok ? 0 : 1);
+      return;
+    }
+    createUninstallWindow();
+    return;
+  }
   await startControlServer();
   const backendStarted = await createBackend();
   if (!backendStarted && backendConfigError) {

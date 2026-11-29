@@ -1227,3 +1227,92 @@ svg {
     margin-bottom: 16px;
   }
 }
+
+/* ===== 嵌入模型 / 依赖检测 ===== */
+.progress-track--indeterminate {
+  overflow: hidden;
+}
+
+.progress-track--indeterminate .progress-fill {
+  width: 40%;
+  animation: pc-indeterminate 1.3s ease-in-out infinite;
+}
+
+@keyframes pc-indeterminate {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
+.install-log {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  max-height: 150px;
+  overflow: auto;
+  border: 1px solid var(--pc-border-subtle);
+  border-radius: 10px;
+  background: var(--pc-subtle);
+  color: var(--pc-text-secondary);
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.dep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.dep-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--pc-border-subtle);
+  border-radius: 12px;
+  background: var(--pc-panel);
+}
+
+.dep-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.dep-row__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dep-row__detail {
+  margin-top: 2px;
+  color: var(--pc-text-muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.dep-status {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--pc-border-default);
+  border-radius: 999px;
+  color: var(--pc-text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.dep-status--ready {
+  border-color: currentColor;
+  color: var(--pc-success);
+}
+
+.dep-status--warn {
+  border-color: currentColor;
+  color: var(--pc-danger);
+}
+
+.dep-row__action {
+  flex: none;
+}
