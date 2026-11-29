@@ -94,7 +94,9 @@ def test_file_manager_drag_to_chat_contract(repo_root):
     plugin_dir = repo_root / "ui" / "web-minimal" / "plugins" / "builtin"
     tree_js = (plugin_dir / "builtin-files" / "tree.js").read_text(encoding="utf-8")
     fm_js = (plugin_dir / "builtin-files" / "fm.js").read_text(encoding="utf-8")
-    history_js = (plugin_dir / "builtin-history" / "history.js").read_text(encoding="utf-8")
+    history_js = (plugin_dir / "builtin-history" / "history.js").read_text(
+        encoding="utf-8"
+    )
 
     assert "application/x-purrcat-file" in tree_js
     assert "application/x-purrcat-file" in fm_js
