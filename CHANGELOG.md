@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Context budget alias**: `@BUDGET` expands to the current context usage (`38% of 500k`) and the default paradigm injects it every 10 loop rounds.
+- **Memo context actions**: `Memo(action="compact")` enters the existing summary loop to rebuild the system prompt and keep only the handoff summary; `Memo(action="get_budget")` returns the `@BUDGET` text.
+- **Project doc repository**: creating a project now seeds `agent_vm/project_memory/<id>/` with `README.md`, `docs/` and `notes/`, initialized as a git repo with an initial commit; new sessions in that project receive the repo path plus `git log` / `git diff` handoff guidance.
 - **Note daily archive**: notes are stored per day under `~/.purrcat/notes`; the date label switches between today and archived days, and timeline cards are dispatched by the plugin itself.
 - **Note run state**: cards can be dispatched immediately from the worker dialog, showing `WAITING → RUNNING → DONE/ERROR` with live duration and token usage; the markdown `- TODO` keyword follows the state, and run state is persisted per day.
 - **Task elapsed API**: `GET /api/tasks/{id}/elapsed` returns task wall-clock time (live while running, accumulated after finishing), and checkpoint directory names sanitize Windows-reserved characters.
@@ -34,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Project prompt rebuild**: the project doc-repository block is now part of `_build_system_prompt`, so it survives memory compaction and any prompt rebuild instead of being appended only when the session is created.
+- **Session project immutability**: sessions keep the project they were created in; dragging between projects and the `session.moveToProject` action / `PUT /api/sessions/{id}/project` route are removed.
 - **Installer flow**: source-mode installation (`install.ps1`, git/uv/npm) is replaced by payload extraction; the wizard is now language → install/data folders → install → embedding model → model config → runtime checks → finish.
 
 - **Single paradigm template**: the default AgentLoop template now lives only in `src/agent/system_rules/PARADIGM.yaml` and is read by both first-run seeding and the read fallback, removing the duplicated literal; the now-redundant `exist_check @RULES` step was dropped.
@@ -43,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
+- **Project `MEMORY.md`**: project memory files, their legacy `PROJECT.md` migration and the filesystem permission special-case are removed in favor of the per-project git doc repository.
 - **Timer service**: removed `src/timer/`, the `/api/timer` routes, its startup lifecycle hook and the `timer` task source; background tasks no longer support scheduled dispatch.
 - **Heartbeat**: removed `src/agent/heartbeat.py`, the `/api/tools/heartbeat` endpoints, `heartbeat.json` seeding, the `GOAL.md` file and the self-host panel in the chat reference picker; the note plugin now schedules its own reminders in the page and stops when the panel is closed.
 - **`@INFO` reference**: dropped the `@INFO` hook alias, the `~/.purrcat/core/info.json` seeding, `GET /api/config/info`, and the sub-agent skills/workshops block — the leftover of the retired user-info feature.
