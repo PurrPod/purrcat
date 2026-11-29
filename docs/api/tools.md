@@ -1,8 +1,8 @@
 # 工具 `/api/tools`
 
-> 源码：`src/server/api/tools.py` ｜ 前缀：`/api/tools` ｜ 端点：28 个
+> 源码：`src/server/api/tools.py` ｜ 前缀：`/api/tools` ｜ 端点：26 个
 
-覆盖 Skill、MCP、心跳（HEARTBEAT）以及市场（sensors / graphs / ui-plugins / agentloops）等接口。市场类接口统一遵循 `registry`（拉取官方注册表）、`installed`（本地已安装列表）、`install`（安装）、`uninstall`（卸载）四类命名。
+覆盖 Skill、MCP 以及市场（sensors / graphs / ui-plugins / agentloops）等接口。市场类接口统一遵循 `registry`（拉取官方注册表）、`installed`（本地已安装列表）、`install`（安装）、`uninstall`（卸载）四类命名。
 
 ---
 
@@ -266,45 +266,6 @@ curl -X POST 'http://127.0.0.1:8000/api/tools/mcp/uninstall' -H 'Content-Type: a
 
 ```bash
 curl -X POST 'http://127.0.0.1:8000/api/tools/mcp/refresh'
-```
-
----
-
-## GET / POST `/api/tools/heartbeat`
-
-GET：获取心跳配置与 `GOAL.md` 当前内容；POST：保存心跳配置（开启心跳时必须提交非空 `GOAL.md`）。
-
-**请求**
-
-GET 无参数。POST：
-
-| 参数 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| `interval` | body | integer | 是 | 心跳间隔（秒），最短 `60`，实际落盘取 `max(60, interval)` |
-| `active` | body | boolean | 是 | 是否开启心跳 |
-| `goal` | body | string | 否 | `GOAL.md` 内容；`active=true` 时必须非空 |
-
-**响应**
-
-GET：
-
-```json
-{ "interval": 300, "active": true, "goal": "# 目标\n..." }
-```
-
-POST：
-
-```json
-{ "status": "success", "data": { "interval": 300, "active": true } }
-```
-
-`active=true` 且 `goal` 为空时返回 `400`。
-
-**示例**
-
-```bash
-curl 'http://127.0.0.1:8000/api/tools/heartbeat'
-curl -X POST 'http://127.0.0.1:8000/api/tools/heartbeat' -H 'Content-Type: application/json' -d '{"interval":300,"active":true,"goal":"# 目标\n持续优化项目"}'
 ```
 
 ---

@@ -17,7 +17,6 @@ from src.utils.config import (
     SENSOR_CONFIG_PATH,
     FILE_CONFIG_PATH,
     MCP_CONFIG_PATH,
-    HEARTBEAT_FILE,
     SOUL_MD_PATH,
     BASE_DIR,
     ACP_RELAY_PATH,
@@ -27,7 +26,6 @@ from src.utils.config import (
 )
 from src.utils.initial_templates import (
     DEFAULT_PARADIGM_YAML,
-    HEARTBEAT_CONFIG_TEMPLATE,
     MEMORY_MD_TEMPLATE,
     SOUL_MD_TEMPLATE,
 )
@@ -96,8 +94,6 @@ def _generate_all_configs():
     deploy_acp_relay()
 
     # core/ 目录文件
-    if not os.path.exists(HEARTBEAT_FILE):
-        write_text(HEARTBEAT_FILE, HEARTBEAT_CONFIG_TEMPLATE)
     if not os.path.exists(os.path.join(AGENT_CORE_DIR, "MEMORY.md")):
         write_text(os.path.join(AGENT_CORE_DIR, "MEMORY.md"), MEMORY_MD_TEMPLATE)
     if not os.path.exists(SOUL_MD_PATH):

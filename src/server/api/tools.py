@@ -1,4 +1,4 @@
-"""工具管理 API：MCP / Skill / 心跳与官方市场安装。
+"""工具管理 API：MCP / Skill 与官方市场安装。
 
 本模块只做路由声明与薄委托；注册表数据、校验、序列化与安装编排分别位于
 tools_registry / tools_validation / tools_serialization / tools_market。
@@ -19,12 +19,8 @@ from src.tool.callmcp.schema_manager import load_cached_schemas, refresh_schemas
 from src.tool.search.mcp_search import MCPSearcher, rebuild_vectors_async
 from src.tool.search.skill_search import SkillSearcher, rebuild_skill_vectors_async
 
-from src.utils._fs import write_json_atomic
 from src.utils.config import (
-    AGENT_CORE_DIR,
     GRAPHS_DIR,
-    GOAL_MD_PATH,
-    HEARTBEAT_FILE,
     PARADIGMS_DIR,
     SENSOR_CONFIG_PATH,
     SENSOR_EXTENSION_DIR,
@@ -70,7 +66,6 @@ from src.server.api.tools_serialization import (
     agentloop_registry_payload,
     graph_registry_payload,
     group_mcp_tools,
-    heartbeat_payload,
     mcp_install_response,
     sensor_registry_payload,
     skill_batch_response,
@@ -308,56 +303,7 @@ def refresh_skills_api():
 
 
 # ==========================================
-# 6. Agent 心跳 API（GOAL.md 定时注入）
-# ==========================================
-class HeartbeatReq(BaseModel):
-    interval: int  # 秒，最短 60
-    active: bool
-    goal: str = ""  # GOAL.md 内容；开启心跳时必填非空
-
-
-@router.get("/heartbeat")
-def get_heartbeat_api():
-    """获取心跳配置 + GOAL.md 当前内容"""
-    from src.agent.heartbeat import get_heartbeat_manager
-
-    cfg = get_heartbeat_manager().get_config()
-    return {
-        "interval": cfg["interval"],
-        "active": cfg["active"],
-        "goal": get_heartbeat_manager().read_goal(),
-    }
-
-
-@router.post("/heartbeat")
-def save_heartbeat_api(req: HeartbeatReq):
-    """保存心跳配置；开启心跳时必须提交非空 GOAL.md 内容"""
-    from src.agent.heartbeat import MIN_INTERVAL, get_heartbeat_manager
-
-    goal = (req.goal or "").strip()
-    if req.active and not goal:
-        raise HTTPException(status_code=400, detail="GOAL.md 内容为空，无法开启心跳")
-
-    try:
-        os.makedirs(AGENT_CORE_DIR, exist_ok=True)
-
-        # 先落盘 GOAL.md
-        with open(GOAL_MD_PATH, "w", encoding="utf-8") as f:
-            f.write(req.goal or "")
-
-        # 再落盘心跳配置（原子写入），并同步到定时任务中心
-        cfg = heartbeat_payload(req.interval, req.active, MIN_INTERVAL)
-        write_json_atomic(HEARTBEAT_FILE, cfg)
-        get_heartbeat_manager().apply()
-        return {"status": "success", "data": cfg}
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise common.unexpected_error("保存心跳配置失败: ", e, status_code=400)
-
-
-# ==========================================
-# 8. Sensor 市场：Registry + 已安装列表 + 安装
+# 7. Sensor 市场：Registry + 已安装列表 + 安装
 # ==========================================
 @router.get("/market/sensors")
 def get_sensor_registry_api():

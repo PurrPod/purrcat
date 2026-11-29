@@ -30,10 +30,6 @@ def test_model_config_covers_main_task_and_vision():
 
 
 def test_text_templates_are_valid_json():
-    assert json.loads(initial_templates.HEARTBEAT_CONFIG_TEMPLATE) == {
-        "interval": 1800,
-        "active": False,
-    }
     assert initial_templates.MEMORY_MD_TEMPLATE.startswith("当前阶段")
 
 
@@ -46,7 +42,6 @@ def test_generate_all_configs_is_idempotent(tmp_path, monkeypatch):
     monkeypatch.setattr(initial, "SENSOR_CONFIG_PATH", str(root / "sensor.json"))
     monkeypatch.setattr(initial, "FILE_CONFIG_PATH", str(root / "file.json"))
     monkeypatch.setattr(initial, "MCP_CONFIG_PATH", str(root / "mcp.json"))
-    monkeypatch.setattr(initial, "HEARTBEAT_FILE", str(core / "heartbeat.json"))
     monkeypatch.setattr(initial, "SOUL_MD_PATH", str(core / "SOUL.md"))
     monkeypatch.setattr(initial, "SKILL_DIR", str(root / "skills"))
     monkeypatch.setattr(initial, "BUILTIN_SKILLS_DIR", str(tmp_path / "no-builtin"))

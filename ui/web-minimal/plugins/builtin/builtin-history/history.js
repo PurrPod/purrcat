@@ -1279,6 +1279,54 @@
     return wrap;
   }
 
+  // 本地能力搜索结果：后端返回结构化 JSON，渲染成技能 / MCP 工具卡片
+  function parseLocalResults(text) {
+    try {
+      var o = JSON.parse(String(text || ''));
+      if (o && (Array.isArray(o.skills) || Array.isArray(o.mcp_tools))) return o;
+    } catch (e) {}
+    return null;
+  }
+  function capChip(row, type) {
+    var name = String(row.name || row.tool || '未命名');
+    var icon = type === 'mcp' ? ICON_PLUG : ICON_SPARK;
+    return '<span class="cap-chip ' + type + '"><span class="cap-ico">' + icon + '</span>'
+      + '<span class="cap-name">' + esc(name) + '</span></span>';
+  }
+  function renderLocalSearchStep(st, key) {
+    var info = st.result ? resultInfo(st.result) : null;
+    var failed = !!info && info.type === 'error';
+    var label = failed ? '能力检索失败' : '检索本地能力';
+    var query = String(st.args.query || '');
+    var data = !failed && info ? parseLocalResults(info.text) : null;
+    var skills = data && Array.isArray(data.skills) ? data.skills : [];
+    var mcps = data && Array.isArray(data.mcp_tools) ? data.mcp_tools : [];
+    if (!skills.length && !mcps.length) {
+      return detailStep(st, key, ICON_SEARCH, label, query, info ? info.text : '');
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'cmd-step' + (openMap[key] ? ' open' : '');
+    wrap.setAttribute('data-fk', key);
+    var head = document.createElement('button');
+    head.type = 'button'; head.className = 'step-head';
+    head.innerHTML = '<span class="s-ico">' + ICON_SEARCH + '</span><span class="s-main">' + esc(label)
+      + (query ? ' <span class="s-mono s-dim">' + esc(query) + '</span>' : '')
+      + '</span><span class="s-count s-dim">' + (skills.length + mcps.length) + ' 个</span><span class="s-chev">›</span>';
+    var panel = document.createElement('div');
+    panel.className = 'cap-panel';
+    panel.innerHTML = '<div class="cap-chips">'
+      + skills.map(function (r) { return capChip(r, 'skill'); }).join('')
+      + mcps.map(function (r) { return capChip(r, 'mcp'); }).join('')
+      + '</div>';
+    head.addEventListener('click', function () {
+      var open = !wrap.classList.contains('open');
+      wrap.classList.toggle('open', open);
+      openMap[key] = open;
+    });
+    wrap.appendChild(head); wrap.appendChild(panel);
+    return wrap;
+  }
+
   function renderBashStep(st, key) {
     var done = !!st.result;
     var info = done ? resultInfo(st.result) : null;
@@ -1329,21 +1377,105 @@
     return el;
   }
 
-  // 联网搜索 / 资料获取：可展开查看结果正文；web 路由用地球图标
+  // 获取技能：只展示能力徽章，不展开结果正文
+  function renderFetchSkillStep(st, name) {
+    var info = st.result ? resultInfo(st.result) : null;
+    var failed = !!info && info.type === 'error';
+    var el = document.createElement('div');
+    el.className = 'step';
+    el.innerHTML = '<span class="s-ico">' + ICON_SPARK + '</span>'
+      + '<span class="s-main' + (failed ? ' err' : '') + '">' + (failed ? '获取技能失败' : '获取技能')
+      + (name ? ' ' + capChip({ name: name }, 'skill') : '')
+      + '</span>';
+    return el;
+  }
+
+  // MCP 获取结果：servers / tools / schemas 三种结构化形态
+  function parseMcpFetch(text) {
+    try {
+      var o = JSON.parse(String(text || ''));
+      if (o && typeof o === 'object' && (o.mode || Array.isArray(o.servers) || Array.isArray(o.tools))) return o;
+    } catch (e) {}
+    return null;
+  }
+  function mcpParamRows(params) {
+    var props = params && typeof params === 'object' ? params.properties : null;
+    if (!props || typeof props !== 'object') return '';
+    var required = Array.isArray(params.required) ? params.required : [];
+    var rows = Object.keys(props).map(function (k) {
+      var p = props[k] || {};
+      var type = p.type;
+      if (Array.isArray(type)) type = type.join(' | ');
+      return '<div class="mcp-param">'
+        + '<span class="mcp-param-name">' + esc(k) + '</span>'
+        + (type ? '<span class="mcp-param-type">' + esc(String(type)) + '</span>' : '')
+        + (required.indexOf(k) >= 0 ? '<span class="mcp-param-req">必填</span>' : '')
+        + (p.description ? '<span class="mcp-param-desc">' + esc(String(p.description)) + '</span>' : '')
+        + '</div>';
+    });
+    if (!rows.length) return '';
+    return '<div class="mcp-schema"><div class="mcp-schema-title">参数</div>' + rows.join('') + '</div>';
+  }
+  function mcpToolCard(tool) {
+    var desc = String(tool.description || '').trim();
+    return '<div class="mcp-tool">'
+      + '<div class="mcp-tool-head"><span class="mcp-tool-ico">' + ICON_PLUG + '</span>'
+      + '<span class="mcp-tool-name">' + esc(String(tool.name || 'unknown')) + '</span></div>'
+      + (desc ? '<div class="mcp-tool-desc" title="' + esc(desc) + '">' + esc(desc) + '</div>' : '')
+      + mcpParamRows(tool.parameters)
+      + '</div>';
+  }
+  function renderMcpFetchStep(st, key, data) {
+    var mode = data.mode || (Array.isArray(data.servers) ? 'servers' : 'tools');
+    if (mode === 'servers') {
+      var servers = Array.isArray(data.servers) ? data.servers : [];
+      var el = document.createElement('div');
+      el.className = 'step';
+      el.innerHTML = '<span class="s-ico">' + ICON_PLUG + '</span>'
+        + '<span class="s-main">MCP 服务器'
+        + '<span class="cap-chips cap-chips-inline">' + (servers.length ? servers.map(function (s) {
+          return capChip({ name: s }, 'mcp');
+        }).join('') : '<span class="s-dim">（无）</span>') + '</span></span>';
+      return el;
+    }
+    var tools = Array.isArray(data.tools) ? data.tools : [];
+    var server = String(data.server || '');
+    var wrap = document.createElement('div');
+    wrap.className = 'cmd-step' + (openMap[key] ? ' open' : '');
+    wrap.setAttribute('data-fk', key);
+    var head = document.createElement('button');
+    head.type = 'button'; head.className = 'step-head';
+    head.innerHTML = '<span class="s-ico">' + ICON_PLUG + '</span><span class="s-main">获取工具'
+      + (server ? ' <span class="s-mono s-dim">' + esc(server) + '</span>' : '')
+      + '</span><span class="s-count s-dim">' + tools.length + ' 个</span><span class="s-chev">›</span>';
+    var panel = document.createElement('div');
+    panel.className = 'mcp-fetch-panel';
+    panel.innerHTML = tools.length
+      ? '<div class="mcp-tool-list">' + tools.map(mcpToolCard).join('') + '</div>'
+      : '<div class="mcp-empty">未找到工具</div>';
+    head.addEventListener('click', function () {
+      var open = !wrap.classList.contains('open');
+      wrap.classList.toggle('open', open);
+      openMap[key] = open;
+    });
+    wrap.appendChild(head); wrap.appendChild(panel);
+    return wrap;
+  }
+
+  // 资源获取：web 展开正文；skill 展示徽章；mcp 展示结构化服务器 / 工具列表
   function renderFetchStep(st, key) {
-    var n = normName(st.name);
     var a = st.args || {};
     var route = String(a.route || a.source || '').toLowerCase();
-    var isWeb = route === 'web';
-    var label;
-    if (n === 'fetch') {
-      label = isWeb ? '读取网页' : (route === 'skill' ? '获取技能' : (route === 'mcp' ? '获取工具' : '获取资料'));
-    } else {
-      label = isWeb ? '联网搜索' : '检索能力';
-    }
-    var detail = a.query || a.url || a.name || a.tool_name || '';
     var info = st.result ? resultInfo(st.result) : null;
-    return detailStep(st, key, isWeb ? ICON_GLOBE : ICON_SEARCH, label, detail, info ? info.text : '');
+    if (route === 'skill') return renderFetchSkillStep(st, String(a.name || ''));
+    if (route === 'mcp') {
+      var data = info && info.type !== 'error' ? parseMcpFetch(info.text) : null;
+      if (data) return renderMcpFetchStep(st, key, data);
+      return detailStep(st, key, ICON_PLUG, '获取工具', String(a.server_name || a.name || ''), info ? info.text : '');
+    }
+    var isWeb = route === 'web';
+    var detail = a.url || a.query || a.name || a.tool_name || '';
+    return detailStep(st, key, isWeb ? ICON_GLOBE : ICON_SEARCH, isWeb ? '读取网页' : '获取资料', detail, info ? info.text : '');
   }
 
   // KernelUpgrade：按 type 换图标与文案，展开看沙盒目标与执行结果
@@ -1566,8 +1698,9 @@
     if (n === 'kernelupgrade') return renderKernelStep(st, key);
     if (n === 'callmcp') return renderMcpStep(st, key);
     if (n === 'search') {
-      if (String(st.args.route || '').toLowerCase() === 'web') return renderWebSearchStep(st, key);
-      return renderFetchStep(st, key);
+      var route = String(st.args.route || '').toLowerCase();
+      if (route === 'web') return renderWebSearchStep(st, key);
+      return renderLocalSearchStep(st, key);
     }
     if (n === 'fetch') return renderFetchStep(st, key);
     return renderGenericStep(st);
@@ -2551,8 +2684,7 @@
     { t: 'folder', label: '＋ 文件夹', dialog: true },
     { t: 'skill', label: 'Skill' },
     { t: 'mcp', label: 'MCP' },
-    { t: 'graph', label: 'Graph' },
-    { t: 'selfhost', label: '自托管' }
+    { t: 'graph', label: 'Graph' }
   ];
   var activeCat = null;
   var cache = {};   // skill/mcp/graph 的 fetched items
@@ -2569,8 +2701,7 @@
       b.textContent = c.label;
       b.addEventListener('mouseenter', function () {
         setActive(c.t);
-        if (c.t === 'selfhost') openSelfHost();
-        else if (c.dialog) showRight(c.label, []);
+        if (c.dialog) showRight(c.label, []);
         else openCat(c.t);
       });
       b.addEventListener('click', function () { handleCatClick(c); });
@@ -2665,7 +2796,6 @@
   }
 
   function handleCatClick(c) {
-    if (c.t === 'selfhost') { openSelfHost(); return; }
     if (c.t === 'file') {
       callAction('dialog.files').then(function (r) {
         var p = pickPath(r);
@@ -2681,109 +2811,8 @@
     }
   }
 
-  // ---------- 自托管（心跳）：开关 + 间隔 + GOAL.md ----------
-  // 唯一数据源为后端 /api/tools/heartbeat（读写 GOAL.md 与 heartbeat.json）。
-  // 规则：GOAL.md 非空才允许启动；关闭自托管自动清空 GOAL.md。
-  var SH_MIN = 60;
-  var shEls = null;
-  function shMsg(text, isErr) {
-    if (!shEls) return;
-    shEls.msg.textContent = text || '';
-    shEls.msg.classList.toggle('err', !!isErr);
-  }
-  function shSetState(active) {
-    if (!shEls) return;
-    shEls.toggle.checked = !!active;
-    shEls.state.textContent = active ? '运行中' : '已停止';
-    shEls.state.classList.toggle('on', !!active);
-  }
-  function shInterval() {
-    var n = parseInt(shEls.interval.value, 10);
-    if (!n || n < SH_MIN) n = SH_MIN;
-    shEls.interval.value = n;
-    return n;
-  }
-  function shSave(active, goal) {
-    return fetch('/api/tools/heartbeat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ interval: shInterval(), active: !!active, goal: goal || '' })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw new Error((d && d.detail) || ('HTTP ' + r.status));
-        return d;
-      });
-    });
-  }
-  function loadSelfHost() {
-    return fetch('/api/tools/heartbeat').then(function (r) { return r.json(); }).then(function (d) {
-      if (!shEls) return;
-      shEls.interval.value = (d && d.interval) || 1800;
-      shEls.goal.value = (d && d.goal) || '';
-      shSetState(!!(d && d.active));
-      shMsg('');
-    }).catch(function () { shMsg('读取自托管配置失败', true); });
-  }
-  function openSelfHost() {
-    setActive('selfhost');
-    setSearchable(false);
-    rName.textContent = '自托管';
-    rItems.innerHTML = '';
-    var wrap = document.createElement('div');
-    wrap.className = 'sh';
-    wrap.innerHTML =
-      '<div class="sh-head"><span class="sh-title">自托管（心跳）</span>' +
-        '<label class="sh-switch"><input type="checkbox" id="shToggle"><span class="sh-slider"></span></label></div>' +
-      '<div class="sh-state" id="shState">已停止</div>' +
-      '<div class="sh-field"><span class="sh-label">心跳间隔（秒，最少 60）</span>' +
-        '<input class="sh-interval" id="shInterval" type="number" min="60" step="60" value="1800"></div>' +
-      '<div class="sh-field"><span class="sh-label">GOAL.md</span>' +
-        '<textarea class="sh-goal" id="shGoal" placeholder="写下本次自托管要持续追求的目标…"></textarea></div>' +
-      '<div class="sh-hint">必须填写 GOAL.md 才能启动；关闭自托管会自动清空 GOAL.md。</div>' +
-      '<div class="sh-msg" id="shMsg"></div>';
-    rItems.appendChild(wrap);
-    shEls = {
-      toggle: wrap.querySelector('#shToggle'),
-      interval: wrap.querySelector('#shInterval'),
-      goal: wrap.querySelector('#shGoal'),
-      state: wrap.querySelector('#shState'),
-      msg: wrap.querySelector('#shMsg')
-    };
-    shEls.toggle.addEventListener('change', function () {
-      var active = shEls.toggle.checked;
-      var goal = shEls.goal.value.trim();
-      if (active && !goal) {
-        shSetState(false);
-        shMsg('请先填写 GOAL.md 才能启动', true);
-        return;
-      }
-      shSave(active, active ? goal : '').then(function () {
-        if (!active) shEls.goal.value = '';   // 关闭后自动清空 GOAL.md
-        shSetState(active);
-        shMsg(active ? '自托管已启动' : '自托管已停止，GOAL.md 已清空');
-      }).catch(function (e) {
-        shSetState(!active);
-        shMsg(String((e && e.message) || e || '保存失败'), true);
-      });
-    });
-    shEls.interval.addEventListener('change', function () {
-      var active = shEls.toggle.checked;
-      shSave(active, active ? shEls.goal.value.trim() : '').then(function () {
-        shMsg('心跳间隔已更新为 ' + shEls.interval.value + ' 秒');
-      }).catch(function (e) { shMsg(String((e && e.message) || e), true); });
-    });
-    shEls.goal.addEventListener('change', function () {
-      if (!shEls.toggle.checked) return;   // 未启动时不落盘，保持 GOAL.md 为空
-      var goal = shEls.goal.value.trim();
-      if (!goal) { shMsg('GOAL.md 不能为空', true); return; }
-      shSave(true, goal).then(function () { shMsg('GOAL.md 已更新'); })
-        .catch(function (e) { shMsg(String((e && e.message) || e), true); });
-    });
-    loadSelfHost();
-  }
-
   // ---------- 引用面板开合 ----------
-  // 面板高度跟随左侧分类栏的实际内容高度：底部与最后一个分类（自托管）齐平，
+  // 面板高度跟随左侧分类栏的实际内容高度：底部与最后一个分类齐平，
   // 右栏条目超出时在 .items 内部滚动，不把面板撑高
   function sizeRefPick() {
     var pick = refPanel.querySelector('.ref-pick');

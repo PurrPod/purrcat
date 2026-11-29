@@ -69,10 +69,9 @@ def test_validate_data_root_rejects_drive_root(tmp_path):
 
 
 def test_validate_markdown_filename_whitelist():
-    """SPEC-020 AC-5：只允许 SOUL / GOAL，其余 400 Invalid filename。"""
-    for name in ("SOUL", "GOAL"):
-        assert config_validation.validate_markdown_filename(name) == name
-    for bad in ("soul", "GOAL.md", "", "../SOUL"):
+    """SPEC-020 AC-5：只允许 SOUL，其余 400 Invalid filename。"""
+    assert config_validation.validate_markdown_filename("SOUL") == "SOUL"
+    for bad in ("soul", "GOAL", "SOUL.md", "", "../SOUL"):
         with pytest.raises(HTTPException) as exc:
             config_validation.validate_markdown_filename(bad)
         assert exc.value.status_code == 400

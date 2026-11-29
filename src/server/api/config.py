@@ -472,10 +472,10 @@ def api_update_sandbox_registry(payload: Dict[str, Any]):
     return config_services.update_sandbox_registry(payload.get("sandbox_registry"))
 
 
-# ── Markdown Files (SOUL.md / GOAL.md) ──
+# ── Markdown Files (SOUL.md) ──
 @router.get("/markdown/{filename}")
 def api_get_markdown_file(filename: str):
-    # 限制只允许读取 SOUL 和 GOAL，防止任意路径穿越漏洞
+    # 限制只允许读取 SOUL，防止任意路径穿越漏洞
     filename = config_validation.validate_markdown_filename(filename)
 
     # 引入 config 中定义好的 AGENT_CORE_DIR (.purrcat/core/)

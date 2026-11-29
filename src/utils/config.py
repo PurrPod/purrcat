@@ -59,7 +59,6 @@ DATA_ROOT = _get_data_root()
 DATA_DIR = os.path.join(PURRCAT_DIR, "data")
 MEMORY_DIR = os.path.join(DATA_DIR, "memory")
 TRACKER_DIR = os.path.join(DATA_DIR, "tracker")
-SCHEDULE_DIR = os.path.join(DATA_DIR, "schedule")
 DATABASE_DIR = os.path.join(DATA_DIR, "database")
 
 # 大型数据目录（agent_vm/embedding）走 DATA_ROOT，用户可选盘
@@ -71,15 +70,11 @@ GRAPHS_DIR = os.path.join(PURRCAT_DIR, "graph")
 MCP_SOURCE_DIR = os.path.join(PURRCAT_DIR, "mcps")
 SENSOR_EXTENSION_DIR = os.path.join(PURRCAT_DIR, "sensor")
 
-SCHEDULE_FILE = os.path.join(SCHEDULE_DIR, "schedule.json")
-TIMER_FILE = os.path.join(SCHEDULE_DIR, "timer_events.json")
 NOTES_DIR = os.path.join(PURRCAT_DIR, "notes")
 
 AGENT_DIR = os.path.join(SRC_DIR, "agent")
 AGENT_CORE_DIR = os.path.join(PURRCAT_DIR, "core")
 SOUL_MD_PATH = os.path.join(AGENT_CORE_DIR, "SOUL.md")
-HEARTBEAT_FILE = os.path.join(AGENT_CORE_DIR, "heartbeat.json")
-GOAL_MD_PATH = os.path.join(AGENT_CORE_DIR, "GOAL.md")
 SYSTEM_RULES_DIR = os.path.join(AGENT_DIR, "system_rules")
 
 # 多个 Agent Loop（paradigm）YAML 配置目录；PARADIGM.yaml 为默认 Agent Loop
@@ -95,7 +90,6 @@ PROJECT_INDEX_PATH = os.path.join(PROJECTS_DIR, "index.json")
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(MEMORY_DIR, exist_ok=True)
 os.makedirs(TRACKER_DIR, exist_ok=True)
-os.makedirs(SCHEDULE_DIR, exist_ok=True)
 os.makedirs(DATABASE_DIR, exist_ok=True)
 os.makedirs(SESSIONS_DIR, exist_ok=True)
 os.makedirs(PROJECTS_DIR, exist_ok=True)

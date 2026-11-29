@@ -19,7 +19,7 @@ def test_tools_router_keeps_expected_endpoint_count_and_names():
     from src.server.api import tools
 
     routes = tools.router.routes
-    assert len(routes) == 28
+    assert len(routes) == 26
     names = {r.name for r in routes}
     assert {
         "get_mcp_tools_api",
@@ -259,18 +259,6 @@ def test_merge_sensor_entry_keeps_user_env_and_drops_capabilities():
         "enabled": False,
         "env": {"KEEP": "user-value", "ADD": "value", "EXTRA": "x"},
         "description": "desc",
-    }
-
-
-def test_heartbeat_payload_clamps_to_minimum():
-    """SPEC-014 AC-2：心跳间隔不低于宿主最小间隔。"""
-    assert tools_serialization.heartbeat_payload(10, True, 60) == {
-        "interval": 60,
-        "active": True,
-    }
-    assert tools_serialization.heartbeat_payload(120, False, 60) == {
-        "interval": 120,
-        "active": False,
     }
 
 

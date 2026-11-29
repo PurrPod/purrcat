@@ -1140,13 +1140,13 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/sandbox-registry' \
 
 ## GET `/api/config/markdown/{filename}`
 
-读取 `~/.purrcat/core/` 下的 `SOUL.md` 或 `GOAL.md`。`filename` 仅允许 `SOUL`、`GOAL`，其余返回 `400`（防路径穿越）；文件不存在时返回空内容。
+读取 `~/.purrcat/core/` 下的 `SOUL.md`。`filename` 仅允许 `SOUL`，其余返回 `400`（防路径穿越）；文件不存在时返回空内容。
 
 **请求**
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| `filename` | path | string | 是 | 仅允许 `SOUL` 或 `GOAL` |
+| `filename` | path | string | 是 | 仅允许 `SOUL` |
 
 **响应**
 
@@ -1164,13 +1164,13 @@ curl 'http://127.0.0.1:8000/api/config/markdown/SOUL'
 
 ## PUT `/api/config/markdown/{filename}`
 
-保存 `~/.purrcat/core/` 下的 `SOUL.md` 或 `GOAL.md`。`filename` 仅允许 `SOUL`、`GOAL`，其余返回 `400`。
+保存 `~/.purrcat/core/` 下的 `SOUL.md`。`filename` 仅允许 `SOUL`，其余返回 `400`。
 
 **请求**
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| `filename` | path | string | 是 | 仅允许 `SOUL` 或 `GOAL` |
+| `filename` | path | string | 是 | 仅允许 `SOUL` |
 | `content` | body | string | 否 | Markdown 全文内容，缺省为空串 |
 
 **响应**

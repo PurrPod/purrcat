@@ -177,6 +177,50 @@
   .web-host { font-size: 11.5px; color: var(--wm-label-dim, #8b96a3); overflow-wrap: anywhere; }
   .web-snippet { font-size: 12.5px; line-height: 1.55; color: var(--wm-label, #16191d); overflow-wrap: anywhere; }
   .s-count { flex: none; margin-left: 6px; font-size: 11.5px; white-space: nowrap; }
+  /* 本地能力搜索结果：仅展示类型色、图标与名称 */
+  .cmd-step > .cap-panel { display: none; }
+  .cmd-step.open > .cap-panel { display: block; }
+  .cap-panel { margin: 2px 0 10px 24px; }
+  .cap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cap-chip {
+    display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%;
+    padding: 3px 9px 3px 7px; border: 1px solid transparent; border-radius: 999px;
+    font-size: 12px; line-height: 1.5;
+  }
+  .cap-chip.skill { color: #6b4bd6; background: #f4f0ff; border-color: #e3d9ff; }
+  .cap-chip.mcp { color: #1f6fd0; background: #eef5ff; border-color: #d6e6ff; }
+  .cap-ico { flex: none; display: flex; }
+  .cap-ico svg { width: 13px; height: 13px; }
+  .cap-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cap-chips-inline { display: inline-flex; margin-left: 6px; vertical-align: middle; }
+  /* MCP 获取结果：服务器 / 工具 Schema 列表 */
+  .cmd-step > .mcp-fetch-panel { display: none; }
+  .cmd-step.open > .mcp-fetch-panel { display: block; }
+  .mcp-fetch-panel { margin: 2px 0 10px 24px; }
+  .mcp-tool-list { display: flex; flex-direction: column; gap: 7px; }
+  .mcp-tool {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    padding: 7px 10px; border: 1px solid rgba(15, 17, 21, .07); border-radius: 8px; background: #f7f8fa;
+  }
+  .mcp-tool-head { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .mcp-tool-ico { flex: none; display: flex; color: #1f6fd0; }
+  .mcp-tool-ico svg { width: 13px; height: 13px; }
+  .mcp-tool-name {
+    font-family: var(--wm-mono, ui-monospace, Consolas, monospace);
+    font-size: 12px; font-weight: 600; color: #1f6fd0; overflow-wrap: anywhere;
+  }
+  .mcp-tool-desc {
+    font-size: 12px; line-height: 1.5; color: var(--wm-label-2nd, #4c5560); overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .mcp-schema { margin-top: 4px; padding-top: 5px; border-top: 1px dashed rgba(15, 17, 21, .1); display: flex; flex-direction: column; gap: 4px; }
+  .mcp-schema-title { font-size: 11px; color: var(--wm-label-dim, #8b96a3); }
+  .mcp-param { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .mcp-param-name { font-family: var(--wm-mono, ui-monospace, Consolas, monospace); font-size: 11.5px; color: var(--wm-label, #16191d); }
+  .mcp-param-type { font-size: 10.5px; color: #1f6fd0; }
+  .mcp-param-req { font-size: 10.5px; color: #d64545; }
+  .mcp-param-desc { flex-basis: 100%; font-size: 11.5px; line-height: 1.5; color: var(--wm-label-dim, #8b96a3); overflow-wrap: anywhere; }
+  .mcp-empty { font-size: 12px; color: var(--wm-label-dim, #8b96a3); }
   .memo-panel, .detail-panel {
     margin: 4px 0 10px 24px; border: 1px solid rgba(15, 17, 21, .07); border-radius: 10px;
     background: #f7f8fa; overflow: hidden;
@@ -468,38 +512,6 @@
   .item:hover { background: var(--wm-bg-hover, #e9edf1); }
   .item.sel { color: var(--wm-accent, #16191d); font-weight: 600; }
   .lb-empty { font-size: 12px; color: var(--wm-label-dim, #8b96a3); padding: 8px; }
-
-  /* 自托管（心跳）：开关 + 间隔 + GOAL.md 编辑 */
-  .sh { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 2px 6px; }
-  .sh-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .sh-title { font-size: 13px; font-weight: 600; color: var(--wm-label, #16191d); }
-  .sh-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: none; }
-  .sh-switch input { opacity: 0; width: 0; height: 0; }
-  .sh-slider {
-    position: absolute; inset: 0; cursor: pointer; border-radius: 999px;
-    background: var(--wm-bl-200, #dfe4ea); transition: background .15s;
-  }
-  .sh-slider::before {
-    content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px;
-    background: #fff; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s;
-  }
-  .sh-switch input:checked + .sh-slider { background: #2fa36b; }
-  .sh-switch input:checked + .sh-slider::before { transform: translateX(18px); }
-  .sh-state { font-size: 12px; color: var(--wm-label-2nd, #4c5560); }
-  .sh-state.on { color: #2fa36b; font-weight: 600; }
-  .sh-field { display: flex; flex-direction: column; gap: 4px; }
-  .sh-label { font-size: 12px; font-weight: 600; color: var(--wm-label-2nd, #4c5560); }
-  .sh-interval, .sh-goal {
-    width: 100%; font: inherit; color: var(--wm-label, #16191d);
-    background: var(--wm-bg-input, #f2f4f7); border: 1px solid transparent;
-    border-radius: 8px; padding: 7px 9px; outline: none;
-  }
-  .sh-interval { font-size: 13px; }
-  .sh-interval:focus, .sh-goal:focus { border-color: var(--wm-accent, #16191d); }
-  .sh-goal { flex: 1; min-height: 96px; resize: none; font-size: 13px; line-height: 1.5; overflow-y: auto; }
-  .sh-hint { font-size: 11.5px; color: var(--wm-label-dim, #8b96a3); }
-  .sh-msg { font-size: 12px; min-height: 16px; color: var(--wm-accent, #16191d); }
-  .sh-msg.err { color: #d64545; }
 
   /* 已选引用 */
   .quotes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; overflow: hidden; }

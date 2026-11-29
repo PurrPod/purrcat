@@ -1,6 +1,6 @@
 """Server API 路由契约（SPEC-014）。
 
-锁定 17 个 router 的路径、方法与端点名，并对若干只读 GET 路由做
+锁定 16 个 router 的路径、方法与端点名，并对若干只读 GET 路由做
 TestClient 级响应字段校验；不联网、不启动真实 Agent。
 """
 
@@ -27,7 +27,6 @@ ROUTERS = {
     "acp": "src.server.api.acp",
     "webmin": "src.server.api.webmin",
     "note": "src.server.api.note",
-    "timer": "src.server.api.timer",
 }
 
 # (path, methods, endpoint name)，顺序即 FastAPI 匹配顺序，必须逐字保持。
@@ -161,8 +160,6 @@ EXPECTED_ROUTES = {
         ("/api/tools/mcp/uninstall", "POST", "uninstall_mcp_api"),
         ("/api/tools/mcp/list", "GET", "list_configured_mcps_api"),
         ("/api/tools/skills/refresh", "POST", "refresh_skills_api"),
-        ("/api/tools/heartbeat", "GET", "get_heartbeat_api"),
-        ("/api/tools/heartbeat", "POST", "save_heartbeat_api"),
         ("/api/tools/market/sensors", "GET", "get_sensor_registry_api"),
         ("/api/tools/market/sensors/installed", "GET", "list_installed_sensors_api"),
         ("/api/tools/market/sensors/install", "POST", "install_sensor_api"),
@@ -291,14 +288,6 @@ EXPECTED_ROUTES = {
         ("/api/note", "PUT", "write_note"),
         ("/api/note/dates", "GET", "list_dates"),
     ],
-    "timer": [
-        ("/api/timer/events", "POST", "create_event"),
-        ("/api/timer/sources/{source}", "PUT", "replace_source"),
-        ("/api/timer/events", "GET", "list_events"),
-        ("/api/timer/events/{event_id}", "DELETE", "delete_event"),
-        ("/api/timer/state", "GET", "timer_state"),
-        ("/api/timer/stream", "GET", "timer_stream"),
-    ],
 }
 
 
@@ -374,26 +363,6 @@ def test_get_tools_readonly_lists(monkeypatch, tmp_path):
     assert client.get("/api/tools/market/graphs/installed").json() == ["g1", "g2"]
     assert client.get("/api/tools/market/ui-plugins/installed").json() == ["ui-b"]
     assert client.get("/api/tools/market/agentloops/installed").json() == ["loop-b"]
-
-
-def test_get_tools_heartbeat_contract(monkeypatch):
-    """SPEC-014 AC-4：心跳配置响应字段保持不变。"""
-    from src.agent import heartbeat
-    from src.server.api import tools
-
-    class _Manager:
-        def get_config(self):
-            return {"interval": 120, "active": True}
-
-        def read_goal(self):
-            return "# GOAL"
-
-    monkeypatch.setattr(heartbeat, "get_heartbeat_manager", lambda: _Manager())
-
-    resp = _client(tools.router).get("/api/tools/heartbeat")
-
-    assert resp.status_code == 200
-    assert resp.json() == {"interval": 120, "active": True, "goal": "# GOAL"}
 
 
 def test_config_meta_contract():

@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-MARKDOWN_FILENAMES = ("SOUL", "GOAL")
+MARKDOWN_FILENAMES = ("SOUL",)
 
 
 def validate_acp_port(port) -> int:
@@ -41,7 +41,7 @@ def validate_data_root(value: str) -> str:
 
 
 def validate_markdown_filename(filename: str) -> str:
-    """只允许 SOUL / GOAL，防止任意路径穿越。"""
+    """只允许 SOUL，防止任意路径穿越。"""
     if filename not in MARKDOWN_FILENAMES:
         raise HTTPException(status_code=400, detail="Invalid filename")
     return filename

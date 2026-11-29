@@ -41,8 +41,8 @@ Obsidian 式行内实时渲染，并能把时间段转成可执行的 TODO 卡�
 - Worker 绑定弹窗只提供三种去向：不绑定 / `main` 主会话 / `background`（默认图 `default`）；
   旧笔记里的自定义图名仍保留为「旧图」选项。
 - 绑定弹窗提供「立即执行」：保存绑定的同时跳过定时直接派发。background 走 `POST /api/tasks/run`
-  （`graph_name=default`，`inputs.prompt` 为标题 + 描述），main 走 `POST /api/timer/events`
-  （source 为 `note-run:<date>`，消息里附来源插件、笔记文件路径与 skill 名）；手动执行后取消该卡片原本的定时。
+  （`graph_name=default`，`inputs.prompt` 为标题 + 描述），main 走 `POST /api/chat/batch`
+  （`type=system_clock`，消息里附来源插件、笔记文件路径与 skill 名）；手动执行后取消该卡片原本的定时。
 - background 派发成功后把任务 ID 写进围栏：`purrcat@default/<task_id>`；加载或刷新时扫描到这个引用就自动
   监听 `/api/tasks/{id}/state`、`/elapsed`、`/token`，无需依赖本地缓存。耗时由 Task 自己维护。
 - 派发后勋章变为橙色 `RUNNING`（字母逐个跳动），卡片底部实时显示耗时与 token 消耗；
@@ -53,7 +53,7 @@ Obsidian 式行内实时渲染，并能把时间段转成可执行的 TODO 卡�
   以及如何让卡片实时展示任务进度与耗时。
 - 卡片向左滑动露出垃圾桶；点击垃圾桶先在卡片上划一道线，动画结束后从 Markdown 中删除整个 `purrcat` 代码块。
 - 起止时间与主题保存在插件配置；时间线条目不再单独保存，直接从当前文档的 `purrcat` 卡片派生（时间段合法的卡片才会出现在时间线上）。
-- 保存文档后把当天（仅今天）开始时间不早于当前时刻 60 秒前的卡片同步到定时任务中心：`main` 投给 Agent，graph 名投给对应工作流，`none` 通过 `ui:note` 提示；到点事件经 `/api/timer/stream` 推送，Note 以 toast 提示。
+- 插件在挂载期间用内部 `setTimeout`（30 秒 tick 兜底）调度当天所有带时间段的卡片：`main` 经 `/api/chat/batch` 投给 Agent，graph 名走 `/api/tasks/run`，`none` 通过宿主 `dialog.message` 提醒；已提醒的卡片按日期记录在 localStorage 防重复。插件关闭（未挂载）时不提醒。
 
 ## 验收标准
 
@@ -67,7 +67,7 @@ Obsidian 式行内实时渲染，并能把时间段转成可执行的 TODO 卡�
 - [ ] AC-8：跨行拖选后高亮补全为整行并映射为源码选区，复制得到完整 Markdown 源码（含 `#`、列表符号、围栏）；在选区上输入能替换这些行。
 - [ ] AC-9：时间线在起床时间点显示太阳图标、睡觉时间点显示月亮图标，修改配置中的时间后图标随之移动。
 - [ ] AC-10：笔记按日期归档到 `~/.purrcat/notes/<date>.md`；空白内容不落盘/删除文件；日期选择器可查看历史归档，不再提供换文件入口。
-- [ ] AC-11：时间线只由当前文档中带合法时间段的卡片派生；保存后当天卡片同步到定时任务中心，到点事件能在面板内提示。
+- [ ] AC-11：时间线只由当前文档中带合法时间段的卡片派生；插件挂载期间到点自动派发/提醒，关闭后不再提醒。
 - [ ] AC-12：绑定后立即显示 `WAITING`，卡片首行关键字同步为 `- WAITING`；「立即执行」直接派发并进入 `RUNNING`
   （字母逐个跳动），关键字同步 `- RUNNING`；卡片底部实时更新耗时与 token，完成后 `DONE` 且勋章禁用、失败 `ERROR`；
   执行状态按日期持久化并可在刷新后恢复。
@@ -80,7 +80,7 @@ Obsidian 式行内实时渲染，并能把时间段转成可执行的 TODO 卡�
 - 不做多文件笔记库、目录树、双链、标签、附件与全文检索。
 - 不做完整富文本编辑器；列表等复杂块以整块源码编辑形式呈现。
 - 不做笔记云同步与多端合并；归档只保存在本机 `PURRCAT_DIR`。
-- 会话与任务复用既有接口；笔记读写使用 `/api/note`，定时同步使用 `/api/timer`。
+- 会话与任务复用既有接口；笔记读写使用 `/api/note`，到点派发使用 `/api/chat/batch` 与 `/api/tasks/run`。
 
 ## 测试矩阵
 
@@ -97,4 +97,4 @@ Obsidian 式行内实时渲染，并能把时间段转成可执行的 TODO 卡�
 - 时间线是文档卡片的派生视图，删除卡片会同步从时间线消失；历史日期不参与定时调度。
 - 行内编辑以行为单元，表格与代码块整段进入源码编辑；复杂嵌套 Markdown 的呈现弱于 Obsidian，但不会破坏原文。
 - 预览先转义原始 HTML 再走 `marked`，避免笔记内容在宿主同源 iframe 中执行脚本。
-- 回滚：删除 `ui/web-minimal/plugins/builtin/builtin-note/`、`src/server/api/note.py` 与对应 L0/L1 用例；定时事件由 `/api/timer` 统一回收。
+- 回滚：删除 `ui/web-minimal/plugins/builtin/builtin-note/`、`src/server/api/note.py` 与对应 L0/L1 用例。

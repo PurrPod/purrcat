@@ -10,7 +10,7 @@
 - 工具市场相关职责拆为：
   - `tools_registry.py`：注册表发布地址、条目提取、依赖归一化、本地已安装扫描等纯逻辑；
   - `tools_validation.py`：GitHub URL 解析、名称白名单、相对路径防御、MCP 配置 JSON 解析；
-  - `tools_serialization.py`：注册表响应、安装结果、心跳与 Sensor 合并等 payload 组装；
+  - `tools_serialization.py`：注册表响应、安装结果与 Sensor 合并等 payload 组装；
   - `tools_market.py`：远程下载、zip 解包、依赖补齐与按名安装编排；
   - `tools.py`：仅保留路由声明与薄委托，并保留 kernelupgrade 依赖的历史入口名。
 - `common.py` 提供 JSON 落盘/读取、未预期异常→HTTPException 映射、路径越界判断、注册表条目与依赖归一化。
@@ -18,7 +18,7 @@
 
 ## 验收标准
 
-- [x] AC-1：15 个 API router 的路由表（路径 + 方法 + 端点名）与重构前完全一致。
+- [x] AC-1：16 个 API router 的路由表（路径 + 方法 + 端点名）与重构前完全一致。
 - [x] AC-2：工具市场注册表提取、依赖白名单、名称校验、URL 解析有 L0 用例。
 - [x] AC-3：请求解析/响应组装/路径校验/清单归一化等纯函数有 L0 用例。
 - [x] AC-4：若干 GET 路由经 TestClient 验证路径与响应字段，不联网、不启动真实 Agent。

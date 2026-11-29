@@ -785,7 +785,9 @@
     date: todayKey(),
     lastToday: todayKey(),
     lastDate: todayKey(),
-    timerStream: null,
+    schedTimers: {},
+    fired: {},
+    firedDate: '',
     runs: {},
     taskTimers: {},
     notePath: '',
@@ -941,7 +943,7 @@
         S.loaded = true;
         S.loadingDoc = false;
         renderTimeline();
-        if (S.date === todayKey()) syncTimer();
+        scheduleNotes();
         if (S.reloadPending || S.date !== date) {
           S.reloadPending = false;
           loadDoc();
@@ -971,7 +973,7 @@
       var t = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
       el.saveState.textContent = '已保存 ' + t;
       hydrateRunsFromCards();
-      if (S.date === todayKey()) syncTimer();
+      scheduleNotes();
     }).catch(function (err) {
       el.saveState.textContent = '保存失败';
       toast('保存失败：' + err.message);
@@ -1255,7 +1257,7 @@
     writeCardMeta(key, 'running', taskId);
     updateRunUI(key);
     watchTask(key, taskId);
-    syncTimer();
+    scheduleNotes();
   }
 
   function finishRun(key, state, tokens, data) {
@@ -1279,8 +1281,8 @@
     saveRuns();
     writeCardMeta(key, state === 'done' ? 'done' : 'error', run.taskId || '');
     updateRunUI(key);
-    // 失败时允许回到原定时（已过点的不会被重新排入）。
-    syncTimer();
+    // 失败时允许回到原定时（已过点或已提醒过的不会被重新排入）。
+    scheduleNotes();
   }
 
   function clearRun(key) {
@@ -1369,23 +1371,10 @@
     if (target === 'main') {
       startRun(key, null, payload);
       // 手动执行后取消原本的定时，避免到点重复投递。
-      syncTimer();
-      fetch('/api/timer/events', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'note-run:' + S.date,
-          target: 'main',
-          at: Date.now() / 1000,
-          effect: { signal: 'note_item', payload: payload },
-          catch_up: 'skip',
-          dedupe_key: 'run|' + Date.now() + '|' + key
-        })
-      }).then(function (res) {
-        return res.json().then(function (data) {
-          if (!res.ok) throw new Error(data && data.detail ? data.detail : 'HTTP ' + res.status);
-          return data;
-        });
+      scheduleNotes();
+      pushToMainAgent(payload).then(function () {
+        finishRun(key, 'done', 0, payload);
+        toast('已投递到主会话');
       }).catch(function (err) {
         finishRun(key, 'error', 0, payload);
         toast('立即执行失败：' + err.message);
@@ -1401,7 +1390,8 @@
       body: JSON.stringify({
         task_name: payload.task_name,
         graph_name: graphName,
-        inputs: payload.inputs
+        inputs: payload.inputs,
+        plugin_id: 'builtin-note'
       })
     }).then(function (res) {
       return res.json().then(function (data) {
@@ -1419,82 +1409,153 @@
     });
   }
 
-  // 把当天时间线卡片声明式同步到定时任务中心；历史日期不参与调度。
-  function syncTimer() {
-    if (S.date !== todayKey() || !S.loaded) return Promise.resolve();
+  // ---------- 插件内定时调度 ----------
+  // 随手记自己维护定时器，不依赖后端定时服务；插件未挂载（面板关闭）时自然不提醒。
+  function firedStorageKey(date) { return 'purrnote.fired.' + date; }
+
+  function ensureFired(date) {
+    if (S.firedDate === date) return;
+    S.firedDate = date;
+    try {
+      var raw = localStorage.getItem(firedStorageKey(date));
+      var parsed = raw ? JSON.parse(raw) : null;
+      S.fired = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) {
+      S.fired = {};
+    }
+  }
+
+  function saveFired() {
+    try { localStorage.setItem(firedStorageKey(S.date), JSON.stringify(S.fired)); } catch (_) {}
+  }
+
+  function clearSchedTimers() {
+    Object.keys(S.schedTimers).forEach(function (key) { clearTimeout(S.schedTimers[key]); });
+    S.schedTimers = {};
+  }
+
+  function dueAt(payload) {
     var base = parseDateKey(S.date);
-    if (!base) return Promise.resolve();
-    var now = Date.now() / 1000;
-    var events = [];
-    CORE.parseCards(S.source).forEach(function (card, index) {
+    return base ? base.getTime() + payload.start * 60000 : null;
+  }
+
+  // 重建当天所有待办事项的定时器：已手动执行、已完成或已提醒过的事项跳过。
+  function scheduleNotes() {
+    clearSchedTimers();
+    if (S.date !== todayKey() || !S.loaded) return;
+    ensureFired(S.date);
+    CORE.parseCards(S.source).forEach(function (card) {
       if (!card.time) return;
       var key = cardKey(card);
       var run = S.runs[key];
-      // 已手动执行或正在执行的事项不再重复定时。
       if (run && (run.state === 'running' || run.state === 'done')) return;
+      if (S.fired[key]) return;
       var payload = cardPayload(card);
-      var at = (base.getTime() + payload.start * 60000) / 1000;
-      if (at < now - 60) return;
-      var target = card.target === 'main' ? 'main'
-        : (card.target && card.target !== 'none' ? 'graph:' + card.target : 'ui:note');
-      events.push({
-        id: 'note:' + S.date + ':' + index,
-        target: target,
-        at: at,
-        effect: { signal: 'note_item', payload: payload },
-        catch_up: 'skip',
-        dedupe_key: payload.start + '|' + card.title
-      });
+      var at = dueAt(payload);
+      if (at == null || at < Date.now() - 60000) return;
+      var delay = at - Date.now();
+      if (delay <= 0) { fireNote(key, payload); return; }
+      // setTimeout 上限约 24.8 天；超长等待交给 tick 的 30 秒兜底。
+      if (delay > 2147483647) return;
+      S.schedTimers[key] = setTimeout(function () {
+        delete S.schedTimers[key];
+        fireNote(key, payload);
+      }, delay);
     });
-    return fetch('/api/timer/sources/' + encodeURIComponent('note:' + S.date), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ events: events })
-    }).catch(function () {});
   }
 
-  function connectTimerStream() {
-    if (S.timerStream || typeof EventSource !== 'function') return;
-    try {
-      S.timerStream = new EventSource('/api/timer/stream');
-      S.timerStream.addEventListener('timer', function (e) {
-        var payload = null;
-        try { payload = JSON.parse(e.data); } catch (_) { return; }
-        if (!payload || payload.type !== 'fired') return;
-        var event = payload.event || {};
-        var effect = event.effect || {};
-        if (effect.signal !== 'note_item') return;
-        var data = effect.payload || {};
-        if (data.date !== S.date) return;
-        var source = String(event.source || '');
-        if (source.indexOf('note:') !== 0 && source.indexOf('note-run:') !== 0) return;
-        var key = data.run_key || ((Number(data.start) || 0) + '|' + (data.title || ''));
-        var target = String(event.target || '');
-        var result = payload.result || {};
-        var title = data.title || '时间线事项';
+  // 30 秒兜底：补触发最近 60 秒内错过的事项（休眠唤醒、定时器漂移）。
+  function checkDueNotes() {
+    if (S.date !== todayKey() || !S.loaded) return;
+    ensureFired(S.date);
+    var now = Date.now();
+    CORE.parseCards(S.source).forEach(function (card) {
+      if (!card.time) return;
+      var key = cardKey(card);
+      var run = S.runs[key];
+      if (run && (run.state === 'running' || run.state === 'done')) return;
+      if (S.fired[key]) return;
+      var payload = cardPayload(card);
+      var at = dueAt(payload);
+      if (at == null || at > now || now - at > 60000) return;
+      fireNote(key, payload);
+    });
+  }
 
-        if (target.indexOf('graph:') === 0) {
-          var resultData = result.data || {};
-          if (resultData.task_id) {
-            attachTask(key, resultData.task_id, data);
-            toast('⏰ ' + title + ' · 已派发任务 ' + resultData.task_id);
-          } else {
-            toast('⏰ ' + title);
-          }
-          return;
-        }
-        if (target === 'main' || target === 'agent') {
-          var ok = result.action === 'done';
-          finishRun(key, ok ? 'done' : 'error', 0, data);
-          toast('⏰ ' + title + (ok ? ' · 已投递' : ' · 投递失败'));
-          return;
-        }
-        // 未绑定的事项由宿主弹应用级提醒（dialog.message），插件不重复提示。
-        return;
+  // 投递给主会话：system_clock 事件只进入 Agent 上下文，不渲染成用户消息。
+  function pushToMainAgent(payload) {
+    return fetch('/api/chat/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events: [{ type: 'system_clock', content: payload.content }] })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data && data.detail ? data.detail : 'HTTP ' + res.status);
+        return data;
       });
-    } catch (_) {
-      S.timerStream = null;
+    });
+  }
+
+  function remindUnbound(payload) {
+    var time = CORE.fmtHHMM(payload.start);
+    callAction('dialog.message', {
+      title: '⏰ ' + time + ' · ' + payload.title,
+      description: (payload.description || '时间到了，该做这件事了。') + '\n' + S.date,
+      options: [{ id: 'ok', label: '知道了', kind: 'primary' }]
+    }).catch(function () {});
+    toast('⏰ ' + time + ' · ' + payload.title);
+  }
+
+  function fireNote(key, payload) {
+    if (S.fired[key]) return;
+    var run = S.runs[key];
+    if (run && (run.state === 'running' || run.state === 'done')) return;
+    // 卡片可能已被删除或改写去向，触发前以当前文档为准。
+    var card = cardByKey(key);
+    if (!card) return;
+    S.fired[key] = Date.now();
+    saveFired();
+    var target = card.target || 'none';
+    if (target === 'none') {
+      remindUnbound(payload);
+      return;
     }
+    if (target === 'main') {
+      startRun(key, null, payload);
+      pushToMainAgent(payload).then(function () {
+        finishRun(key, 'done', 0, payload);
+        toast('⏰ ' + payload.title + ' · 已投递');
+      }).catch(function (err) {
+        finishRun(key, 'error', 0, payload);
+        toast('⏰ ' + payload.title + ' · 投递失败：' + err.message);
+      });
+      return;
+    }
+    var graphName = target.indexOf('graph:') === 0 ? target.slice(6) : target;
+    startRun(key, undefined, payload);
+    fetch('/api/tasks/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        task_name: payload.task_name,
+        graph_name: graphName,
+        inputs: payload.inputs,
+        plugin_id: 'builtin-note'
+      })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data && data.detail ? data.detail : 'HTTP ' + res.status);
+        return data;
+      });
+    }).then(function (data) {
+      var taskId = data && (data.task_id || data.id);
+      if (!taskId) throw new Error('未返回任务 ID');
+      attachTask(key, taskId, payload);
+      toast('⏰ ' + payload.title + ' · 已派发任务 ' + taskId);
+    }).catch(function (err) {
+      finishRun(key, 'error', 0, payload);
+      toast('⏰ ' + payload.title + ' · 立即执行失败：' + err.message);
+    });
   }
 
   // ---------- Markdown 渲染 ----------
@@ -2409,6 +2470,7 @@
       S.lastDate = S.date;
       renderEntries();
     }
+    checkDueNotes();
   }
 
   // 时间线拖拽
@@ -2623,7 +2685,6 @@
     renderTimeline();
     renderDoc();
     loadDoc();
-    connectTimerStream();
 
     el.date.addEventListener('click', openDateModal);
     document.getElementById('btnSettings').addEventListener('click', function () {
@@ -2641,6 +2702,7 @@
     window.addEventListener('beforeunload', function () {
       saveRuns();
       stopAllTaskTimers();
+      clearSchedTimers();
       if (!S.loaded || S.loadingDoc) return;
       syncSource();
       if (S.source === S.savedSource) return;
@@ -2660,10 +2722,7 @@
       }
       if (m.type === 'event' && m.event === 'host.unmount') {
         timers.forEach(function (t) { clearInterval(t); });
-        if (S.timerStream) {
-          S.timerStream.close();
-          S.timerStream = null;
-        }
+        clearSchedTimers();
         saveRuns();
         stopAllTaskTimers();
         saveNow();

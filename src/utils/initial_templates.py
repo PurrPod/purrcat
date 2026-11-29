@@ -25,12 +25,6 @@ DEFAULT_PARADIGM_YAML = read_default_paradigm()
 # 默认配置模板
 # ==========================================
 
-HEARTBEAT_CONFIG_TEMPLATE = """{
-  "interval": 1800,
-  "active": false
-}
-"""
-
 MEMORY_MD_TEMPLATE = """当前阶段：记忆文档为空，待注入第一条记忆。
 
 ### 👤 用户画像与协作偏好

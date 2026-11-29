@@ -50,7 +50,7 @@ curl 'http://127.0.0.1:8000/api/sessions'
 
 > 项目记忆**只在新建时**注入一次（只给 `MEMORY.md` 的路径与维护约定，不注入正文）。把已有会话移入项目（见下方 `PUT /api/sessions/{session_id}/project`）不会改写其系统提示。
 >
-> `draft: true` 的会话在首条有效消息（输入框、ACP、sensor、timer 等）到达时构建一次系统提示词，随后清除 `draft`；hook 无输出时同样视为完成。
+> `draft: true` 的会话在首条有效消息（输入框、ACP、sensor 等）到达时构建一次系统提示词，随后清除 `draft`；hook 无输出时同样视为完成。
 
 **响应**
 

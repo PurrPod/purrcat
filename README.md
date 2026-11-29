@@ -92,7 +92,6 @@ PurrCat isolates the Agent's execution environment from the host, letting it kee
 
 - **Isolated execution sandbox**: The Agent runs commands and manipulates files in a dedicated Docker container, persistently keeping its workspace and logs.
 - **Controlled host-file interaction**: File imports are validated for size and path; file exports can trigger a Git snapshot for auditing and traceability; directory allow/deny lists limit the access scope.
-- **Heartbeat + Goal**: `GOAL.md` provides long-term goals. When idle, the Agent can autonomously perform patrols, information gathering, and reporting on a heartbeat cycle, and the heartbeat interval supports hot reload.
 
 ### 04 · More Efficient Context and Tool Management
 

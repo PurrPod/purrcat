@@ -83,10 +83,6 @@ def mcp_install_response(tool_count: int, source_note: str) -> dict:
     }
 
 
-def heartbeat_payload(interval: int, active: bool, min_interval: int) -> dict:
-    return {"interval": max(min_interval, interval), "active": active}
-
-
 def merge_sensor_entry(sensor: dict, existing_entry) -> dict:
     """合并 Sensor 配置：用户已填的非空 env 优先，registry 其余字段原样保留。"""
     existing_entry = existing_entry if isinstance(existing_entry, dict) else {}
