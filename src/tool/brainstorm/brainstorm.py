@@ -10,6 +10,8 @@ from src.tool.brainstorm._shared import (
     unanswered_tool_calls,
 )
 from src.tool.utils.format import text_response, error_response
+from src.utils.context_budget import format_context_budget
+from src.utils.config import get_model_max_token
 from src.agent.session_store import SessionStore
 from src.agent.sub_runner import (
     cancel_sub_branch,
@@ -18,9 +20,26 @@ from src.agent.sub_runner import (
 )
 
 
+BUDGET_REJECT_THRESHOLD = 75
+
+
 def _has_write_permission(target_path: str) -> bool:
     # deliverable 是 Agent 视角路径（/agent_vm/...），权限判定必须用宿主机真实路径
     return can_write(convert_sandbox_path(target_path))
+
+
+def _context_budget_rejection(agent) -> str:
+    """上下文超过 75% 时拒绝派发新分支，提示先 compact。"""
+    if agent is None:
+        return ""
+    max_tokens = get_model_max_token(agent.name)
+    used_tokens = max(0, int(getattr(agent, "window_token", 0) or 0))
+    if max_tokens <= 0 or used_tokens * 100 <= max_tokens * BUDGET_REJECT_THRESHOLD:
+        return ""
+    return (
+        f"派发失败：当前上下文使用量达到 {format_context_budget(used_tokens, max_tokens)}，"
+        '剩余窗口不多，建议先执行 Memo(action="compact") 压缩上下文后再派发分支。'
+    )
 
 
 def BrainStorm(
@@ -55,6 +74,13 @@ def BrainStorm(
                 )
 
         elif action == "create":
+            from src.agent.manager import AgentManager
+
+            manager = AgentManager()
+            budget_error = _context_budget_rejection(getattr(manager, "_agent", None))
+            if budget_error:
+                return error_response(budget_error)
+
             # 新增：事前独立校验多文件的写入权限
             if sub_branches:
                 for branch in sub_branches:
@@ -72,9 +98,6 @@ def BrainStorm(
                             )
 
             # 把本次计划整体刷新到当前会话的 plan.md，供范式 @PLAN 引用
-            from src.agent.manager import AgentManager
-
-            manager = AgentManager()
             main_session_id = manager.get_active_session_id()
             plan_error = None
             if main_session_id:

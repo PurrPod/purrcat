@@ -3,11 +3,33 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from src.tool.brainstorm import _shared as brainstorm_shared
+from src.tool.brainstorm import brainstorm as brainstorm_tool
 from src.tool.memo import _shared as memo_shared
+
+
+def test_context_budget_rejection_blocks_branch_dispatch_above_75(monkeypatch):
+    """SPEC-022：上下文超过 75% 时拒绝派发分支，并提示先 compact。"""
+    monkeypatch.setattr(brainstorm_tool, "get_model_max_token", lambda name: 1000)
+
+    assert brainstorm_tool._context_budget_rejection(None) == ""
+    assert (
+        brainstorm_tool._context_budget_rejection(
+            SimpleNamespace(name="m", window_token=750)
+        )
+        == ""
+    )
+
+    message = brainstorm_tool._context_budget_rejection(
+        SimpleNamespace(name="m", window_token=800)
+    )
+    assert "80% of 1k" in message
+    assert 'Memo(action="compact")' in message
+    assert "剩余窗口不多" in message
 
 
 def test_validate_date_format_requires_real_calendar_date():
