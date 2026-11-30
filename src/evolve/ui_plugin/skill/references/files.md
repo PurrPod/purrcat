@@ -4,7 +4,8 @@
 
 - 拿路径：`dialog.files` / `dialog.folder` 返回绝对路径数组。
 - 读内容：把路径放进 `plugin.rpc` 的 payload，后端直接用 `fs` 读；不要前端读成 base64 再塞进 RPC。
-- 交给 Agent 读：`POST /api/system/agent/upload`（落盘到 `agent_vm/.buffer/upload`），前端 `fetch` 即可。
+- 交给 Agent 读：**直接把绝对路径写进发给 Agent 的消息**（如 `请读取 /path/to/report.pdf`），Agent 会自行读取；
+  不需要先上传，也不需要 base64。
 - `plugin.rpc` 是单行 JSON stdio，不适合传文件内容，一律传路径。
 
 ## 动作

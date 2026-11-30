@@ -27,6 +27,7 @@ version: 2.0.0
 ```text
 agent_vm/ui-plugin/<id>/
 ├── plugin.json          # 必需
+├── README.md            # 插件说明：结构、接口、配置、维护方式（交付必需）
 ├── index.html           # entry 入口（默认 index.html）
 ├── ...                  # 相对引用的样式/脚本/图片
 ├── server/              # 可选后端
@@ -36,6 +37,18 @@ agent_vm/ui-plugin/<id>/
 - 目录名 = `plugin.json` 的 `id`；`id` 只用小写字母、数字、`-`、`_`，且以字母或数字开头。
 - 插件自身资源一律相对路径引用同目录文件；静态路由有路径穿越校验，`../` 会 404。
 - 想改造已安装的内置插件，用 `KernelUpgrade(action="upgrade", type="ui-plugin", target="<id>")` 先搬进沙盒。
+
+## README（交付必需）
+
+插件根目录必须有 `README.md`，写给后续接手的人类和其他 Agent，不是宣传文案。至少写清：
+
+1. **结构**：插件做什么、占用哪个槽、入口文件与各 `.js` / `.css` / `server/` 的分工。
+2. **接口**：用到的宿主 `callAction`、事件、后端 RPC handler，以及数据从哪来、写到哪去。
+3. **配置**：`configSchema` 每项的含义、默认值与生效方式。
+4. **维护**：本地怎么启动/调试、改完怎么验证、哪些文件或契约不能随意动、已知限制。
+5. **验证**：一条能复现主流程的最短操作路径，方便下一位 Agent 改完后自测。
+
+代码结构变化时同步更新 README，避免说明与实现脱节。
 
 ## 先定三件事
 
@@ -157,6 +170,7 @@ window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get'
 ## 自检清单
 
 - [ ] 目录名 = `plugin.json` 的 `id`，`entry` 指向真实文件，JSON 可解析。
+- [ ] 根目录有 `README.md`，结构、接口、配置与维护方式与当前代码一致。
 - [ ] `callAction` 封装按 `id` 匹配应答，失败分支有用户可见提示。
 - [ ] 处理了 `configApply`（有配置时）与 `host.unmount`（有定时器/浏览器/轮询时）。
 - [ ] 没有使用 `alert` / `confirm` / `prompt`。

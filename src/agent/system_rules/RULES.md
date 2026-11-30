@@ -7,6 +7,9 @@
 - 挂载：用户在设置页授权的宿主文件夹位于 `/mount/<别名>`，Bash 与 FileSystem 均可直接读写；这些目录属于用户既有项目，直接原地修改，不要复制进 /agent_vm。
 - 持久环境：会长期复用的工具/依赖装到 `/agent_vm/.env`（`bin` 与 `npm/bin` 已加入 PATH）：Python 用 `.env/venv`，全局 npm 用 `npm install -g --prefix /agent_vm/.env/npm <pkg>`，单文件工具解压到 `.env/bin`；apt 只用于临时编译依赖。
 
+## 输入来源
+- 会话事件可能带 `source` 字段，标识这次输入由谁发起：`ui:<plugin_id>`（UI 插件）、`sensor:<name>`（Sensor 注入）；来自 UI 插件时如有需要可到插件目录查看使用说明 `README.md`（开发中在 `/agent_vm/ui-plugin/<plugin_id>/`，已安装在 `~/.purrcat/webmin-plugins/<plugin_id>/`）。
+
 ## 上下文与记忆
 - 上下文窗口即将耗尽时，系统会为你自动重置上下文。
 - 如果在执行一次任务前上下文窗口即将耗尽，可以先记录好笔记，并主动调用 `Memo(action="compact")` 提前进入记忆总结循环，防止任务执行中途被强制打断，造成较大损失。
