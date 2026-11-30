@@ -1649,6 +1649,18 @@ Dreaming 开关、上次执行时间与运行状态。
 | 200 | Successful Response | - |
 | 422 | Validation Error | HTTPValidationError |
 
+### `POST /api/memory/dreaming/cancel`
+
+**标题**：Cancel Dreaming
+
+中止正在运行的 Dreaming；未运行时返回 409。
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+
 ### `POST /api/memory/dreaming/run`
 
 **标题**：Run Dreaming

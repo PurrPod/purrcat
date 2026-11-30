@@ -4296,6 +4296,26 @@
         ]
       }
     },
+    "/api/memory/dreaming/cancel": {
+      "post": {
+        "description": "中止正在运行的 Dreaming；未运行时返回 409。",
+        "operationId": "cancel_dreaming_api_memory_dreaming_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel Dreaming",
+        "tags": [
+          "Memory System"
+        ]
+      }
+    },
     "/api/memory/dreaming/run": {
       "post": {
         "description": "手动触发一次 Dreaming；关闭自动开关时也可使用。",

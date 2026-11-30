@@ -1,6 +1,7 @@
 """SPEC-050：Dreaming 管理员循环与画像整理（L1）。"""
 
 import json
+import threading
 from types import SimpleNamespace
 
 from src.memory import dreaming
@@ -116,3 +117,63 @@ def test_purrmemo_client_no_longer_starts_pending_worker():
 
     assert client.init() is True
     assert not hasattr(client, "_daemon_started")
+
+
+def test_cancel_dreaming_reports_not_running():
+    assert dreaming.cancel_dreaming() == {"cancelled": False, "reason": "not_running"}
+
+
+def test_dreaming_cancel_stops_before_tool_dispatch(tmp_path, monkeypatch):
+    store = MemoryStore(db_path=str(tmp_path / "memory.db"))
+    created = store.add_profile("用户喜欢蓝色", session_id="abc")
+    states = []
+    monkeypatch.setattr(
+        dreaming, "update_memory_state", lambda values: states.append(values)
+    )
+
+    class CancellingModel:
+        def __init__(self):
+            self.calls = 0
+
+        def chat(self, messages=None, tools=None, cancel_event=None):
+            self.calls += 1
+            cancel_event.set()
+            return _response(
+                calls=[
+                    _tool_call(
+                        "Memo",
+                        {
+                            "action": "delete",
+                            "record_id": created["profile_id"],
+                        },
+                    )
+                ]
+            )
+
+    result = dreaming.run_dreaming_once(model=CancellingModel(), store=store)
+
+    assert result["cancelled"] is True
+    assert result["summary"] == "Dreaming 已取消"
+    assert result["tool_calls"] == 0
+    assert store.count_profiles() == 1
+    assert states and states[-1]["last_dreaming_summary"] == "Dreaming 已取消"
+    store.close()
+
+
+def test_dreaming_preset_cancel_event_skips_model(tmp_path):
+    store = MemoryStore(db_path=str(tmp_path / "memory.db"))
+    store.add_profile("用户喜欢蓝色", session_id="abc")
+
+    class ExplodingModel:
+        def chat(self, messages=None, tools=None, cancel_event=None):
+            raise AssertionError("已取消时不应调用模型")
+
+    event = threading.Event()
+    event.set()
+    result = dreaming.run_dreaming_once(
+        model=ExplodingModel(), store=store, cancel_event=event
+    )
+
+    assert result["cancelled"] is True
+    assert result["tool_calls"] == 0
+    store.close()

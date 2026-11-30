@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import copy
+import inspect
 import json
 import threading
 import time
@@ -30,6 +31,7 @@ ADMIN_REMARK = "dreaming 整理"
 
 _running = False
 _run_lock = threading.Lock()
+_cancel_event: threading.Event | None = None
 _scheduler_started = False
 
 
@@ -53,10 +55,20 @@ def get_dreaming_status() -> dict:
     return {
         "enabled": enabled,
         "running": _running,
+        "cancelling": bool(_cancel_event is not None and _cancel_event.is_set()),
         "last_dreaming_at": last_run,
         "last_summary": state.get(STATE_LAST_SUMMARY) or "",
         "next_due_at": _next_due_at(last_run, enabled),
     }
+
+
+def cancel_dreaming() -> dict:
+    """请求中止正在运行的 Dreaming；未运行时返回 cancelled=False。"""
+    with _run_lock:
+        if not _running or _cancel_event is None:
+            return {"cancelled": False, "reason": "not_running"}
+        _cancel_event.set()
+    return {"cancelled": True}
 
 
 def set_dreaming_enabled(enabled: bool) -> dict:
@@ -271,11 +283,34 @@ def _cap_tool_result(text: str) -> str:
 
 
 # ── 管理员循环 ──
-def _run_agent(model, store) -> dict:
+def _is_cancelled(cancel_event) -> bool:
+    return cancel_event is not None and cancel_event.is_set()
+
+
+def _cancelled_result(tool_calls: int = 0) -> dict:
+    return {"tool_calls": tool_calls, "summary": "Dreaming 已取消", "cancelled": True}
+
+
+def _chat(model, messages: list, tools: list, cancel_event):
+    """调用模型；测试替身可能不接受 cancel_event，按签名决定是否传入。"""
+    if cancel_event is None:
+        return model.chat(messages=messages, tools=tools)
+    try:
+        accepts = "cancel_event" in inspect.signature(model.chat).parameters
+    except (TypeError, ValueError):
+        accepts = False
+    if accepts:
+        return model.chat(messages=messages, tools=tools, cancel_event=cancel_event)
+    return model.chat(messages=messages, tools=tools)
+
+
+def _run_agent(model, store, cancel_event=None) -> dict:
     profiles = store.all_profiles()
     low_events = store.list_low_reuse_events(threshold=LOW_REUSE_THRESHOLD)
     if not profiles and not low_events:
         return {"tool_calls": 0, "summary": "没有需要整理的画像或低复用度事件"}
+    if _is_cancelled(cancel_event):
+        return _cancelled_result()
 
     from src.tool.utils.token_limit import count_tokens
 
@@ -297,10 +332,15 @@ def _run_agent(model, store) -> dict:
     final_text = ""
 
     for _ in range(MAX_TURNS):
+        if _is_cancelled(cancel_event):
+            return _cancelled_result(tool_calls)
         if used_tokens > MAX_CONTEXT_TOKENS:
             final_text = "Dreaming 上下文超出预算，已提前结束；请缩小注入范围。"
             break
-        response = model.chat(messages=messages, tools=tools)
+        try:
+            response = _chat(model, messages, tools, cancel_event)
+        except InterruptedError:
+            return _cancelled_result(tool_calls)
         msg = response.choices[0].message
         assistant = {"role": "assistant", "content": msg.content or ""}
         reasoning = getattr(msg, "reasoning_content", None)
@@ -338,6 +378,8 @@ def _run_agent(model, store) -> dict:
             break
 
         for call in calls:
+            if _is_cancelled(cancel_event):
+                return _cancelled_result(tool_calls)
             tool_calls += 1
             try:
                 args = json.loads(call.function.arguments or "{}")
@@ -359,13 +401,15 @@ def _has_material(store) -> bool:
     return bool(store.list_low_reuse_events(threshold=LOW_REUSE_THRESHOLD, limit=1))
 
 
-def run_dreaming_once(model=None, store=None) -> dict:
+def run_dreaming_once(model=None, store=None, cancel_event=None) -> dict:
     """同步执行一次 Dreaming；供手动触发、调度器与测试共用。"""
-    global _running
+    global _running, _cancel_event
     with _run_lock:
         if _running:
             return {"started": False, "reason": "running"}
         _running = True
+        _cancel_event = cancel_event or threading.Event()
+        cancel_event = _cancel_event
 
     try:
         from src.memory import get_store
@@ -383,24 +427,32 @@ def run_dreaming_once(model=None, store=None) -> dict:
 
             model = AgentModel(task_id="memory_dreaming")
 
-        result = _run_agent(model, target_store)
+        result = _run_agent(model, target_store, cancel_event)
         summary = result.get("summary") or (
             f"完成整理，共调用工具 {result.get('tool_calls', 0)} 次"
         )
         update_memory_state({STATE_LAST_RUN: now_iso(), STATE_LAST_SUMMARY: summary})
-        return {"started": True, "summary": summary, "tool_calls": result["tool_calls"]}
+        return {
+            "started": True,
+            "summary": summary,
+            "tool_calls": result["tool_calls"],
+            "cancelled": bool(result.get("cancelled")),
+        }
     finally:
         with _run_lock:
+            _cancel_event = None
             _running = False
 
 
 def trigger_dreaming() -> dict:
     """后台启动一次 Dreaming；正在运行时返回 busy。"""
-    global _running
+    global _running, _cancel_event
     with _run_lock:
         if _running:
             return {"started": False, "reason": "running"}
         _running = True
+        _cancel_event = threading.Event()
+        cancel_event = _cancel_event
 
     def _worker():
         try:
@@ -417,7 +469,9 @@ def trigger_dreaming() -> dict:
 
             from src.model import AgentModel
 
-            result = _run_agent(AgentModel(task_id="memory_dreaming"), store)
+            result = _run_agent(
+                AgentModel(task_id="memory_dreaming"), store, cancel_event
+            )
             summary = result.get("summary") or (
                 f"完成整理，共调用工具 {result.get('tool_calls', 0)} 次"
             )
@@ -426,16 +480,24 @@ def trigger_dreaming() -> dict:
             )
             print(f"🌙 [Dreaming] {summary}")
         except Exception as exc:
-            traceback.print_exc()
-            print(f"❌ [Dreaming] 执行失败: {exc}")
-            update_memory_state(
-                {
-                    STATE_LAST_RUN: now_iso(),
-                    STATE_LAST_SUMMARY: f"Dreaming 执行失败：{exc}",
-                }
-            )
+            if _is_cancelled(cancel_event):
+                summary = "Dreaming 已取消"
+                update_memory_state(
+                    {STATE_LAST_RUN: now_iso(), STATE_LAST_SUMMARY: summary}
+                )
+                print(f"🌙 [Dreaming] {summary}")
+            else:
+                traceback.print_exc()
+                print(f"❌ [Dreaming] 执行失败: {exc}")
+                update_memory_state(
+                    {
+                        STATE_LAST_RUN: now_iso(),
+                        STATE_LAST_SUMMARY: f"Dreaming 执行失败：{exc}",
+                    }
+                )
         finally:
             with _run_lock:
+                _cancel_event = None
                 _running = False
 
     threading.Thread(target=_worker, daemon=True, name="memory-dreaming").start()

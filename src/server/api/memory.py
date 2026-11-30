@@ -95,6 +95,17 @@ def run_dreaming():
     return result
 
 
+@router.post("/dreaming/cancel")
+def cancel_dreaming():
+    """中止正在运行的 Dreaming；未运行时返回 409。"""
+    from src.memory.dreaming import cancel_dreaming
+
+    result = cancel_dreaming()
+    if not result.get("cancelled"):
+        raise HTTPException(status_code=409, detail="Dreaming 未在运行")
+    return result
+
+
 def _update_record(record_id: str, payload: dict):
     try:
         from src.memory import update_record

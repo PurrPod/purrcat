@@ -362,10 +362,16 @@
             </div>
             <div class="dmeta"><span>上次执行</span><b id="dm-last">从未</b></div>
             <div class="dmeta"><span>当前状态</span><b id="dm-state">仅手动</b></div>
-            <button class="btn primary" id="dm-run" style="align-self:flex-start">
-              <svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5Z"/></svg>
-              立即 Dreaming
-            </button>
+            <div style="display:flex;gap:10px">
+              <button class="btn primary" id="dm-run">
+                <svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5Z"/></svg>
+                立即 Dreaming
+              </button>
+              <button class="btn danger" id="dm-stop" hidden>
+                <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                停止 Dreaming
+              </button>
+            </div>
             <div class="dout" id="dm-out">尚未执行。</div>
           </div>
         </div>
@@ -434,14 +440,15 @@
     delProfile: function (id) { return '/api/memory/profiles/' + encodeURIComponent(id); },
     search: function (q) { return '/api/memory/search?q=' + encodeURIComponent(q); },
     dreaming: function () { return '/api/memory/dreaming'; },
-    dreamingRun: function () { return '/api/memory/dreaming/run'; }
+    dreamingRun: function () { return '/api/memory/dreaming/run'; },
+    dreamingCancel: function () { return '/api/memory/dreaming/cancel'; }
   };
 
   var S = {
     view: 'events',
     events: { items: [], total: 0, page: 0, size: 20 },
     profiles: { items: [], total: 0, page: 0, size: 20 },
-    dreaming: { enabled: false, running: false, last_dreaming_at: '', last_summary: '' },
+    dreaming: { enabled: false, running: false, cancelling: false, last_dreaming_at: '', last_summary: '' },
     dreamingTimer: null,
     editTarget: null,
     deleteTarget: null,
@@ -695,13 +702,22 @@
     S.dreaming = d || S.dreaming;
     var enabled = !!S.dreaming.enabled;
     var running = !!S.dreaming.running;
+    var cancelling = !!S.dreaming.cancelling;
     var toggle = $('dm-toggle');
     toggle.textContent = enabled ? '已开启' : '已关闭';
     toggle.className = 'btn' + (enabled ? ' primary' : '');
     $('dm-last').textContent = S.dreaming.last_dreaming_at ? fmtStamp(S.dreaming.last_dreaming_at) : '从未';
-    $('dm-state').textContent = running ? '正在整理…' : (enabled ? '每日自动' : '仅手动');
+    $('dm-state').textContent = cancelling ? '正在停止…' : (running ? '正在整理…' : (enabled ? '每日自动' : '仅手动'));
     $('dm-run').disabled = running;
-    $('dm-out').textContent = S.dreaming.last_summary || (running ? '管理员正在检查画像与会话证据…' : '尚未执行。');
+    $('dm-stop').hidden = !running;
+    $('dm-stop').disabled = cancelling;
+    if (cancelling) {
+      $('dm-out').textContent = '正在中止管理员…';
+    } else if (running) {
+      $('dm-out').textContent = '管理员正在检查画像与会话证据…';
+    } else {
+      $('dm-out').textContent = S.dreaming.last_summary || '尚未执行。';
+    }
   }
 
   function loadDreaming() {
@@ -734,11 +750,24 @@
     $('dm-run').disabled = true;
     jsend('POST', API.dreamingRun()).then(function () {
       toast('Dreaming 已开始');
-      renderDreaming({ enabled: S.dreaming.enabled, running: true, last_dreaming_at: S.dreaming.last_dreaming_at, last_summary: S.dreaming.last_summary });
+      renderDreaming({ enabled: S.dreaming.enabled, running: true, cancelling: false, last_dreaming_at: S.dreaming.last_dreaming_at, last_summary: S.dreaming.last_summary });
       setTimeout(loadDreaming, 1200);
     }).catch(function (e) {
       $('dm-run').disabled = false;
       toast(e.message || '触发失败', false);
+    });
+  }
+
+  function cancelDreaming() {
+    $('dm-stop').disabled = true;
+    jsend('POST', API.dreamingCancel()).then(function () {
+      S.dreaming.cancelling = true;
+      renderDreaming(S.dreaming);
+      toast('正在停止 Dreaming');
+      setTimeout(loadDreaming, 800);
+    }).catch(function (e) {
+      $('dm-stop').disabled = false;
+      toast(e.message || '停止失败', false);
     });
   }
 
@@ -763,6 +792,7 @@
   $('s-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
   $('dm-toggle').addEventListener('click', toggleDreaming);
   $('dm-run').addEventListener('click', runDreaming);
+  $('dm-stop').addEventListener('click', cancelDreaming);
   $('edit-x').addEventListener('click', closeEdit);
   $('edit-cancel').addEventListener('click', closeEdit);
   $('edit-save').addEventListener('click', saveEdit);

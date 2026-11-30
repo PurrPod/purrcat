@@ -1,8 +1,8 @@
 # 记忆 `/api/memory`
 
-> 源码：`src/server/api/memory.py` ｜ 前缀：`/api/memory` ｜ 端点：9 个
+> 源码：`src/server/api/memory.py` ｜ 前缀：`/api/memory` ｜ 端点：16 个
 
-记忆系统接口：事件（SQLite + FTS5）、工作经验（SQLite 事实源 + Chroma 向量索引）、记忆图谱（GraphEngine）的读取与删除，以及 `MEMORY.md` 的读写。
+记忆系统接口：事件（SQLite + FTS5）、用户画像、工作经验（SQLite 事实源 + Chroma 向量索引）、记忆图谱（GraphEngine）的读取与删除，Dreaming 记忆管理员的开关与触发，以及 `MEMORY.md` 的读写。
 
 ---
 
@@ -191,6 +191,81 @@ curl -X DELETE 'http://127.0.0.1:8000/api/memory/events/evt_a1b2c3'
 
 ```bash
 curl -X DELETE 'http://127.0.0.1:8000/api/memory/graph/relation?source_node_id=n1&target_node_id=n2'
+```
+
+---
+
+## GET / PUT `/api/memory/dreaming`
+
+读取 Dreaming 开关、运行状态与上次执行结果，或切换每日自动整理。
+
+**请求**
+
+PUT 请求体：
+
+```json
+{ "enabled": true }
+```
+
+**响应**
+
+```json
+{
+  "enabled": true,
+  "running": false,
+  "cancelling": false,
+  "last_dreaming_at": "2026-11-30T10:00:00",
+  "last_summary": "检查 3 条，修改 1 条。",
+  "next_due_at": "2026-12-01T10:00:00"
+}
+```
+
+`enabled` 非法类型返回 400。
+
+**示例**
+
+```bash
+curl 'http://127.0.0.1:8000/api/memory/dreaming'
+
+curl -X PUT 'http://127.0.0.1:8000/api/memory/dreaming' \
+  -H 'Content-Type: application/json' \
+  -d '{"enabled": true}'
+```
+
+---
+
+## POST `/api/memory/dreaming/run`
+
+手动触发一次 Dreaming，关闭自动开关时也可用。正在运行时返回 409。
+
+**响应**
+
+```json
+{ "started": true }
+```
+
+**示例**
+
+```bash
+curl -X POST 'http://127.0.0.1:8000/api/memory/dreaming/run'
+```
+
+---
+
+## POST `/api/memory/dreaming/cancel`
+
+请求中止正在运行的 Dreaming。未运行或已经进入停止流程时返回 409。
+
+**响应**
+
+```json
+{ "cancelled": true }
+```
+
+**示例**
+
+```bash
+curl -X POST 'http://127.0.0.1:8000/api/memory/dreaming/cancel'
 ```
 
 ---

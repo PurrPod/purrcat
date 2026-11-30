@@ -145,6 +145,7 @@ EXPECTED_ROUTES = {
         ("/api/memory/dreaming", "GET", "get_dreaming"),
         ("/api/memory/dreaming", "PUT", "update_dreaming"),
         ("/api/memory/dreaming/run", "POST", "run_dreaming"),
+        ("/api/memory/dreaming/cancel", "POST", "cancel_dreaming"),
         ("/api/memory/experiences", "GET", "get_experiences"),
         ("/api/memory/graph", "GET", "get_graph"),
         ("/api/memory/search", "GET", "search"),

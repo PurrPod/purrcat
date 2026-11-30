@@ -40,12 +40,22 @@
 
 ### 2.3 API
 
-- `GET /api/memory/dreaming`：返回 `enabled`、`running`、`last_dreaming_at`、`last_summary`、`next_due_at`。
+- `GET /api/memory/dreaming`：返回 `enabled`、`running`、`cancelling`、`last_dreaming_at`、`last_summary`、`next_due_at`。
 - `PUT /api/memory/dreaming`：`{"enabled": true|false}`。
 - `POST /api/memory/dreaming/run`：手动触发；运行中返回 409。
+- `POST /api/memory/dreaming/cancel`：请求中止当前运行；未运行时返回 409。
 - 自动开关关闭时，手动触发仍然可用。
 
-### 2.4 旧轮询下线
+### 2.4 中止运行
+
+- 每次运行创建独立 `threading.Event`；`cancel` 只置位当前事件，不杀死线程。
+- 管理员在每轮模型调用前、每次工具执行前检查取消信号，命中后立即结束循环。
+- `model.chat` 按签名决定是否传入 `cancel_event`，兼容不支持该参数的测试替身；
+  真实模型在重试退避中收到信号会抛 `InterruptedError`，同样按取消处理。
+- 取消后写入 `last_dreaming_at` 与 `last_dreaming_summary="Dreaming 已取消"`，
+  避免调度器立即重试；状态同时把 `running` 置回 false。
+
+### 2.5 旧轮询下线
 
 - `PurrMemoClient` 不再启动 `MemoryAgent`，pending 目录的五秒扫描停止。
 - 旧 `MemoryAgent` 类与既有测试保留，用于兼容，但不再由客户端自动启动。
@@ -58,3 +68,5 @@
 - AC-4：管理员可通过 Memo 更新画像，保留 id 与 created_at，remark 为 `dreaming 整理`。
 - AC-5：无画像时不调用模型，仍记录 last_dreaming_at。
 - AC-6：`PurrMemoClient(auto_start=True)` 不再启动后台扫描线程。
+- AC-7：取消后不再执行后续工具调用，摘要为 `Dreaming 已取消`。
+- AC-8：取消事件已置位时，管理员不调用模型直接返回。
