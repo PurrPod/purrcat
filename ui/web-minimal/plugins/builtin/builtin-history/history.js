@@ -2030,7 +2030,8 @@
     parsed.msgs.forEach(function (txt, i) {
       if (!txt) return;
       var src = parsed.sources[i] || '';
-      if (src) {
+      // 聊天框自己发出的消息不显示来源标签
+      if (src && src !== 'ui:builtin-history') {
         var tag = document.createElement('div');
         tag.className = 'user-src';
         tag.textContent = src;
