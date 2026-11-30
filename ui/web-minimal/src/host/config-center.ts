@@ -2406,55 +2406,43 @@ import { HOST } from './state.js';
     }, 3000));
   }
 
-  // ---- memory：记忆参数 + 记忆库状态 ----
-  const MEMORY_FIELDS: Array<{ key: string; label: string; hint: string; step: string; min: number; max: number }> = [
-    { key: 'event_retention_days', label: '事件保留天数', hint: '超过该天数的事件会被清理，0 表示永久保留', step: '1', min: 0, max: 3650 },
-    { key: 'decay_half_life_days', label: '置信度半衰期（天）', hint: '经验与图谱置信度每过一个半衰期衰减一半', step: '1', min: 1, max: 3650 },
-  ];
-
+  // ---- memory：Dreaming 开关 + 记忆库状态 ----
   export function renderMemoryCards(main: HTMLElement, key: string) {
     const card = cfgCard(main);
     cfgData(key).then(function (data) {
       const h = cfgCardHead(card, '记忆参数', 'memory', '保存后立即生效（~/.purrcat/memory.json）');
       const body = HOST.document.createElement('div');
       body.className = 'cfg-card-body';
-      const grid = HOST.document.createElement('div');
-      grid.className = 'cfg-grid';
-      const inputs: Record<string, HTMLInputElement> = {};
-      MEMORY_FIELDS.forEach(function (f) {
-        const el = HOST.document.createElement('input');
-        el.type = 'number';
-        el.className = 'cfg-input';
-        el.step = f.step;
-        el.min = String(f.min);
-        el.max = String(f.max);
-        el.value = data[f.key] != null ? String(data[f.key]) : '';
-        inputs[f.key] = el;
-        const field = HOST.document.createElement('div');
-        field.className = 'cfg-field';
-        const lb = HOST.document.createElement('label');
-        lb.className = 'cfg-label';
-        lb.textContent = f.label;
-        const hint = HOST.document.createElement('div');
-        hint.className = 'cfg-card-sub';
-        hint.textContent = f.hint;
-        field.appendChild(lb);
-        field.appendChild(el);
-        field.appendChild(hint);
-        grid.appendChild(field);
-      });
-      body.appendChild(grid);
+
+      const field = HOST.document.createElement('div');
+      field.className = 'cfg-field switch-row wide';
+      const info = HOST.document.createElement('div');
+      const lb = HOST.document.createElement('label');
+      lb.className = 'cfg-label';
+      lb.textContent = '每日自动 Dreaming';
+      const hint = HOST.document.createElement('div');
+      hint.className = 'cfg-card-sub';
+      hint.textContent = '每天最多整理一次画像与低复用度事件；关闭后仍可在记忆面板手动触发。';
+      info.appendChild(lb);
+      info.appendChild(hint);
+
+      const sw = HOST.document.createElement('label');
+      sw.className = 'switch';
+      sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
+      const chk = sw.querySelector('input') as HTMLInputElement; // innerHTML 刚写入，input 必然存在
+      chk.checked = !!data.dreaming_enabled;
+
+      field.appendChild(info);
+      field.appendChild(sw);
+      body.appendChild(field);
       card.appendChild(body);
 
       const save = HOST.document.createElement('button');
       save.className = 'btn cfg-save';
       save.textContent = '保存';
       save.addEventListener('click', function () {
-        const obj: Record<string, any> = {};
-        MEMORY_FIELDS.forEach(function (f) { obj[f.key] = inputs[f.key].value; });
-        obj.dreaming_enabled = !!data.dreaming_enabled;
         save.disabled = true;
-        putCfg(key, obj)
+        putCfg(key, { dreaming_enabled: !!chk.checked })
           .then(function () { delete cfgState.data[key]; rerenderConfig(main, key); })
           .catch(function (e) { save.disabled = false; HOST.alert('保存失败：' + (e && e.message || '')); });
       });

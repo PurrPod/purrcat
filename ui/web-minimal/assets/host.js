@@ -3135,54 +3135,38 @@
       draw();
     }, 3e3));
   }
-  var MEMORY_FIELDS = [
-    { key: "event_retention_days", label: "\u4E8B\u4EF6\u4FDD\u7559\u5929\u6570", hint: "\u8D85\u8FC7\u8BE5\u5929\u6570\u7684\u4E8B\u4EF6\u4F1A\u88AB\u6E05\u7406\uFF0C0 \u8868\u793A\u6C38\u4E45\u4FDD\u7559", step: "1", min: 0, max: 3650 },
-    { key: "decay_half_life_days", label: "\u7F6E\u4FE1\u5EA6\u534A\u8870\u671F\uFF08\u5929\uFF09", hint: "\u7ECF\u9A8C\u4E0E\u56FE\u8C31\u7F6E\u4FE1\u5EA6\u6BCF\u8FC7\u4E00\u4E2A\u534A\u8870\u671F\u8870\u51CF\u4E00\u534A", step: "1", min: 1, max: 3650 }
-  ];
   function renderMemoryCards(main, key) {
     const card = cfgCard(main);
     cfgData(key).then(function(data) {
       const h = cfgCardHead(card, "\u8BB0\u5FC6\u53C2\u6570", "memory", "\u4FDD\u5B58\u540E\u7ACB\u5373\u751F\u6548\uFF08~/.purrcat/memory.json\uFF09");
       const body = HOST.document.createElement("div");
       body.className = "cfg-card-body";
-      const grid = HOST.document.createElement("div");
-      grid.className = "cfg-grid";
-      const inputs = {};
-      MEMORY_FIELDS.forEach(function(f) {
-        const el = HOST.document.createElement("input");
-        el.type = "number";
-        el.className = "cfg-input";
-        el.step = f.step;
-        el.min = String(f.min);
-        el.max = String(f.max);
-        el.value = data[f.key] != null ? String(data[f.key]) : "";
-        inputs[f.key] = el;
-        const field = HOST.document.createElement("div");
-        field.className = "cfg-field";
-        const lb = HOST.document.createElement("label");
-        lb.className = "cfg-label";
-        lb.textContent = f.label;
-        const hint = HOST.document.createElement("div");
-        hint.className = "cfg-card-sub";
-        hint.textContent = f.hint;
-        field.appendChild(lb);
-        field.appendChild(el);
-        field.appendChild(hint);
-        grid.appendChild(field);
-      });
-      body.appendChild(grid);
+      const field = HOST.document.createElement("div");
+      field.className = "cfg-field switch-row wide";
+      const info = HOST.document.createElement("div");
+      const lb = HOST.document.createElement("label");
+      lb.className = "cfg-label";
+      lb.textContent = "\u6BCF\u65E5\u81EA\u52A8 Dreaming";
+      const hint = HOST.document.createElement("div");
+      hint.className = "cfg-card-sub";
+      hint.textContent = "\u6BCF\u5929\u6700\u591A\u6574\u7406\u4E00\u6B21\u753B\u50CF\u4E0E\u4F4E\u590D\u7528\u5EA6\u4E8B\u4EF6\uFF1B\u5173\u95ED\u540E\u4ECD\u53EF\u5728\u8BB0\u5FC6\u9762\u677F\u624B\u52A8\u89E6\u53D1\u3002";
+      info.appendChild(lb);
+      info.appendChild(hint);
+      const sw = HOST.document.createElement("label");
+      sw.className = "switch";
+      sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
+      const chk = sw.querySelector("input");
+      chk.checked = !!data.dreaming_enabled;
+      field.appendChild(info);
+      field.appendChild(sw);
+      body.appendChild(field);
       card.appendChild(body);
       const save = HOST.document.createElement("button");
       save.className = "btn cfg-save";
       save.textContent = "\u4FDD\u5B58";
       save.addEventListener("click", function() {
-        const obj = {};
-        MEMORY_FIELDS.forEach(function(f) {
-          obj[f.key] = inputs[f.key].value;
-        });
-        obj.dreaming_enabled = !!data.dreaming_enabled;
         save.disabled = true;
-        putCfg(key, obj).then(function() {
+        putCfg(key, { dreaming_enabled: !!chk.checked }).then(function() {
           delete cfgState.data[key];
           rerenderConfig(main, key);
         }).catch(function(e) {

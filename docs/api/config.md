@@ -574,13 +574,15 @@ curl -X POST 'http://127.0.0.1:8000/api/config/mcp/reload'
 
 | 字段 | 默认 | 范围 | 说明 |
 | --- | --- | --- | --- |
-| `event_retention_days` | `90` | 0–3650 | 事件保留天数，`0` 表示永久保留 |
-| `decay_half_life_days` | `90.0` | 1–3650 | 置信度艾宾浩斯衰减半衰期（天） |
+| `dreaming_enabled` | `false` | 布尔 | 每日自动 Dreaming |
+| `event_retention_days` | `90` | 0–3650 | 旧版事件保留天数，兼容保留 |
+| `decay_half_life_days` | `90.0` | 1–3650 | 旧版置信度衰减半衰期，兼容保留 |
 
 **响应**
 
 ```json
 {
+  "dreaming_enabled": false,
   "event_retention_days": 90,
   "decay_half_life_days": 90.0
 }
