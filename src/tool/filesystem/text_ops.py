@@ -146,8 +146,10 @@ def read_file(path_from: str, offset: int = 0, limit: int = MAX_LINES_TO_READ) -
                 )
             except Exception as e:
                 raise FileSystemError(
-                    f"文件读取失败。既不是有效的纯文本，MarkItDown也无法解析: {str(e)}"
-                )
+                    f"文件不是可读文本: {target_path}\n"
+                    f"既不是有效 UTF-8，MarkItDown 也无法解析: {str(e)}\n"
+                    "请先用 list/glob 确认文件类型，或只读取文本文件。"
+                ) from None
 
         _set_cache(target_path, lines, current_mtime, is_converted)
 
@@ -291,10 +293,12 @@ def write_file(path_from: str, content: str) -> dict:
 
 
 def search_file(path_from: str, pattern: str) -> dict:
-    """Grep 工具：安全的正则全局搜索"""
+    """Grep 工具：安全的正则全局搜索，支持目录或单个文件"""
     search_dir = require_read(path_from)
-    if not os.path.exists(search_dir) or not os.path.isdir(search_dir):
-        raise FileSystemError(f"Grep 搜索目录无效: {search_dir}")
+    if not os.path.exists(search_dir):
+        raise FileSystemError(f"Grep 搜索路径无效: {search_dir}")
+    if not os.path.isdir(search_dir) and not os.path.isfile(search_dir):
+        raise FileSystemError(f"Grep 搜索路径无效: {search_dir}")
 
     try:
         regex = re.compile(pattern)
@@ -304,34 +308,35 @@ def search_file(path_from: str, pattern: str) -> dict:
     matches = []
     MAX_MATCHES = 50
 
-    for root, dirs, files in os.walk(search_dir):
-        dirs[:] = [
-            d
-            for d in dirs
-            if not _shared.should_skip_dir(d) and is_readable(os.path.join(root, d))
-        ]
+    def iter_files():
+        if os.path.isfile(search_dir):
+            yield search_dir, os.path.basename(search_dir)
+            return
+        for root, dirs, files in os.walk(search_dir):
+            dirs[:] = [
+                d
+                for d in dirs
+                if not _shared.should_skip_dir(d) and is_readable(os.path.join(root, d))
+            ]
+            for file in files:
+                if _shared.should_skip_file(file):
+                    continue
+                file_path = os.path.join(root, file)
+                yield file_path, os.path.relpath(file_path, search_dir)
 
-        for file in files:
-            if _shared.should_skip_file(file):
-                continue
+    for file_path, rel_path in iter_files():
+        if not is_readable(file_path):
+            continue
 
-            file_path = os.path.join(root, file)
-            if not is_readable(file_path):
-                continue
-
-            try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    for i, line in enumerate(f):
-                        if regex.search(line):
-                            rel_path = os.path.relpath(file_path, search_dir)
-                            matches.append(f"{rel_path}:{i + 1}:{line.strip()}")
-                            if len(matches) >= MAX_MATCHES:
-                                break
-            except (UnicodeDecodeError, PermissionError, OSError):
-                continue
-
-            if len(matches) >= MAX_MATCHES:
-                break
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                for i, line in enumerate(f):
+                    if regex.search(line):
+                        matches.append(f"{rel_path}:{i + 1}:{line.strip()}")
+                        if len(matches) >= MAX_MATCHES:
+                            break
+        except (UnicodeDecodeError, PermissionError, OSError):
+            continue
 
         if len(matches) >= MAX_MATCHES:
             matches.append(

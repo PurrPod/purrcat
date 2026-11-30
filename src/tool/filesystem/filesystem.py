@@ -134,7 +134,7 @@ def FileSystem(action: str, path: str = None, destination: str = None, **kwargs)
             if not kwargs.get("pattern"):
                 return error_response("缺少 pattern", "参数缺失")
             result = search_file(path, kwargs.get("pattern"))
-            search_txt = f"在目录 {result['search_dir']} 中搜索正则 `{result['pattern']}`\n匹配结果 ({result['match_count']}处):\n{result['results']}"
+            search_txt = f"在路径 {result['search_dir']} 中搜索正则 `{result['pattern']}`\n匹配结果 ({result['match_count']}处):\n{result['results']}"
             search_txt = truncate_to_tokens(search_txt, get_output_token_limit())
             return text_response(search_txt, f"找到 {result['match_count']} 处匹配")
 
@@ -198,6 +198,9 @@ def FileSystem(action: str, path: str = None, destination: str = None, **kwargs)
 
         return error_response("未知错误", "系统错误")
 
+    except FileSystemError as e:
+        # 预期内的文件操作错误直接回给 Agent，不打印堆栈
+        return error_response(str(e), "文件操作失败")
     except Exception as e:
         traceback.print_exc()
         return error_response(f"系统异常: {str(e)}", "异常")

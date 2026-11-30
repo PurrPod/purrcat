@@ -7,6 +7,7 @@ import os
 import pytest
 
 from src.tool.filesystem import _shared
+from src.tool.filesystem import text_ops
 from src.tool.filesystem.exceptions import FileSystemError
 
 
@@ -60,6 +61,34 @@ def test_build_diff_uses_sandbox_style_path(tmp_path):
     assert "+++ b/agent_vm/a.txt" in diff
     assert "-old" in diff
     assert "+new" in diff
+
+
+def test_search_file_accepts_single_file(tmp_path, monkeypatch):
+    """search 既可以收目录，也可以直接收一个文件。"""
+    target = tmp_path / "memo.json"
+    target.write_text("alpha\nbeta\n", encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+
+    result = text_ops.search_file(str(target), "alpha")
+
+    assert result["match_count"] == 1
+    assert result["results"] == "memo.json:1:alpha"
+
+
+def test_filesystem_returns_error_instead_of_raising(monkeypatch):
+    """预期内的文件错误应回给 Agent，而不是冒泡成系统异常。"""
+    from src.tool.filesystem.filesystem import FileSystem
+    from src.tool.filesystem.exceptions import FileSystemError
+
+    def fake_read(*_args, **_kwargs):
+        raise FileSystemError("文件不是可读文本")
+
+    monkeypatch.setattr("src.tool.filesystem.filesystem.read_file", fake_read)
+
+    result = FileSystem("read", path="ignored")
+
+    assert "文件不是可读文本" in result["content"]
+    assert result["metadata"]["type"] == "error"
 
 
 def test_summarize_diff_counts_added_and_removed_lines():
