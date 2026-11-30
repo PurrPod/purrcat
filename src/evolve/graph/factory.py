@@ -14,16 +14,30 @@ from datetime import datetime
 
 from src.evolve.common.git import commit_paths, ensure_git_repo
 from src.evolve.common.names import safe_name
-from src.evolve.common.templates import write_goal_and_guide, write_sandbox_validator
+from src.evolve.common.templates import write_goal, write_sandbox_validator
 from src.evolve.common.validation import validation_summary
 from src.harness.graph_init import builtin_graph_template_path, is_builtin_graph
 from src.utils.config import GRAPHS_DIR, AGENT_VM_DIR
 
 from . import validator as _validator
-from .guide_generator import generate_graph_guide
 from .validator import validate_graph_folder
 
 WORKPLACE_KIND = "graph_workplace"
+
+GRAPH_SKILL_DIR = os.path.join(os.path.dirname(__file__), "skill")
+GUIDE_DIR_NAME = "guide"
+
+
+def ensure_graph_guide(workplace_root: str) -> str:
+    """把开发手册拷进沙盒根目录的 guide/，返回目录路径。
+
+    create / upgrade 都会调用；已存在时整目录覆盖，保证读到的是当前仓库里的版本。
+    """
+    dest = os.path.join(workplace_root, GUIDE_DIR_NAME)
+    if os.path.isdir(dest):
+        shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(GRAPH_SKILL_DIR, dest)
+    return dest
 
 
 def _safe_name(name: str) -> str:
@@ -141,9 +155,10 @@ def _skeleton(name: str) -> dict:
     }
 
 
-def _write_sandbox(root: str, graph_dir: str, name: str, goal: str):
-    """写 GOAL.md / GUIDE.md / <name>/evals/validate.py。"""
-    write_goal_and_guide(root, goal, generate_graph_guide(name, goal))
+def _write_sandbox(root: str, graph_dir: str, goal: str):
+    """写 GOAL.md、guide/ 与 <name>/evals/validate.py。"""
+    write_goal(root, goal)
+    ensure_graph_guide(root)
 
     evals_dir = os.path.join(graph_dir, "evals")
     os.makedirs(evals_dir, exist_ok=True)
@@ -189,13 +204,14 @@ def graph_factory_init(name: str, is_upgrade: bool, goal: str = "") -> tuple[str
             json.dump(_skeleton(base), f, ensure_ascii=False, indent=2)
         action_msg = f"已为你搭建了全新的 '{base}' 图骨架（含最小可用示例）"
 
-    _write_sandbox(workplace_root, graph_dir, base, goal)
+    _write_sandbox(workplace_root, graph_dir, goal)
 
     sandbox_root = f"/agent_vm/{WORKPLACE_KIND}/{short_uuid}"
     return (
         f"【Graph 工厂分配成功】工作区路径：{sandbox_root}（workplace_id: {short_uuid}）。\n"
         f"{action_msg}。\n"
-        f"💡 系统已在沙盒根目录生成官方说明文档 GUIDE.md（含节点类型词汇表/端口语义），动手前请先通读！\n"
+        f"📘 开发手册：{sandbox_root}/guide/SKILL.md"
+        f"（先读它，再按索引取 references/ 下对应文档）。\n"
         f"🧪 自测脚本：`{base}/evals/validate.py`，在沙盒根目录执行 "
         f"`uv run {base}/evals/validate.py` 即可完成格式 / 功能 / 关键词汇三重校验"
         f"（结论写入 {base}/evals/outputs/validation.json）。\n"

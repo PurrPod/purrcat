@@ -59,7 +59,7 @@ def _validate_sensor_test(target: str) -> tuple[str, str] | None:
     if not os.path.exists(os.path.join(plugin_dir, "sensor_config.json")):
         return (
             f"执行被拒绝：沙盒 '{target}' 内未找到 sensor_config.json（合并注册的唯一依据），"
-            "请先按 GUIDE.md 第 6 节补齐。",
+            "请先按沙盒 guide/references/config.md 补齐。",
             "缺少注册配置",
         )
 

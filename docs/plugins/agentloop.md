@@ -1,6 +1,9 @@
 # AgentLoop 开发指南（主循环范式）
 
 > 落地目录：`~/.purrcat/paradigms/` ｜ 市场仓库：`PurrPod/agentloops` ｜ 相关接口：[../api/paradigms.md](../api/paradigms.md)
+>
+> Agent 侧执行手册：`KernelUpgrade(action="create"|"upgrade", type="agentloop")` 会把开发手册整体拷到
+> 沙盒根目录的 `guide/`（`SKILL.md` + 按模块拆分的 `references/`）；本文仍是权威参考。
 
 AgentLoop（范式 / PARADIGM）用一份 YAML 声明**每轮循环在各阶段（stage）注入什么、执行什么检查**，定制 Agent 的思考与行动流程。
 

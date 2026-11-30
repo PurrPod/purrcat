@@ -14,14 +14,12 @@ from datetime import datetime
 
 from src.evolve.common.git import commit_paths, ensure_git_repo
 from src.evolve.common.paths import latest_iteration_dir
-from src.evolve.common.templates import write_goal_and_guide
+from src.evolve.common.templates import write_goal
 from src.utils.config import (
     SENSOR_EXTENSION_DIR,
     SENSOR_CONFIG_PATH,
     AGENT_VM_DIR,
 )
-
-from .guide_generator import generate_sensor_guide
 
 
 from .prompts import (
@@ -29,6 +27,21 @@ from .prompts import (
     build_sensor_gateway_probe,
     build_sensor_skeleton,
 )
+
+SENSOR_SKILL_DIR = os.path.join(os.path.dirname(__file__), "skill")
+GUIDE_DIR_NAME = "guide"
+
+
+def ensure_sensor_guide(workplace_root: str) -> str:
+    """把开发手册拷进沙盒根目录的 guide/，返回目录路径。
+
+    create / upgrade 都会调用；已存在时整目录覆盖，保证读到的是当前仓库里的版本。
+    """
+    dest = os.path.join(workplace_root, GUIDE_DIR_NAME)
+    if os.path.isdir(dest):
+        shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(SENSOR_SKILL_DIR, dest)
+    return dest
 
 
 def _skeleton(sensor_name: str) -> str:
@@ -43,8 +56,9 @@ def _gateway_probe() -> str:
     return build_sensor_gateway_probe()
 
 
-def _write_goal_and_guide(workplace_root: str, sensor_name: str, goal: str):
-    write_goal_and_guide(workplace_root, goal, generate_sensor_guide(sensor_name, goal))
+def _write_goal_and_guide(workplace_root: str, goal: str):
+    write_goal(workplace_root, goal)
+    ensure_sensor_guide(workplace_root)
 
 
 def _sandbox_sensor_names() -> set:
@@ -145,15 +159,15 @@ def sensor_factory_init(
     ) as f:
         f.write(_gateway_probe())
 
-    _write_goal_and_guide(workplace_root, sensor_name, goal)
+    _write_goal_and_guide(workplace_root, goal)
 
     sandbox_root = f"/agent_vm/sensor_workplace/{short_uuid}"
     return (
         f"【Sensor 工厂分配成功】工作区路径：{sandbox_root}（workplace_id: {short_uuid}）。\n"
         f"插件包目录：{sandbox_root}/{sensor_name}/（含 {sensor_name}.py 与 sensor_config.json）。\n"
         f"{action_msg}。\n"
-        f"💡 提示：系统已在沙盒根目录为你生成了官方说明文档 GUIDE.md"
-        f"（覆盖 stdio 协议/凭证与配置/失败上报/文件收发/提交全流程），动手前请先通读。"
+        f"📘 开发手册：{sandbox_root}/guide/SKILL.md"
+        f"（先读它，再按索引取 references/ 下对应文档）。"
     ), short_uuid
 
 
@@ -242,7 +256,7 @@ def sensor_request_handle(
     if not os.path.exists(config_path):
         return (
             "❌ 合并失败：沙盒中丢失了必需的 `sensor_config.json`，"
-            "请按 GUIDE.md 第 6 节补齐后再申请合并。"
+            "请按沙盒 guide/references/config.md 补齐后再申请合并。"
         )
     try:
         with open(config_path, "r", encoding="utf-8") as f:

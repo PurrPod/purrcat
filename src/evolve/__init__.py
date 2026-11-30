@@ -14,12 +14,12 @@ Agent 在完全独立的 UUID 沙盒中工作，折腾坏了直接删，折腾�
 - run_mcp_eval_background: 自动化 MCP 并发测试
 - sensor_factory_init: 初始化 Sensor 沙盒（单文件 ACP 子进程）
 - run_sensor_eval_background: 自动化 Sensor 协议体检
-- ui_plugin_init: 生成 web-minimal UI 插件框架（宿主直接扫描，无 UUID 沙盒）
+- ui_plugin_init: 生成 web-minimal UI 插件框架，并把开发手册拷进插件目录的 guide/（宿主直接扫描，无 UUID 沙盒）
 
 架构优势：
 1. 沙盒隔离：利用 uuid 在 agent_vm/skill_workplace/ 和 agent_vm/mcp_workplace/ 内创建完全独立的测试/升级区
 2. 纯拷贝模式：不挂载真实主库，彻底切断安全风险
-3. 渐进式指导：通过内置生成的规范指南文档充当隐式的 Agent Prompt
+3. 渐进式指导：通过随沙盒拷贝的开发手册（guide/SKILL.md + references/）充当隐式的 Agent Prompt
 4. 版本控制自动化：自动接管 Git 仓库的初始化、追踪与标准化 Commit Message 生成
 5. 完整的 Git Flow：Fork → Pull Request → Merge → Revert
 6. 自动化测试：后台执行 evals，生成瑞士风 HTML 结论页 report.html

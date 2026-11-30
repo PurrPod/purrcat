@@ -13,9 +13,30 @@ import time
 import uuid
 from datetime import datetime
 from src.evolve.common.git import commit_paths, ensure_git_repo
-from src.evolve.common.templates import write_goal_and_guide
+from src.evolve.common.templates import write_goal
 from src.utils.config import MCP_CONFIG_PATH, DATA_ROOT, AGENT_VM_DIR
-from .guide_generator import generate_mcp_guide
+
+MCP_SKILL_DIR = os.path.join(os.path.dirname(__file__), "skill")
+GUIDE_DIR_NAME = "guide"
+
+
+def ensure_mcp_guide(workplace_root: str) -> str:
+    """把开发手册拷进沙盒根目录的 guide/，返回目录路径。
+
+    create / upgrade 都会调用；已存在时整目录覆盖，保证读到的是当前仓库里的版本。
+    """
+    dest = os.path.join(workplace_root, GUIDE_DIR_NAME)
+    if os.path.isdir(dest):
+        shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(MCP_SKILL_DIR, dest)
+    return dest
+
+
+def _skill_template(name: str) -> str:
+    """读取 skill/templates/ 下的代码或用例模板。"""
+    path = os.path.join(MCP_SKILL_DIR, "templates", name)
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
 
 
 def _hot_reload_after_merge():
@@ -159,11 +180,10 @@ def _ensure_server_config_template(mcp_dir: str, mcp_name: str):
         json.dump(default_config, f, indent=4, ensure_ascii=False)
 
 
-def _write_goal_and_guide(workplace_root: str, mcp_name: str, goal: str):
-    """落盘构建目标 GOAL.md + 生成单文件 GUIDE.md"""
-    write_goal_and_guide(
-        workplace_root, goal, generate_mcp_guide(mcp_name, goal, AGENT_VM_DIR)
-    )
+def _write_goal_and_guide(workplace_root: str, goal: str):
+    """落盘构建目标 GOAL.md，并把开发手册拷进沙盒的 guide/。"""
+    write_goal(workplace_root, goal)
+    ensure_mcp_guide(workplace_root)
 
 
 def mcp_improve_init(mcp_name: str, goal: str = "") -> tuple[str, str]:
@@ -317,18 +337,7 @@ if __name__ == "__main__":
         f.write(sample_tool_content)
 
     # 7. 生成 evals 测试模板
-    evals_template = """{
-  "mcp_name": "__MCP_NAME__",
-  "triggers": [
-    {"query": "测试唤醒", "expected_tool": "sample_tool"},
-    {"query": "完全无关的闲聊", "expected_tool": null}
-  ],
-  "executions": [
-    {"tool": "sample_tool", "arguments": {"param": "test"}, "description": "正常参数测试", "expected_output": "Processed test"},
-    {"tool": "sample_tool", "arguments": {"param": "live"}, "description": "易变实时数据示例：只断言返回非空", "not_empty": true},
-    {"tool": "sample_tool", "arguments": {"param": ""}, "description": "期望报错的用例请加 expect_error: true（sample_tool 不抛错，此处仅为字段示例）", "expect_error": true}
-  ]
-}""".replace("__MCP_NAME__", mcp_name)
+    evals_template = _skill_template("evals.json").replace("__MCP_NAME__", mcp_name)
     with open(
         os.path.join(workplace_mcp_dir, "evals", "evals.json"),
         "w",
@@ -352,80 +361,7 @@ if __name__ == "__main__":
     #     - not_empty: 易变实时数据用（价格/排名/数量），只断言"返回非空"，避免值漂移导致误红。
     #     - 二者都不写 = 只证明"没抛异常"，不证明结果；期望报错的负例用 expect_error / error_contains。
     #    判定输出统一写入 verdict("pass"/"fail")，宿主机会据此生成绿/红报告。
-    evaluation_script = """import os, sys, json, asyncio
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
-import server
-from app import mcp
-
-OUTPUT_DIR = "evals/outputs"
-os.makedirs(OUTPUT_DIR, exist_ok=True)
-
-def _is_empty(v):
-    if v is None:
-        return True
-    if isinstance(v, bool):
-        return False
-    if isinstance(v, (list, dict, str)) and len(v) == 0:
-        return True
-    return False
-
-async def main():
-    schema_dump = [{"name": t.name, "description": t.description, "inputSchema": t.parameters} for t in mcp._tool_manager._tools.values()]
-    with open(os.path.join(OUTPUT_DIR, "schema_dump.json"), "w", encoding="utf-8") as f:
-        json.dump(schema_dump, f, ensure_ascii=False, indent=2)
-
-    try:
-        with open("evals/evals.json", "r", encoding="utf-8") as f: evals = json.load(f)
-    except Exception:
-        print("❌ 找不到 evals.json")
-        return
-
-    executions = evals.get("executions", [])
-    async def run_tool(exec_case):
-        t_name = exec_case.get("tool")
-        expect_error = bool(exec_case.get("expect_error", False))
-        expected = exec_case.get("expected_output")
-        not_empty = bool(exec_case.get("not_empty", False))
-        error_contains = exec_case.get("error_contains")
-
-        if t_name not in mcp._tool_manager._tools:
-            return {"tool": t_name, "verdict": "fail", "status": "error", "error": "Not found", "reason": "工具未注册"}
-
-        try:
-            fn = mcp._tool_manager._tools[t_name].fn
-            res = await fn(**exec_case.get("arguments", {})) if asyncio.iscoroutinefunction(fn) else fn(**exec_case.get("arguments", {}))
-        except Exception as e:
-            err = str(e)
-            if expect_error:
-                ok = (error_contains is None) or (error_contains in err)
-                return {
-                    "tool": t_name, "verdict": "pass" if ok else "fail", "status": "exception", "error": err,
-                    "reason": ("期望报错且异常信息匹配" if ok else f"期望报错但异常信息未包含关键字: {error_contains}"),
-                }
-            return {"tool": t_name, "verdict": "fail", "status": "exception", "error": err, "reason": "不应报错却抛异常"}
-
-        # 正常返回
-        if expect_error:
-            return {"tool": t_name, "verdict": "fail", "status": "success", "result": str(res)[:500], "reason": "期望报错但未抛出异常"}
-
-        ok = True
-        reason = ""
-        if expected is not None:
-            ok = str(expected) in str(res)
-            reason = "" if ok else f"返回值不包含期望内容: {expected}"
-        elif not_empty:
-            ok = not _is_empty(res)
-            reason = "" if ok else "期望返回非空，但工具返回了空内容"
-        return {"tool": t_name, "verdict": "pass" if ok else "fail", "status": "success", "result": str(res)[:500], "reason": reason}
-
-    res = await asyncio.gather(*[run_tool(c) for c in executions])
-    with open(os.path.join(OUTPUT_DIR, "execution_results.json"), "w", encoding="utf-8") as f:
-        json.dump(res, f, ensure_ascii=False, indent=2)
-    print("✅ 执行完毕")
-
-if __name__ == "__main__": asyncio.run(main())
-"""
+    evaluation_script = _skill_template("evaluation.py")
     with open(
         os.path.join(workplace_mcp_dir, "scripts", "evaluation.py"),
         "w",
@@ -437,11 +373,13 @@ if __name__ == "__main__": asyncio.run(main())
     # 10. 生成标准配置模板（合并注册的唯一依据，Agent 须按实际情况维护）
     _ensure_server_config_template(workplace_mcp_dir, mcp_name)
 
-    # 11. 生成构建目标与单文件指南
-    _write_goal_and_guide(workplace_root, mcp_name, goal)
+    # 11. 生成构建目标与开发手册
+    _write_goal_and_guide(workplace_root, goal)
     return (
         f"【MCP 工厂分配成功】工作区路径：/agent_vm/mcp_workplace/{short_uuid}（workplace_id: {short_uuid}）。\n"
-        f"已为你自动搭建了 '{mcp_name}' 环境。💡 请先阅读 GUIDE.md！"
+        f"已为你自动搭建了 '{mcp_name}' 环境。"
+        f"📘 开发手册：/agent_vm/mcp_workplace/{short_uuid}/guide/SKILL.md"
+        f"（先读它，再按索引取 references/ 下对应文档）。"
     ), short_uuid
 
 
@@ -463,10 +401,11 @@ def mcp_upgrade_init(mcp_name: str, goal: str = "") -> tuple[str, str]:
     shutil.copytree(target_dir, workplace_mcp_dir, ignore=ignore)
     # 老版本 MCP 没有配置文件，补齐模板（已有则保留 Agent/原版维护的内容）
     _ensure_server_config_template(workplace_mcp_dir, mcp_name)
-    _write_goal_and_guide(workplace_root, mcp_name, goal)
+    _write_goal_and_guide(workplace_root, goal)
     return (
         f"【MCP 升级派发成功】工作区路径：/agent_vm/mcp_workplace/{short_uuid}（workplace_id: {short_uuid}）。\n"
-        f"💡 请在该路径继续迭代开发，可参考 GUIDE.md！"
+        f"📘 开发手册：/agent_vm/mcp_workplace/{short_uuid}/guide/SKILL.md"
+        f"（先读它，再按索引取 references/ 下对应文档）。"
     ), short_uuid
 
 

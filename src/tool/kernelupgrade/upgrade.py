@@ -11,6 +11,7 @@ from src.evolve import (
     agentloop_factory_init,
     graph_factory_init,
 )
+from src.evolve.ui_plugin.factory import ensure_ui_plugin_guide
 from .shared import data_root, record_trace_meta
 
 
@@ -102,8 +103,10 @@ def _upgrade_ui_plugin(target: str) -> dict:
     if os.path.abspath(source) == os.path.abspath(
         os.path.join(SANDBOX_PLUGIN_ROOT, plugin_id)
     ):
+        guide_dir = ensure_ui_plugin_guide(source)
         return text_response(
-            f"UI 插件 '{plugin_id}' 已在可编辑的沙盒根目录：{source}\n直接编辑它即可。",
+            f"UI 插件 '{plugin_id}' 已在可编辑的沙盒根目录：{source}\n"
+            f"开发手册已刷新到：{os.path.join(guide_dir, 'SKILL.md')}\n直接编辑插件即可。",
             f"{plugin_id} 已可编辑",
         )
 
@@ -112,8 +115,10 @@ def _upgrade_ui_plugin(target: str) -> dict:
         shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(SANDBOX_PLUGIN_ROOT, exist_ok=True)
     shutil.copytree(source, dest)
+    guide_dir = ensure_ui_plugin_guide(dest)
     return text_response(
         f"已把 UI 插件 '{plugin_id}' 从 {source} 拷贝至沙盒根目录：{dest}\n"
+        f"开发手册已拷贝到：{os.path.join(guide_dir, 'SKILL.md')}\n"
         f"（改完让用户按 Ctrl+R 刷新即可看到）",
         f"{plugin_id} UI插件沙盒已就绪",
     )

@@ -1,6 +1,9 @@
 # Graph 开发指南（任务编排中枢）
 
 > 落地目录：`~/.purrcat/graph/<name>/` ｜ 市场仓库：`PurrPod/graphs` ｜ 相关接口：[../api/graph.md](../api/graph.md)
+>
+> Agent 侧执行手册：`KernelUpgrade(action="create"|"upgrade", type="graph")` 会把开发手册整体拷到
+> 沙盒根目录的 `guide/`（`SKILL.md` + 按模块拆分的 `references/`）；本文仍是权威参考。
 
 Graph（任务图 / 工作流）用**节点（Node）+ 边（Edge）**描述多步骤工作流；每个 Graph 是**独立文件夹**，由运行时引擎按拓扑顺序执行。
 

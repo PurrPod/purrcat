@@ -13,15 +13,29 @@ from datetime import datetime
 
 from src.evolve.common.git import commit_paths, ensure_git_repo
 from src.evolve.common.names import safe_name
-from src.evolve.common.templates import write_goal_and_guide, write_sandbox_validator
+from src.evolve.common.templates import write_goal, write_sandbox_validator
 from src.evolve.common.validation import validation_summary
 from src.utils.config import PARADIGMS_DIR, AGENT_VM_DIR
 
 from . import validator as _validator
-from .guide_generator import generate_agentloop_guide
 from .validator import validate_agentloop_file
 
 WORKPLACE_KIND = "agentloop_workplace"
+
+AGENTLOOP_SKILL_DIR = os.path.join(os.path.dirname(__file__), "skill")
+GUIDE_DIR_NAME = "guide"
+
+
+def ensure_agentloop_guide(workplace_root: str) -> str:
+    """把开发手册拷进沙盒根目录的 guide/，返回目录路径。
+
+    create / upgrade 都会调用；已存在时整目录覆盖，保证读到的是当前仓库里的版本。
+    """
+    dest = os.path.join(workplace_root, GUIDE_DIR_NAME)
+    if os.path.isdir(dest):
+        shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(AGENTLOOP_SKILL_DIR, dest)
+    return dest
 
 
 def _safe_name(name: str) -> str:
@@ -42,9 +56,10 @@ hooks:
 """
 
 
-def _write_sandbox(root: str, name: str, goal: str):
-    """写 GOAL.md / GUIDE.md / evals/validate.py。"""
-    write_goal_and_guide(root, goal, generate_agentloop_guide(name, goal))
+def _write_sandbox(root: str, goal: str):
+    """写 GOAL.md、guide/ 与 evals/validate.py。"""
+    write_goal(root, goal)
+    ensure_agentloop_guide(root)
 
     evals_dir = os.path.join(root, "evals")
     os.makedirs(evals_dir, exist_ok=True)
@@ -79,13 +94,14 @@ def agentloop_factory_init(
             f.write(_skeleton(base, goal))
         action_msg = f"已为你搭建了全新的 '{base}' 范式骨架"
 
-    _write_sandbox(workplace_root, base, goal)
+    _write_sandbox(workplace_root, goal)
 
     sandbox_root = f"/agent_vm/{WORKPLACE_KIND}/{short_uuid}"
     return (
         f"【AgentLoop 工厂分配成功】工作区路径：{sandbox_root}（workplace_id: {short_uuid}）。\n"
         f"{action_msg}。\n"
-        f"💡 系统已在沙盒根目录生成官方说明文档 GUIDE.md（含阶段/动作词汇表），动手前请先通读！\n"
+        f"📘 开发手册：{sandbox_root}/guide/SKILL.md"
+        f"（先读它，再按索引取 references/ 下对应文档）。\n"
         f"🧪 自测脚本：`evals/validate.py`，在沙盒根目录执行 `uv run evals/validate.py` 即可完成"
         f"格式 / 功能 / 关键词汇三重校验（结论写入 evals/outputs/validation.json）。\n"
         f'🔀 校验全绿后，用 KernelUpgrade(action="merge", type="agentloop", target="{short_uuid}/{base}") 申请合并。'

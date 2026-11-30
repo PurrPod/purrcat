@@ -1,6 +1,9 @@
 # UI Plugin 开发指南（极简模式界面插件）
 
 > 落地目录：`~/.purrcat/webmin-plugins/<id>/` ｜ 市场仓库：`PurrPod/ui-plugins` ｜ 宿主：`ui/web-minimal`（`/minimal`）｜ 相关接口：[../api/webmin.md](../api/webmin.md)
+>
+> Agent 侧执行手册：`KernelUpgrade(action="create"|"upgrade", type="ui-plugin")` 会把开发手册整体拷到
+> 插件目录的 `guide/`（`SKILL.md` + 按模块拆分的 `references/` 契约 + `templates/` 骨架）；本文仍是权威参考。
 
 UI Plugin 以 **iframe** 入驻极简模式（`web-minimal`）宿主的 `slot.area` 区域，通过 **postMessage 的 `callAction` 动作总线**与纯静态宿主通信。
 

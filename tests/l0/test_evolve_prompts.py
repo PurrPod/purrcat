@@ -5,16 +5,11 @@ from __future__ import annotations
 import hashlib
 
 from src.evolve.agentloop import factory as agentloop_factory
-from src.evolve.agentloop.guide_generator import generate_agentloop_guide
 from src.evolve.graph import factory as graph_factory
-from src.evolve.graph.guide_generator import generate_graph_guide
-from src.evolve.mcp.guide_generator import generate_mcp_guide
 from src.evolve.sensor import factory as sensor_factory
-from src.evolve.sensor.guide_generator import generate_sensor_guide
 from src.evolve.skill.guide_generator import generate_skill_guide
 from src.evolve.skill.prompts import build_expected_output_prompt
 from src.evolve.ui_plugin import factory as ui_plugin_factory
-from src.evolve.ui_plugin.guide_generator import generate_ui_plugin_guide
 
 
 def _sha(text: str) -> str:
@@ -23,36 +18,14 @@ def _sha(text: str) -> str:
 
 def test_guide_outputs_are_byte_identical():
     # 重构只允许搬动模板，不允许改写内容；哈希即逐字锁。
-    assert _sha(generate_sensor_guide("demo")) == (
-        "fe4ff3967e1059d440f665f468b02235de2b5bd069d66077317fe014b07fbc9f"
-    )
     assert _sha(generate_skill_guide("demo")) == (
         "dac1839b391234533b4537d3bd1f749b8fea326e59e861d33649e59361c044d9"
     )
-    assert _sha(generate_mcp_guide("demo", "", "D:/vm")) == (
-        "cc23cc9d3c187d4a89c8d4d1ea845e6dd13ff490dee7435c77a44cdfc545a2e6"
-    )
-    assert _sha(generate_graph_guide("demo")) == (
-        "fbe202083b5afab6a316f12498ed8202df5f87b6549ca1df3993adf0888fddbe"
-    )
-    assert _sha(generate_agentloop_guide("demo")) == (
-        "5ffecb598f67e290328857b73c0e0472f815091b7356d6f341593346a12532f0"
-    )
-    assert _sha(
-        generate_ui_plugin_guide("demo", "Demo", "panel", "D:/vm/ui-plugin/demo")
-    ) == ("216248324a0d4e510ecc6739499cef9a2ab9fa0bb3f7b0f10cddf8916fe1332a")
 
 
 def test_goal_is_injected_into_every_guide():
     goal = "构建一个演示目标"
-    assert goal in generate_sensor_guide("demo", goal)
     assert goal in generate_skill_guide("demo", goal)
-    assert goal in generate_mcp_guide("demo", goal)
-    assert goal in generate_graph_guide("demo", goal)
-    assert goal in generate_agentloop_guide("demo", goal)
-    assert goal in generate_ui_plugin_guide(
-        "demo", "Demo", "panel", "D:/vm/ui-plugin/demo", goal
-    )
 
 
 def test_skill_eval_prompt_keeps_order_and_checklist_format():

@@ -9,7 +9,7 @@ KERNELUPGRADE_TOOL_SCHEMA = {
             "支持 type：skill（技能）、mcp（MCP Server）、sensor（外部感知器）、graph（任务图）、"
             "agentloop（主循环范式）、ui-plugin（极简模式 UI 插件）。\n"
             "action 语义：\n"
-            "- create：在某 type 的隔离沙盒中搭建全新骨架（再读沙盒内 GUIDE.md 开发）；\n"
+            "- create：在某 type 的隔离沙盒中搭建全新骨架（再读沙盒内 guide/SKILL.md 或 GUIDE.md 开发）；\n"
             "- upgrade：把正式区中已存在的该 type 对象（必要时连带配置）搬进沙盒再改；"
             "注意：MCP 只有源码落在受管 mcps 目录里的才能升级，外部自行下载、仅注册在 mcp_config.json 的 MCP 会报错；\n"
             "- merge：代发合并审批请求（等同原 Request 的 *_merge，仍需用户 Yes/No）；\n"

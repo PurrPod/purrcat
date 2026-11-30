@@ -17,7 +17,7 @@ class InitReq(BaseModel):
     type: str = "skill"
     name: str
     is_upgrade: bool
-    goal: str = ""  # 本次构建目标（写入 GOAL.md 并嵌入 GUIDE.md）
+    goal: str = ""  # 本次构建目标（写入沙盒 GOAL.md）
     # trace2skill 入口：为 true 时把来源会话的 Token 快照写入沙盒 trace_meta.json
     trace: bool = False
     session_id: str = ""

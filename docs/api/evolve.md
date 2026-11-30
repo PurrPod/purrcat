@@ -47,7 +47,7 @@ curl 'http://127.0.0.1:8000/api/evolve/list?type=skill'
 | type | body | string | 否 | 加工厂类型，默认 `skill` |
 | name | body | string | 是 | 模块名称 |
 | is_upgrade | body | boolean | 是 | 是否为升级（`false` 为改进） |
-| goal | body | string | 否 | 本次构建目标（写入 `GOAL.md` 并嵌入 `GUIDE.md`），默认空串 |
+| goal | body | string | 否 | 本次构建目标（写入沙盒 `GOAL.md`），默认空串 |
 | trace | body | boolean | 否 | trace2skill 入口：为 `true` 时快照来源会话 Token 到沙盒 `trace_meta.json`，默认 `false` |
 | session_id | body | string | 否 | 来源会话 ID，配合 `trace` 使用 |
 

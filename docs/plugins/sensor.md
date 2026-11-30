@@ -1,6 +1,9 @@
 # Sensor 开发指南（感官中枢）
 
 > 落地目录：`~/.purrcat/sensor/<name>.py` ｜ 运行时配置：`~/.purrcat/activate_sensor.json` ｜ 市场仓库：`PurrPod/sensors`
+>
+> Agent 侧执行手册：`KernelUpgrade(action="create"|"upgrade", type="sensor")` 会把开发手册整体拷到
+> 沙盒根目录的 `guide/`（`SKILL.md` + 按模块拆分的 `references/`）；本文仍是权威参考。
 
 Sensor 把外部事件（飞书/微信消息、RSS 更新、闹钟等）推给 Agent，并可把回复发回外部渠道。每个 Sensor 是**独立常驻 Python 子进程**。
 

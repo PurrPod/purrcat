@@ -27,7 +27,7 @@ def _missing_error(t: str, target: str, name: str) -> str:
 def _artifact_error(t: str, target: str, artifact: str) -> str:
     return (
         f"沙盒中 {t} '{target}' 缺少合并必需产物 `{artifact}`：审批通过后也会合并失败，故此处直接拦截。\n"
-        "请按沙盒内 GUIDE.md 补齐后重试。"
+        "请按沙盒内开发手册（guide/SKILL.md 或 GUIDE.md）补齐后重试。"
     )
 
 
