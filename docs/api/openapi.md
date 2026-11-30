@@ -1620,6 +1620,47 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 ## Memory System
 
+### `GET /api/memory/dreaming`
+
+**标题**：Get Dreaming
+
+Dreaming 开关、上次执行时间与运行状态。
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+
+### `PUT /api/memory/dreaming`
+
+**标题**：Update Dreaming
+
+开启/关闭每日 Dreaming。
+
+#### 请求体
+
+**Schema**：`Payload`
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
+### `POST /api/memory/dreaming/run`
+
+**标题**：Run Dreaming
+
+手动触发一次 Dreaming；关闭自动开关时也可使用。
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+
 ### `GET /api/memory/events`
 
 **标题**：Get Events

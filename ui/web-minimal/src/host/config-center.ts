@@ -2452,6 +2452,7 @@ import { HOST } from './state.js';
       save.addEventListener('click', function () {
         const obj: Record<string, any> = {};
         MEMORY_FIELDS.forEach(function (f) { obj[f.key] = inputs[f.key].value; });
+        obj.dreaming_enabled = !!data.dreaming_enabled;
         save.disabled = true;
         putCfg(key, obj)
           .then(function () { delete cfgState.data[key]; rerenderConfig(main, key); })

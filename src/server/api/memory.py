@@ -63,6 +63,38 @@ def update_profile(profile_id: str, payload: dict = Body(...)):
     return _update_record(profile_id, payload)
 
 
+@router.get("/dreaming")
+def get_dreaming():
+    """Dreaming 开关、上次执行时间与运行状态。"""
+    from src.memory.dreaming import get_dreaming_status
+
+    return get_dreaming_status()
+
+
+@router.put("/dreaming")
+def update_dreaming(payload: dict = Body(...)):
+    """开启/关闭每日 Dreaming。"""
+    if "enabled" not in payload:
+        raise HTTPException(status_code=400, detail="缺少 enabled")
+    enabled = payload.get("enabled")
+    if not isinstance(enabled, bool):
+        raise HTTPException(status_code=400, detail="enabled 必须是布尔值")
+    from src.memory.dreaming import set_dreaming_enabled
+
+    return set_dreaming_enabled(enabled)
+
+
+@router.post("/dreaming/run")
+def run_dreaming():
+    """手动触发一次 Dreaming；关闭自动开关时也可使用。"""
+    from src.memory.dreaming import trigger_dreaming
+
+    result = trigger_dreaming()
+    if not result.get("started"):
+        raise HTTPException(status_code=409, detail="Dreaming 正在运行")
+    return result
+
+
 def _update_record(record_id: str, payload: dict):
     try:
         from src.memory import update_record

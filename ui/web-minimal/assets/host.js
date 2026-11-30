@@ -3180,6 +3180,7 @@
         MEMORY_FIELDS.forEach(function(f) {
           obj[f.key] = inputs[f.key].value;
         });
+        obj.dreaming_enabled = !!data.dreaming_enabled;
         save.disabled = true;
         putCfg(key, obj).then(function() {
           delete cfgState.data[key];

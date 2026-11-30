@@ -26,6 +26,7 @@ def _write_healthy_memory_json(path):
             {
                 "event_retention_days": 30,
                 "decay_half_life_days": 90,
+                "dreaming_enabled": False,
                 "_version": 1,
             },
             f,

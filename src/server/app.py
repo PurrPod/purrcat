@@ -85,6 +85,9 @@ def create_app(port: int | None = None) -> FastAPI:
         @app.on_event("startup")
         def _publish_runtime_port():
             write_runtime_state(port)
+            from src.memory.dreaming import start_dreaming_scheduler
+
+            start_dreaming_scheduler()
 
         @app.on_event("shutdown")
         def _clear_runtime_port():

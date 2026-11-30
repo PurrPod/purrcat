@@ -4236,6 +4236,86 @@
         ]
       }
     },
+    "/api/memory/dreaming": {
+      "get": {
+        "description": "Dreaming 开关、上次执行时间与运行状态。",
+        "operationId": "get_dreaming_api_memory_dreaming_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Dreaming",
+        "tags": [
+          "Memory System"
+        ]
+      },
+      "put": {
+        "description": "开启/关闭每日 Dreaming。",
+        "operationId": "update_dreaming_api_memory_dreaming_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Dreaming",
+        "tags": [
+          "Memory System"
+        ]
+      }
+    },
+    "/api/memory/dreaming/run": {
+      "post": {
+        "description": "手动触发一次 Dreaming；关闭自动开关时也可使用。",
+        "operationId": "run_dreaming_api_memory_dreaming_run_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Dreaming",
+        "tags": [
+          "Memory System"
+        ]
+      }
+    },
     "/api/memory/events": {
       "get": {
         "description": "分页读取事件记忆。",

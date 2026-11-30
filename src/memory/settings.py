@@ -18,6 +18,7 @@ MEMORY_CONFIG_PATH = os.path.join(PURRCAT_DIR, "memory.json")
 DEFAULTS = {
     "event_retention_days": 90,
     "decay_half_life_days": DECAY_HALF_LIFE_DAYS,
+    "dreaming_enabled": False,
 }
 
 RANGES = {
@@ -53,6 +54,11 @@ def _to_number(key: str, value) -> float:
 
 
 def _validate_one(key: str, value):
+    if key == "dreaming_enabled":
+        if not isinstance(value, bool):
+            raise ValueError("dreaming_enabled 必须是布尔值")
+        return value
+
     minimum, maximum = RANGES[key]
     number = _to_number(key, value)
     if number < minimum or number > maximum:

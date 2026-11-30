@@ -37,6 +37,7 @@ def test_validate_coerces_strings_and_rounds_floats():
     assert result == {
         "event_retention_days": 30,
         "decay_half_life_days": 45.1235,
+        "dreaming_enabled": False,
     }
 
 

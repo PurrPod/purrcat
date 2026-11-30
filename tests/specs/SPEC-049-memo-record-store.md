@@ -24,6 +24,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 - 新 SQLite 文件 `~/.purrcat/data/memory/memory.db`（旧 `events.db` / `experiences.db` 不读写）。
 - `events(event_id, content UNIQUE, content_hash UNIQUE, remark, created_at)`；
   `events_fts(event_id UNINDEXED, tokens, tokenize='unicode61')`。
+  （`reuse_score` / `reuse_updated_at` 见 SPEC-051。）
 - `profiles(profile_id, content UNIQUE, content_hash UNIQUE, remark, created_at)`，无 FTS、无向量。
 - `event_id = evt_<md5(content)>`，`profile_id = prf_<md5(content)>`。
 - `remark = 来源于 session_<session_id>`；无 session 时为 `来源于 session_unknown`。

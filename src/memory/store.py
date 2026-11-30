@@ -9,8 +9,15 @@ from __future__ import annotations
 import os
 import sqlite3
 import threading
+from datetime import datetime
 
 from src.memory.config import MEMORY_DB_PATH
+from src.memory.reuse import (
+    INITIAL_REUSE,
+    LOW_REUSE_THRESHOLD,
+    effective_reuse,
+    reuse_after_hit,
+)
 
 from .purrmemo.core.clock import now_iso
 from .purrmemo.core.filters import build_fts_query, build_fts_query_or, tokenize_for_fts
@@ -23,7 +30,9 @@ CREATE TABLE IF NOT EXISTS events (
     content TEXT NOT NULL UNIQUE,
     content_hash TEXT NOT NULL UNIQUE,
     remark TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    reuse_score REAL NOT NULL DEFAULT 0.6,
+    reuse_updated_at TEXT NOT NULL DEFAULT ''
 )
 """
 
@@ -74,6 +83,24 @@ class MemoryStore:
                 "CREATE INDEX IF NOT EXISTS idx_profiles_created_at"
                 " ON profiles (created_at)"
             )
+            columns = {
+                row["name"]
+                for row in self.conn.execute("PRAGMA table_info(events)").fetchall()
+            }
+            if "reuse_score" not in columns:
+                self.conn.execute(
+                    "ALTER TABLE events ADD COLUMN reuse_score"
+                    " REAL NOT NULL DEFAULT 0.6"
+                )
+            if "reuse_updated_at" not in columns:
+                self.conn.execute(
+                    "ALTER TABLE events ADD COLUMN reuse_updated_at"
+                    " TEXT NOT NULL DEFAULT ''"
+                )
+            self.conn.execute(
+                "UPDATE events SET reuse_updated_at = created_at"
+                " WHERE reuse_updated_at IS NULL OR reuse_updated_at = ''"
+            )
             ensure_outbox(self.conn)
 
     # ── 写 ──
@@ -89,13 +116,14 @@ class MemoryStore:
         content: str,
         session_id: str | None,
         created_at: str | None,
+        remark: str | None = None,
     ) -> dict:
         content = (content or "").strip()
         if not content:
             raise ValueError("记忆内容不能为空")
 
         content_hash = content_hash_for(content)
-        remark = self._remark(session_id)
+        remark = remark or self._remark(session_id)
         timestamp = created_at or now_iso()
 
         with self._lock:
@@ -105,21 +133,42 @@ class MemoryStore:
                     (content_hash, content),
                 ).fetchone()
                 if existing:
-                    return {**dict(existing), "is_new": False}
+                    record = dict(existing)
+                    if table == "events":
+                        record = self._decorate_event(record)
+                    return {**record, "is_new": False}
 
-                self.conn.execute(
-                    f"""
-                    INSERT INTO {table}
-                        ({id_column}, content, content_hash, remark, created_at)
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                    (record_id, content, content_hash, remark, timestamp),
-                )
                 if table == "events":
+                    self.conn.execute(
+                        """
+                        INSERT INTO events
+                            (event_id, content, content_hash, remark, created_at,
+                             reuse_score, reuse_updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            record_id,
+                            content,
+                            content_hash,
+                            remark,
+                            timestamp,
+                            INITIAL_REUSE,
+                            timestamp,
+                        ),
+                    )
                     self._write_fts(self.conn, record_id, content)
                     enqueue(self.conn, record_id, "upsert")
+                else:
+                    self.conn.execute(
+                        """
+                        INSERT INTO profiles
+                            (profile_id, content, content_hash, remark, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (record_id, content, content_hash, remark, timestamp),
+                    )
 
-        return {
+        result = {
             id_column: record_id,
             "content": content,
             "content_hash": content_hash,
@@ -127,23 +176,36 @@ class MemoryStore:
             "created_at": timestamp,
             "is_new": True,
         }
+        if table == "events":
+            result["reuse_score"] = INITIAL_REUSE
+            result["reuse_updated_at"] = timestamp
+            result = self._decorate_event(result)
+        return result
 
     def add_event(
-        self, content: str, session_id: str | None = None, created_at: str | None = None
+        self,
+        content: str,
+        session_id: str | None = None,
+        created_at: str | None = None,
+        remark: str | None = None,
     ) -> dict:
         content = (content or "").strip()
         record_id = event_id_for(content)
         return self._add(
-            "events", "event_id", record_id, content, session_id, created_at
+            "events", "event_id", record_id, content, session_id, created_at, remark
         )
 
     def add_profile(
-        self, content: str, session_id: str | None = None, created_at: str | None = None
+        self,
+        content: str,
+        session_id: str | None = None,
+        created_at: str | None = None,
+        remark: str | None = None,
     ) -> dict:
         content = (content or "").strip()
         record_id = profile_id_for(content)
         return self._add(
-            "profiles", "profile_id", record_id, content, session_id, created_at
+            "profiles", "profile_id", record_id, content, session_id, created_at, remark
         )
 
     @staticmethod
@@ -154,13 +216,23 @@ class MemoryStore:
             (event_id, tokenize_for_fts(content)),
         )
 
+    @staticmethod
+    def _decorate_event(record: dict, now: datetime | None = None) -> dict:
+        """把数据库里的复用度基线换算为当前有效复用度。"""
+        record["reuse_score"] = effective_reuse(
+            record.get("reuse_score", INITIAL_REUSE),
+            record.get("reuse_updated_at") or record.get("created_at", ""),
+            now=now,
+        )
+        return record
+
     # ── 读 ──
     def get_event(self, event_id: str) -> dict | None:
         with self._lock:
             row = self.conn.execute(
                 "SELECT * FROM events WHERE event_id = ?", (event_id,)
             ).fetchone()
-        return dict(row) if row else None
+        return self._decorate_event(dict(row)) if row else None
 
     def get_profile(self, profile_id: str) -> dict | None:
         with self._lock:
@@ -185,7 +257,23 @@ class MemoryStore:
         params.extend([limit, max(0, offset)])
         with self._lock:
             rows = self.conn.execute(sql, params).fetchall()
-        return [dict(row) for row in rows]
+        return [self._decorate_event(dict(row)) for row in rows]
+
+    def list_low_reuse_events(
+        self,
+        threshold: float = LOW_REUSE_THRESHOLD,
+        limit: int = 100,
+        now: datetime | None = None,
+    ) -> list[dict]:
+        """按有效复用度升序返回低于阈值的事件。"""
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT * FROM events ORDER BY created_at"
+            ).fetchall()
+        records = [self._decorate_event(dict(row), now=now) for row in rows]
+        low = [item for item in records if item["reuse_score"] < threshold]
+        low.sort(key=lambda item: item["reuse_score"])
+        return low[: max(0, limit)]
 
     def list_profiles(self, limit: int = 30, offset: int = 0) -> list[dict]:
         with self._lock:
@@ -226,6 +314,37 @@ class MemoryStore:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def touch_events(
+        self, event_ids: list[str], now: datetime | None = None
+    ) -> list[str]:
+        """检索命中后提升复用度；返回实际更新的 ID。"""
+        ids = list(dict.fromkeys(event_ids or []))
+        if not ids:
+            return []
+        current = now or datetime.now()
+        stamp = current.isoformat()
+        touched: list[str] = []
+        with self._lock:
+            with self.conn:
+                for event_id in ids:
+                    row = self.conn.execute(
+                        "SELECT reuse_score, reuse_updated_at, created_at"
+                        " FROM events WHERE event_id = ?",
+                        (event_id,),
+                    ).fetchone()
+                    if not row:
+                        continue
+                    base = row["reuse_score"]
+                    anchor = row["reuse_updated_at"] or row["created_at"]
+                    new_score = reuse_after_hit(base, anchor, now=current)
+                    self.conn.execute(
+                        "UPDATE events SET reuse_score = ?, reuse_updated_at = ?"
+                        " WHERE event_id = ?",
+                        (new_score, stamp, event_id),
+                    )
+                    touched.append(event_id)
+        return touched
+
     # ── 删除 ──
     def delete_record(self, record_id: str) -> dict | None:
         if not record_id:
@@ -264,15 +383,29 @@ class MemoryStore:
                 )
         return snapshot
 
-    def update_record(self, record_id: str, content: str) -> dict | None:
+    def update_record(
+        self,
+        record_id: str,
+        content: str,
+        remark: str = "用户手动修改",
+        reset_reuse: bool = False,
+    ) -> dict | None:
         """按记录 ID 更新正文；ID、来源与创建时间保持不变。"""
         if not record_id:
             return None
         if record_id.startswith("prf_"):
-            return self.update_profile(record_id, content)
-        return self.update_event(record_id, content)
+            return self.update_profile(record_id, content, remark=remark)
+        return self.update_event(
+            record_id, content, remark=remark, reset_reuse=reset_reuse
+        )
 
-    def update_event(self, event_id: str, content: str) -> dict | None:
+    def update_event(
+        self,
+        event_id: str,
+        content: str,
+        remark: str = "用户手动修改",
+        reset_reuse: bool = False,
+    ) -> dict | None:
         content = (content or "").strip()
         if not content:
             raise ValueError("事件内容不能为空")
@@ -292,16 +425,32 @@ class MemoryStore:
                 ).fetchone()
                 if conflict:
                     raise ValueError("相同内容已存在于另一条事件")
-                self.conn.execute(
-                    "UPDATE events SET content = ?, content_hash = ?, remark = ?"
-                    " WHERE event_id = ?",
-                    (content, content_hash, "用户手动修改", event_id),
-                )
+                if reset_reuse:
+                    self.conn.execute(
+                        "UPDATE events SET content = ?, content_hash = ?, remark = ?,"
+                        " reuse_score = ?, reuse_updated_at = ? WHERE event_id = ?",
+                        (
+                            content,
+                            content_hash,
+                            remark,
+                            INITIAL_REUSE,
+                            datetime.now().isoformat(),
+                            event_id,
+                        ),
+                    )
+                else:
+                    self.conn.execute(
+                        "UPDATE events SET content = ?, content_hash = ?, remark = ?"
+                        " WHERE event_id = ?",
+                        (content, content_hash, remark, event_id),
+                    )
                 self._write_fts(self.conn, event_id, content)
                 enqueue(self.conn, event_id, "upsert")
         return self.get_event(event_id)
 
-    def update_profile(self, profile_id: str, content: str) -> dict | None:
+    def update_profile(
+        self, profile_id: str, content: str, remark: str = "用户手动修改"
+    ) -> dict | None:
         content = (content or "").strip()
         if not content:
             raise ValueError("画像内容不能为空")
@@ -324,7 +473,7 @@ class MemoryStore:
                 self.conn.execute(
                     "UPDATE profiles SET content = ?, content_hash = ?, remark = ?"
                     " WHERE profile_id = ?",
-                    (content, content_hash, "用户手动修改", profile_id),
+                    (content, content_hash, remark, profile_id),
                 )
         return self.get_profile(profile_id)
 

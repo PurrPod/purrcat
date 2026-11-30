@@ -1,9 +1,7 @@
-import threading
 import traceback
 
 from .core.filters import date_range_for
 from .core.formatting import collection_records_to_experiences, graph_to_payload
-from .core.memory_worker.worker_agent import MemoryAgent
 from .core.schema import DEFAULT_SEARCH_TOP_K
 from .core.search_tool import RAGSearchTool
 from .core.utils import SingletonMeta
@@ -13,25 +11,9 @@ from src.utils.memory_utils import validate_memo_data, write_to_pending
 class PurrMemoClient(metaclass=SingletonMeta):
     def __init__(self, search_tool=None, auto_start=True):
         self.search_tool = search_tool if search_tool is not None else RAGSearchTool()
-        self._daemon_started = False
-        if auto_start:
-            self.init()
-
-    def _start_daemon(self):
-        """启动守护进程监听 buffer/pending"""
-        agent = MemoryAgent()
-        daemon_thread = threading.Thread(target=agent.run, daemon=True)
-        daemon_thread.start()
-        self._daemon_started = True
-        print("✅ 后台守护进程已启动，正在监听 pending 目录...")
 
     def init(self):
-        """初始化 Memory Client，启动后台守护进程。
-
-        该方法是幂等的，重复调用不会重复启动守护线程。
-        """
-        if not self._daemon_started:
-            self._start_daemon()
+        """兼容旧调用方；pending 目录轮询已由 Dreaming 取代。"""
         return True
 
     def search(self, query: str = "", filters: dict = None):

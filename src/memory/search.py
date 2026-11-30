@@ -87,7 +87,9 @@ def search_events(
             vector_results = []
 
     if not query_embedding:
-        return _fts_records(bm25_hits, store, top_k)
+        records = _fts_records(bm25_hits, store, top_k)
+        store.touch_events([item["event_id"] for item in records])
+        return records
 
     bm25_items = [
         {"id": hit["event_id"], "data": hit, "score": hit["score"]} for hit in bm25_hits
@@ -145,4 +147,6 @@ def search_events(
         if scores and max(scores) < MIN_EVENT_VECTOR_SCORE:
             records = [item for item in records if item["score"] is None]
 
-    return records[:top_k]
+    final = records[:top_k]
+    store.touch_events([item["event_id"] for item in final])
+    return final

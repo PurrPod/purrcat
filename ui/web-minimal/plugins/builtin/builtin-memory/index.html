@@ -65,6 +65,7 @@
   .navbtn.on.v-events { background: var(--terracotta); color: #fff; }
   .navbtn.on.v-profiles { background: var(--blue); color: #fff; }
   .navbtn.on.v-search { background: var(--red); color: #fff; }
+  .navbtn.on.v-dreaming { background: var(--yellow); color: var(--ink); }
 
   /* ---------- 主区 ---------- */
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -136,10 +137,15 @@
 
   .ecard {
     border-width: 2px; background: var(--paper); box-shadow: 4px 4px 0 rgba(26,26,26,.16);
-    padding: 13px 14px 11px;
+    padding: 13px 14px 22px;
   }
   .ecard:hover { box-shadow: 6px 6px 0 rgba(26,26,26,.24); }
   .ecard .xb { padding-right: 52px; }
+  .ecard .reuse {
+    position: absolute; right: 12px; bottom: 7px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--dim);
+  }
+  .ecard .reuse.low { color: var(--red); }
   .ecard .etime {
     align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 9px;
     background: var(--terracotta); color: #fff; border: 2px solid var(--ink); border-radius: 8px;
@@ -176,8 +182,7 @@
   .pager .pg:not(:disabled):hover { background: var(--cream); }
 
   /* ---------- 检索 ---------- */
-  .sbox { padding: 22px 26px; display: flex; flex-direction: column; min-height: 100%; max-width: 900px; margin: 0 auto; width: 100%; }
-  .srow { flex: none; display: flex; gap: 10px; margin-bottom: 18px; }
+  .sbox { padding: 22px 26px; display: flex; flex-direction: column; min-height: 100%; max-width: 900px; margin: 0 auto; width: 100%; }  .srow { flex: none; display: flex; gap: 10px; margin-bottom: 18px; }
   .srow input {
     flex: 1; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper);
     padding: 11px 13px; font-size: 15px; font-weight: 700;
@@ -199,6 +204,25 @@
   .md ul { list-style: disc; padding-left: 24px; margin-bottom: 14px; font-weight: 700; }
   .md li { line-height: 1.65; margin-bottom: 6px; }
   .md code { font-family: var(--mono); font-size: 12px; background: var(--cream); padding: 1px 4px; border-radius: 4px; }
+
+  /* ---------- Dreaming ---------- */
+  .dwrap { max-width: 720px; margin: 0 auto; width: 100%; padding: 24px 26px; }
+  .dcard {
+    border: 3px solid var(--ink); border-radius: 14px; background: var(--paper);
+    box-shadow: 6px 6px 0 rgba(26,26,26,1); padding: 20px; display: flex; flex-direction: column; gap: 16px;
+  }
+  .drow { display: flex; align-items: center; gap: 14px; }
+  .dtitle { font-family: var(--hand); font-weight: 700; font-size: 20px; }
+  .dhint { color: var(--ink2); font-size: 12px; font-weight: 700; margin-top: 3px; }
+  .dmeta {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border-top: 2px dashed var(--line2); padding-top: 12px; font-size: 12px; font-weight: 700; color: var(--ink2);
+  }
+  .dmeta b { color: var(--ink); }
+  .dout {
+    background: var(--cream); border: 2px dashed var(--line2); border-radius: 10px;
+    padding: 12px 14px; font-size: 12px; font-weight: 700; line-height: 1.65; color: var(--ink2); white-space: pre-wrap;
+  }
 
   /* ---------- 弹层 ---------- */
   .ov {
@@ -265,6 +289,10 @@
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <div><div class="nt">事件检索</div><div class="ns">与 Agent 同通道</div></div>
       </button>
+      <button class="navbtn v-dreaming" data-view="dreaming">
+        <svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5Z"/><path d="M18 3v3"/><path d="M16.5 4.5h3"/></svg>
+        <div><div class="nt">Dreaming</div><div class="ns">每日整理画像</div></div>
+      </button>
     </div>
   </div>
 
@@ -320,6 +348,28 @@
           <div id="s-res"></div>
         </div>
       </div>
+
+      <!-- Dreaming -->
+      <div class="view" id="v-dreaming" hidden>
+        <div class="dwrap">
+          <div class="dcard">
+            <div class="drow">
+              <div style="flex:1;min-width:0">
+                <div class="dtitle">记忆管理员 Dreaming</div>
+                <div class="dhint">检查画像冲突与冗余，用会话记录作证据，自动精简合并。</div>
+              </div>
+              <button class="btn" id="dm-toggle">已关闭</button>
+            </div>
+            <div class="dmeta"><span>上次执行</span><b id="dm-last">从未</b></div>
+            <div class="dmeta"><span>当前状态</span><b id="dm-state">仅手动</b></div>
+            <button class="btn primary" id="dm-run" style="align-self:flex-start">
+              <svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5Z"/></svg>
+              立即 Dreaming
+            </button>
+            <div class="dout" id="dm-out">尚未执行。</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -368,10 +418,11 @@
   var ICONS = {
     events: '<svg viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3.5 6h.01"/><path d="M3.5 12h.01"/><path d="M3.5 18h.01"/></svg>',
     profiles: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
-    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    dreaming: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5Z"/><path d="M18 3v3"/><path d="M16.5 4.5h3"/></svg>'
   };
-  var ICO_COLORS = { events: 'var(--terracotta)', profiles: 'var(--blue)', search: 'var(--red)' };
-  var TITLES = { events: '事件记忆', profiles: '用户画像', search: '事件检索' };
+  var ICO_COLORS = { events: 'var(--terracotta)', profiles: 'var(--blue)', search: 'var(--red)', dreaming: 'var(--yellow)' };
+  var TITLES = { events: '事件记忆', profiles: '用户画像', search: '事件检索', dreaming: 'Dreaming' };
   var EMPTY_TEXT = { events: '还没有事件记忆', profiles: '还没有用户画像' };
 
   var API = {
@@ -381,13 +432,17 @@
     updateProfile: function (id) { return '/api/memory/profiles/' + encodeURIComponent(id); },
     delEvent: function (id) { return '/api/memory/events/' + encodeURIComponent(id); },
     delProfile: function (id) { return '/api/memory/profiles/' + encodeURIComponent(id); },
-    search: function (q) { return '/api/memory/search?q=' + encodeURIComponent(q); }
+    search: function (q) { return '/api/memory/search?q=' + encodeURIComponent(q); },
+    dreaming: function () { return '/api/memory/dreaming'; },
+    dreamingRun: function () { return '/api/memory/dreaming/run'; }
   };
 
   var S = {
     view: 'events',
     events: { items: [], total: 0, page: 0, size: 20 },
     profiles: { items: [], total: 0, page: 0, size: 20 },
+    dreaming: { enabled: false, running: false, last_dreaming_at: '', last_summary: '' },
+    dreamingTimer: null,
     editTarget: null,
     deleteTarget: null,
     saving: false
@@ -441,7 +496,7 @@
   /* ======================== 视图切换 ======================== */
   function switchView(mode) {
     S.view = mode;
-    var ids = { events: 'v-events', profiles: 'v-profiles', search: 'v-search' };
+    var ids = { events: 'v-events', profiles: 'v-profiles', search: 'v-search', dreaming: 'v-dreaming' };
     Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = (k !== mode); });
     Array.prototype.forEach.call(document.querySelectorAll('.navbtn[data-view]'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-view') === mode);
@@ -449,9 +504,10 @@
     $('mh-title').textContent = TITLES[mode];
     $('mh-ico').style.color = ICO_COLORS[mode];
     $('mh-ico').innerHTML = ICONS[mode];
-    $('btn-refresh').hidden = (mode === 'search');
-    if (mode !== 'search') reload(mode);
-    if (mode === 'search') renderSearchHint();
+    $('btn-refresh').hidden = (mode === 'search' || mode === 'dreaming');
+    if (mode === 'search') { renderSearchHint(); return; }
+    if (mode === 'dreaming') { loadDreaming(); return; }
+    reload(mode);
   }
 
   /* ======================== 列表加载 ======================== */
@@ -488,6 +544,8 @@
         return '<div class="xcard ecard">'
           + '<div class="etime">' + esc(fmtStamp(evt.created_at)) + '</div>'
           + '<div class="xb">' + esc(evt.content) + '</div>'
+          + '<div class="reuse' + (Number(evt.reuse_score) < 0.1 ? ' low' : '') + '">复用 '
+          + (Number(evt.reuse_score) || 0).toFixed(2) + '</div>'
           + '<div class="row-actions">'
           + '<button class="iconbtn edit" data-edit="events" data-id="' + esc(evt.event_id) + '" title="编辑">' + PENCIL + '</button>'
           + '<button class="iconbtn del" data-del="events" data-id="' + esc(evt.event_id) + '" title="删除">' + TRASH + '</button>'
@@ -632,6 +690,58 @@
     });
   }
 
+  /* ======================== Dreaming ======================== */
+  function renderDreaming(d) {
+    S.dreaming = d || S.dreaming;
+    var enabled = !!S.dreaming.enabled;
+    var running = !!S.dreaming.running;
+    var toggle = $('dm-toggle');
+    toggle.textContent = enabled ? '已开启' : '已关闭';
+    toggle.className = 'btn' + (enabled ? ' primary' : '');
+    $('dm-last').textContent = S.dreaming.last_dreaming_at ? fmtStamp(S.dreaming.last_dreaming_at) : '从未';
+    $('dm-state').textContent = running ? '正在整理…' : (enabled ? '每日自动' : '仅手动');
+    $('dm-run').disabled = running;
+    $('dm-out').textContent = S.dreaming.last_summary || (running ? '管理员正在检查画像与会话证据…' : '尚未执行。');
+  }
+
+  function loadDreaming() {
+    clearTimeout(S.dreamingTimer);
+    jget(API.dreaming()).then(function (d) {
+      renderDreaming(d);
+      if (d && d.running) {
+        S.dreamingTimer = setTimeout(function () {
+          jget(API.dreaming()).then(function (next) {
+            renderDreaming(next);
+            if (next && next.running) loadDreaming();
+          }).catch(function () {});
+        }, 2000);
+      }
+    }).catch(function () { toast('Dreaming 状态加载失败', false); });
+  }
+
+  function toggleDreaming() {
+    var next = !S.dreaming.enabled;
+    $('dm-toggle').disabled = true;
+    jsend('PUT', API.dreaming(), { enabled: next }).then(function (d) {
+      renderDreaming(d);
+      toast(next ? '已开启每日 Dreaming' : '已关闭每日 Dreaming');
+    }).catch(function (e) {
+      toast(e.message || '保存失败', false);
+    }).then(function () { $('dm-toggle').disabled = false; });
+  }
+
+  function runDreaming() {
+    $('dm-run').disabled = true;
+    jsend('POST', API.dreamingRun()).then(function () {
+      toast('Dreaming 已开始');
+      renderDreaming({ enabled: S.dreaming.enabled, running: true, last_dreaming_at: S.dreaming.last_dreaming_at, last_summary: S.dreaming.last_summary });
+      setTimeout(loadDreaming, 1200);
+    }).catch(function (e) {
+      $('dm-run').disabled = false;
+      toast(e.message || '触发失败', false);
+    });
+  }
+
   /* ======================== 事件绑定 ======================== */
   Array.prototype.forEach.call(document.querySelectorAll('.navbtn[data-view]'), function (b) {
     b.addEventListener('click', function () { switchView(b.getAttribute('data-view')); });
@@ -651,6 +761,8 @@
   });
   $('s-go').addEventListener('click', doSearch);
   $('s-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
+  $('dm-toggle').addEventListener('click', toggleDreaming);
+  $('dm-run').addEventListener('click', runDreaming);
   $('edit-x').addEventListener('click', closeEdit);
   $('edit-cancel').addEventListener('click', closeEdit);
   $('edit-save').addEventListener('click', saveEdit);
