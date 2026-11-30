@@ -1,9 +1,10 @@
 """极简模式（web-minimal）：插件后端子进程运行时。
 
 设计目标：让“自带后端功能”的 UI 插件在不修改任何 /api/* 路由的前提下，
-以独立子进程方式被拉起，并为插件自带后端管理依赖：插件只需声明
-``server/package.json``（推荐附 lockfile），宿主在首次启动/依赖变更时于插件
-目录内执行安装（``--omit=dev --ignore-scripts``），主进程的 Python /
+以独立子进程方式被拉起。启动命令由 ``plugin.json`` 的 ``backend.command/args``
+声明（旧插件回退到 ``server/server.js``），因此 Node / Python / uv 等运行时均可。
+插件自带 Node 依赖时只需声明 ``server/package.json``（推荐附 lockfile），宿主在
+首次启动/依赖变更时于插件目录内执行安装（``--omit=dev --ignore-scripts``），主进程的 Python /
 PyInstaller 打包完全不接触插件依赖，因此插件可以自由携带任意第三方包，且做到
 “装插件即生效 / 改插件热重启 / 卸插件即退出”。只读的内置插件不执行运行时
 安装，依赖需随插件目录分发。
@@ -29,11 +30,11 @@ import threading
 from src.utils._fs import read_json, write_json_atomic
 from src.utils.config import PURRCAT_DIR
 from src.server.api.plugin_runtime_support import (
-    NODE as _NODE,
+    BackendSpec,
     PluginProcessError,
     deps_fingerprint,
     deps_ready,
-    locate_plugin_entry,
+    locate_plugin_backend,
     strip_venv_env,
 )
 
@@ -46,11 +47,9 @@ _NPM_TIMEOUT = 300
 class _PluginProcess:
     """单个插件的后端子进程句柄（线程安全）。"""
 
-    def __init__(self, plugin_id: str, cwd: str, entry: str, runner: str):
+    def __init__(self, plugin_id: str, spec: BackendSpec):
         self.plugin_id = plugin_id
-        self.cwd = cwd
-        self.entry = entry
-        self.runner = runner
+        self.spec = spec
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._pending = {}  # nonce -> {"done": bool, "error": str|None, "result": ...}
@@ -61,17 +60,13 @@ class _PluginProcess:
 
     # ---- 进程生命周期 ----
     def _spawn(self):
-        if self.runner == _NODE:
-            cmd = [self._find_node(), self.entry]
-        else:  # pragma: no cover - 仅未来扩展
-            raise PluginProcessError(f"不支持的 runner: {self.runner}")
         self._ready = False
         self._last_error = None
         # 继承父进程环境，但剥离 venv 相关变量，避免 uv/pyenv 干扰子进程解释器定位
         env = strip_venv_env(os.environ)
         self._proc = subprocess.Popen(
-            cmd,
-            cwd=self.cwd,
+            list(self.spec.argv),
+            cwd=self.spec.cwd,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -84,15 +79,6 @@ class _PluginProcess:
             target=self._read_loop, daemon=True, name=f"plugin-io-{self.plugin_id}"
         ).start()
         self._wait_ready()
-
-    @staticmethod
-    def _find_node() -> str:
-        node = shutil.which("node")
-        if not node:
-            raise PluginProcessError(
-                "未找到 node 解释器，无法启动 npm 插件后端（请安装 Node.js 并确保 node 在 PATH）"
-            )
-        return node
 
     def _wait_ready(self, timeout: float = 15.0):
         """等待子进程输出 {'event':'ready'} 行（或进程退出/出错）。"""
@@ -295,8 +281,8 @@ def _get_or_start(
             _PROCESSES.pop(plugin_id, None)
         if not os.path.isdir(plugin_dir):
             raise PluginProcessError(f"插件 {plugin_id} 目录不存在")
-        cwd, entry, runner = locate_plugin_entry(plugin_dir)
-        proc = _PluginProcess(plugin_id, cwd, entry, runner)
+        spec = locate_plugin_backend(plugin_dir)
+        proc = _PluginProcess(plugin_id, spec)
         proc._spawn()
         _PROCESSES[plugin_id] = proc
         return proc

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 
 from src.server.api.common import resolve_within
+from src.server.api.plugin_runtime_support import normalize_backend_declaration
 from src.utils._fs import read_json
 
 
@@ -48,9 +49,20 @@ def scan_plugin_roots(roots_low_to_high) -> dict:
 
 
 def plugin_backend_info(plugin_dir: str) -> dict | None:
-    """探测插件是否自带后端：有 server/server.js 则报告 kind='npm'。"""
-    server_js = os.path.join(plugin_dir, "server", "server.js")
-    if os.path.isfile(server_js):
+    """探测插件后端：优先读 plugin.json 的 command 声明，回退旧版 server.js。"""
+    descriptor = read_json(os.path.join(plugin_dir, "plugin.json"))
+    backend = descriptor.get("backend") if isinstance(descriptor, dict) else None
+    declaration = normalize_backend_declaration(backend)
+    if declaration is not None:
+        info = {
+            "kind": "command",
+            "command": declaration["command"],
+            "args": declaration["args"],
+        }
+        if declaration["cwd"]:
+            info["cwd"] = declaration["cwd"]
+        return info
+    if os.path.isfile(os.path.join(plugin_dir, "server", "server.js")):
         return {"kind": "npm"}
     return None
 

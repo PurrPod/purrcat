@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 
 import pytest
 
@@ -93,10 +94,34 @@ def test_resolve_plugin_subdir_and_dir_priority(tmp_path):
     assert webmin_scan.resolve_plugin_dir("missing", roots) is None
 
 
-def test_plugin_backend_info_detects_server_entry(tmp_path):
-    """SPEC-021：只有 server/server.js 存在才报告 npm 后端。"""
-    plugin_dir = tmp_path / "p1"
-    (plugin_dir / "server").mkdir(parents=True)
+def test_plugin_backend_info_reports_declared_command(tmp_path):
+    """SPEC-053：plugin.json 声明的 command/args/cwd 原样进入清单。"""
+    plugin_dir = _write_plugin(
+        tmp_path,
+        "p1",
+        "p1",
+        {
+            "backend": {
+                "command": "uv",
+                "args": ["run", "python", "server/main.py"],
+                "cwd": "server",
+            }
+        },
+    )
+    (plugin_dir / "server").mkdir()
+
+    assert webmin_scan.plugin_backend_info(str(plugin_dir)) == {
+        "kind": "command",
+        "command": "uv",
+        "args": ["run", "python", "server/main.py"],
+        "cwd": "server",
+    }
+
+
+def test_plugin_backend_info_falls_back_to_server_js(tmp_path):
+    """SPEC-053：未声明 command 时，仍按 server/server.js 报告 npm 后端。"""
+    plugin_dir = _write_plugin(tmp_path, "p1", "p1", {"backend": {"kind": "npm"}})
+    (plugin_dir / "server").mkdir()
     assert webmin_scan.plugin_backend_info(str(plugin_dir)) is None
 
     (plugin_dir / "server" / "server.js").write_text("// x", encoding="utf-8")
@@ -106,23 +131,94 @@ def test_plugin_backend_info_detects_server_entry(tmp_path):
 # ── 后端进程与依赖就绪 ──
 
 
-def test_locate_plugin_entry_requires_server_js(tmp_path):
-    """SPEC-021：后端定位只认 server/server.js，缺失时抛进程层错误。"""
+def test_locate_plugin_backend_uses_declared_command(tmp_path):
+    """SPEC-053：显式 command/args/cwd 优先，绝对命令直接使用。"""
+    plugin_dir = _write_plugin(
+        tmp_path,
+        "p1",
+        "p1",
+        {
+            "backend": {
+                "command": sys.executable,
+                "args": ["server/main.py"],
+                "cwd": "server",
+            }
+        },
+    )
+    (plugin_dir / "server").mkdir()
+
+    spec = plugin_runtime_support.locate_plugin_backend(str(plugin_dir))
+
+    assert spec.argv == (sys.executable, "server/main.py")
+    assert spec.cwd == str((plugin_dir / "server").resolve())
+    assert spec.legacy_npm is False
+
+
+def test_locate_plugin_backend_resolves_relative_command_inside_plugin(tmp_path):
+    """SPEC-053：相对命令解析到插件目录，越界或缺失时报错。"""
+    plugin_dir = tmp_path / "p1"
+    launcher = plugin_dir / "bin" / "run.py"
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text("", encoding="utf-8")
+    (plugin_dir / "plugin.json").write_text(
+        json.dumps({"id": "p1", "backend": {"command": "bin/run.py"}}),
+        encoding="utf-8",
+    )
+
+    spec = plugin_runtime_support.locate_plugin_backend(str(plugin_dir))
+
+    assert spec.argv[0] == str(launcher.resolve())
+    assert spec.cwd == str(plugin_dir.resolve())
+
+    (plugin_dir / "plugin.json").write_text(
+        json.dumps({"id": "p1", "backend": {"command": "../escape.py"}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(plugin_runtime_support.PluginProcessError):
+        plugin_runtime_support.locate_plugin_backend(str(plugin_dir))
+
+
+def test_locate_plugin_backend_falls_back_to_server_js(tmp_path, monkeypatch):
+    """SPEC-053：未声明 command 且存在 server/server.js 时回退 node 启动。"""
+    plugin_dir = tmp_path / "p1"
+    backend = plugin_dir / "server" / "server.js"
+    backend.parent.mkdir(parents=True)
+    backend.write_text("// x", encoding="utf-8")
+
+    monkeypatch.setattr(
+        plugin_runtime_support.shutil,
+        "which",
+        lambda name: "/usr/bin/node" if name == "node" else None,
+    )
+    spec = plugin_runtime_support.locate_plugin_backend(str(plugin_dir))
+
+    assert spec.argv == ("/usr/bin/node", str(backend.resolve()))
+    assert spec.cwd == str(plugin_dir.resolve())
+    assert spec.legacy_npm is True
+
+
+def test_locate_plugin_backend_requires_server_js_when_undeclared(tmp_path):
+    """SPEC-053：既无声明也无 server/server.js 时报进程层错误。"""
     plugin_dir = tmp_path / "p1"
     plugin_dir.mkdir()
 
     with pytest.raises(plugin_runtime_support.PluginProcessError) as exc:
-        plugin_runtime_support.locate_plugin_entry(str(plugin_dir))
+        plugin_runtime_support.locate_plugin_backend(str(plugin_dir))
     assert "server/server.js" in str(exc.value)
 
-    backend = plugin_dir / "server" / "server.js"
-    backend.parent.mkdir()
-    backend.write_text("// x", encoding="utf-8")
-    cwd, entry, runner = plugin_runtime_support.locate_plugin_entry(str(plugin_dir))
 
-    assert cwd == str(plugin_dir.resolve())
-    assert entry == str(backend.resolve())
-    assert runner == "node"
+def test_build_spawn_argv_wraps_cmd_scripts_on_windows():
+    """SPEC-053：Windows 的 .cmd/.bat 必须经 cmd.exe 运行。"""
+    wrapped = plugin_runtime_support.build_spawn_argv(
+        "C:/npm.cmd", ["start"], platform="nt"
+    )
+    assert wrapped[0].lower().endswith("cmd.exe")
+    assert wrapped[1] == "/c"
+    assert wrapped[2:] == ["C:/npm.cmd", "start"]
+
+    assert plugin_runtime_support.build_spawn_argv(
+        "C:/npm.cmd", ["start"], platform="posix"
+    ) == ["C:/npm.cmd", "start"]
 
 
 def test_deps_ready_requires_matching_fingerprint_and_node_modules(tmp_path):

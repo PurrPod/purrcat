@@ -16,7 +16,7 @@ import type { PluginDescriptor, PluginFrame } from './types.js';
   // 卸载通知：iframe 被移除前给插件最后一次收尾机会（如关掉自己开的浏览器 Tab、
   // 把原生视图移出屏幕）。postMessage 已入队，即使随后移除 iframe 仍会投递。
   // 插件后端随 iframe 生命周期存活：挂载时 start、卸载时 stop。
-  // 改完 server/server.js 只需关掉再打开标签页，后端就会重新拉起（不必重启 PurrCat）。
+  // 改完后端代码只需关掉再打开标签页，后端就会重新拉起（不必重启 PurrCat）。
   export function syncPluginBackend(id: string, action: string): void {
     if (!id) return;
     try {

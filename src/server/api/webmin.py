@@ -188,7 +188,7 @@ def api_webmin_plugin_backend(plugin_id: str, action: str):
     """插件后端子进程生命周期：start / stop / restart / status。
 
     宿主在面板标签打开时 start、关闭时 stop，使插件后端随标签存活，
-    因此改完 ``server/server.js`` 只要关掉再打开标签即可生效，无需重启 PurrCat。
+    因此改完后端代码只要关掉再打开标签即可生效，无需重启 PurrCat。
     """
     if is_unsafe_name(plugin_id):
         raise HTTPException(status_code=400, detail="非法的插件 id")

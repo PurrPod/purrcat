@@ -36,7 +36,7 @@
       "configSchema": [],
       "config": {},
       "builtin": true,
-      "backend": { "kind": "npm" },
+      "backend": { "kind": "command", "command": "node", "args": ["server/server.js"] },
       "root": "builtin",
       "origin": "builtin",
       "rootOk": true,
@@ -68,7 +68,7 @@
 }
 ```
 
-每条插件附：`configSchema`（插件自声明）与 `config`（`webminConfig` 中已存值，有效配置 = schema 默认值 ∪ config 覆盖）、`builtin`（是否位于内置根）、`backend`（是否自带后端，有 `server/server.js` 则为 `{ "kind": "npm" }`，否则 `null`）；`root`（声明的期望位置）、`origin`（后端回填的实际所在根）、`rootOk`（两者是否一致）；`dependency` 归一化为 `[{ "type", "id" }]`（类型限定白名单：`skill` / `plugin` / `mcp` / `agentloop` / `sensor` / `graph`）；`requires` 归一化为 `[{ "name", "range", "version", "base", "ok" }]`，其中 `version` / `base` 来自宿主共享运行时清单，缺失时为 `""` 且 `ok=false`；`slot` 归一化为字符串 id，完整语义见 `slotDef`。
+每条插件附：`configSchema`（插件自声明）与 `config`（`webminConfig` 中已存值，有效配置 = schema 默认值 ∪ config 覆盖）、`builtin`（是否位于内置根）、`backend`（是否自带后端：声明了 `backend.command` 时为 `{ "kind": "command", "command", "args", "cwd"? }`；旧插件有 `server/server.js` 时为 `{ "kind": "npm" }`；否则 `null`）；`root`（声明的期望位置）、`origin`（后端回填的实际所在根）、`rootOk`（两者是否一致）；`dependency` 归一化为 `[{ "type", "id" }]`（类型限定白名单：`skill` / `plugin` / `mcp` / `agentloop` / `sensor` / `graph`）；`requires` 归一化为 `[{ "name", "range", "version", "base", "ok" }]`，其中 `version` / `base` 来自宿主共享运行时清单，缺失时为 `""` 且 `ok=false`；`slot` 归一化为字符串 id，完整语义见 `slotDef`。
 
 顶层另返回 `shared`（共享运行时清单 `{ name: { version, base } }`）、`rail`（最左图标栏状态：`stage`、`hidden`、`opacity`）、`panelContainer`（宿主中栏容器配置）、`active`（单例槽当前选中的插件 id）、`layout`（布局模式、平铺行顺序/宽度与当前行，见下）。
 
@@ -84,7 +84,7 @@ curl 'http://127.0.0.1:8000/api/webmin/manifest'
 
 ## POST `/api/webmin/plugin-rpc/{plugin_id}/{handler}`
 
-调用插件自带后端子进程（`server/server.js`）的 handler。
+调用插件自带后端子进程（由 `plugin.json` 的 `backend.command` 启动；旧插件为 `server/server.js`）的 handler。
 
 **请求**
 
@@ -115,8 +115,8 @@ curl -X POST 'http://127.0.0.1:8000/api/webmin/plugin-rpc/my-plugin/echo' \
 
 ## POST `/api/webmin/plugin-backend/{plugin_id}/{action}`
 
-管理插件自带后端子进程（`server/server.js`）的生命周期。宿主在面板标签打开（iframe 挂载）时自动 `start`，标签关闭（iframe 卸载）时自动 `stop`；
-所以改完 `server/server.js` 只需关掉再打开标签就能加载新代码，**无需重启 PurrCat**。
+管理插件自带后端子进程的生命周期。宿主在面板标签打开（iframe 挂载）时自动 `start`，标签关闭（iframe 卸载）时自动 `stop`；
+所以改完后端代码只需关掉再打开标签就能加载新代码，**无需重启 PurrCat**。
 
 **请求**
 
@@ -138,7 +138,7 @@ curl -X POST 'http://127.0.0.1:8000/api/webmin/plugin-rpc/my-plugin/echo' \
 
 `stop` / `status` 未运行时为 `{ "status": "ok", "running": false }`。
 
-`plugin_id` 非法或 `action` 未知返回 `400`；插件不存在返回 `404` 与 `{ "detail": "插件 <plugin_id> 不存在" }`；启动失败（如插件没有后端或 `server.js` 未在 15 秒内输出 `ready`）返回 `502`，`detail` 为异常信息。
+`plugin_id` 非法或 `action` 未知返回 `400`；插件不存在返回 `404` 与 `{ "detail": "插件 <plugin_id> 不存在" }`；启动失败（如插件没有后端，或后端未在 15 秒内输出 `ready`）返回 `502`，`detail` 为异常信息。
 
 **示例**
 

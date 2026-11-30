@@ -7646,7 +7646,7 @@
     },
     "/api/webmin/plugin-backend/{plugin_id}/{action}": {
       "post": {
-        "description": "插件后端子进程生命周期：start / stop / restart / status。\n\n宿主在面板标签打开时 start、关闭时 stop，使插件后端随标签存活，\n因此改完 ``server/server.js`` 只要关掉再打开标签即可生效，无需重启 PurrCat。",
+        "description": "插件后端子进程生命周期：start / stop / restart / status。\n\n宿主在面板标签打开时 start、关闭时 stop，使插件后端随标签存活，\n因此改完后端代码只要关掉再打开标签即可生效，无需重启 PurrCat。",
         "operationId": "api_webmin_plugin_backend_api_webmin_plugin_backend__plugin_id___action__post",
         "parameters": [
           {
