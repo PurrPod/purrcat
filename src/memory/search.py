@@ -94,6 +94,7 @@ def search_events(
     bm25_items = [
         {"id": hit["event_id"], "data": hit, "score": hit["score"]} for hit in bm25_hits
     ]
+    bm25_ids = {item["id"] for item in bm25_items}
     fused = reciprocal_rank_fusion(
         vector_results,
         bm25_items,
@@ -124,9 +125,9 @@ def search_events(
         ):
             continue
         score = vector_scores.get(item["id"])
-        if score is None:
-            # 仅 FTS 命中（向量尚未索引）时保留结果，避免索引延迟导致搜不到
-            records.append({**record, "score": None})
+        if score is None or item["id"] in bm25_ids:
+            # FTS 命中优先：向量尚未索引或分数偏低时也保留，避免关键词明确命中被拒
+            records.append({**record, "score": score})
             continue
         if score < MIN_VECTOR_SCORE:
             continue
@@ -145,7 +146,12 @@ def search_events(
     else:
         scores = [item["score"] for item in records if item["score"] is not None]
         if scores and max(scores) < MIN_EVENT_VECTOR_SCORE:
-            records = [item for item in records if item["score"] is None]
+            # 全局向量分数偏低时只清理向量独有结果，FTS 命中仍然保留
+            records = [
+                item
+                for item in records
+                if item["score"] is None or item["event_id"] in bm25_ids
+            ]
 
     final = records[:top_k]
     store.touch_events([item["event_id"] for item in final])

@@ -36,6 +36,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 
 - `search_events` 只检索 `events`。
 - FTS 使用 jieba 分词；有向量能力时与 Chroma 事件向量做 RRF，结果回 SQLite 取正文，SQLite 不存在的 id 丢弃。
+- FTS 命中优先：即使该事件向量分数偏低或尚未索引，也不因向量阈值被丢弃；阈值只过滤向量独有结果。
 - `date` 过滤按 `created_at` 落在当天。
 - 无向量能力或查询编码失败时退回 FTS。
 
@@ -62,6 +63,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 - [ ] AC-8：profiles 全量按 created_at 升序拼接，供 `@MEMORY` 使用。
 - [ ] AC-9：events 中文 FTS 可命中，且写入 outbox。
 - [ ] AC-10：`maybe_update_memo` 只把 `type=short_term` 写入缓存。
+- [ ] AC-11：FTS 明确命中、但向量分数低于默认拒识阈值时，该事件仍出现在结果中。
 - [ ] AC-11：`content` 可传字符串数组，逐条写入并汇总新增/跳过数量。
 
 ## 4. 非目标

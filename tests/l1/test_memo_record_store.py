@@ -34,6 +34,29 @@ class _EmptyVector:
         return {}
 
 
+class _LowScoreVector:
+    """向量仍有结果但分数很低：强 FTS 命中不应因此被丢弃。"""
+
+    def __init__(self, event_id: str, score: float = 0.05):
+        self.event_id = event_id
+        self.score = score
+
+    def embed_query(self, text):
+        return [1.0]
+
+    def search_events_vector(self, query, top_k=200, query_embedding=None):
+        return [
+            {
+                "id": self.event_id,
+                "data": {"event_id": self.event_id},
+                "score": self.score,
+            }
+        ]
+
+    def event_similarities(self, event_ids, query_embedding):
+        return {self.event_id: self.score}
+
+
 @pytest.fixture()
 def store(tmp_path):
     instance = MemoryStore(db_path=str(tmp_path / "memory.db"))
@@ -141,6 +164,18 @@ def test_search_events_keeps_fts_hits_when_vectors_are_missing(store):
 
     assert [item["event_id"] for item in results] == [event["event_id"]]
     assert results[0]["score"] is None
+
+
+def test_search_events_keeps_strong_fts_hit_even_if_vector_score_low(store):
+    event = store.add_event("团队确认事件库统一命名为 events，不再使用 facts。")
+
+    results = search_events(
+        "facts",
+        store=store,
+        vector_engine=_LowScoreVector(event["event_id"]),
+    )
+
+    assert [item["event_id"] for item in results] == [event["event_id"]]
 
 
 def test_search_events_empty_when_nothing_matches(store):
