@@ -33,6 +33,14 @@ def test_dreaming_prompt_injects_full_profiles_and_session_path():
     assert "来源于 session_deadbeef" in prompt
     assert "D:/sessions" in prompt
     assert "main.json" in prompt
+    assert "content 原句" in prompt
+
+
+def test_dreaming_caps_huge_tool_output():
+    capped = dreaming._cap_tool_result("大" * 20000)
+
+    assert "已截断" in capped
+    assert len(capped) < 20000
 
 
 def test_admin_tool_schemas_are_restricted():

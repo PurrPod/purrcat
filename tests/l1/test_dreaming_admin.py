@@ -93,6 +93,24 @@ def test_dreaming_without_profiles_skips_model(tmp_path, monkeypatch):
     store.close()
 
 
+def test_dreaming_filesystem_uses_tool_route(monkeypatch):
+    calls = {}
+
+    def fake_dispatch(tool_name, arguments, available_tokens=None, **kwargs):
+        calls["tool"] = tool_name
+        calls["available"] = available_tokens
+        return json.dumps({"content": "路由结果", "metadata": {}})
+
+    monkeypatch.setattr("src.tool.utils.route.dispatch_tool", fake_dispatch)
+
+    result = dreaming._dispatch_tool(
+        "FileSystem", {"action": "search", "path": "x", "pattern": "y"}, None
+    )
+
+    assert result == "路由结果"
+    assert calls == {"tool": "filesystem", "available": dreaming.MAX_TOOL_RESULT_TOKENS}
+
+
 def test_purrmemo_client_no_longer_starts_pending_worker():
     client = PurrMemoClient(search_tool=object(), auto_start=True)
 

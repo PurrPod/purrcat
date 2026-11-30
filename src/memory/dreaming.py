@@ -24,6 +24,8 @@ STATE_LAST_SUMMARY = "last_dreaming_summary"
 DREAMING_INTERVAL = timedelta(days=1)
 SCHEDULER_TICK_SECONDS = 300
 MAX_TURNS = 40
+MAX_TOOL_RESULT_TOKENS = 6000
+MAX_CONTEXT_TOKENS = 300_000
 ADMIN_REMARK = "dreaming 整理"
 
 _running = False
@@ -116,8 +118,10 @@ def build_dreaming_prompt(
         "工作方法：\n"
         "1. 先逐条检查画像，找出互相矛盾、明显过时或表达重复的条目。\n"
         "2. 再逐条检查低复用度事件，判断它是否仍有长期记忆价值。\n"
-        '3. 需要证据时，用 FileSystem(action="search", path="会话根目录", pattern="关键词正则") '
-        "搜索会话文件；返回格式为 相对路径:行号:内容。\n"
+        "3. 需要证据时，直接把画像/事件的 content 原句作为 pattern，用 "
+        'FileSystem(action="search", path="会话根目录", pattern="content 原句") 搜索；'
+        "content 本来就是 Agent 调用 Memo 时的参数，通常能直接命中。"
+        "返回格式为 相对路径:行号:内容。\n"
         '4. 再用 FileSystem(action="read", path="绝对文件路径", offset=行号-20, limit=40) '
         "查看上下文，确认事情原委。\n"
         "5. 确认后只通过 Memo 修改记忆：\n"
@@ -243,12 +247,27 @@ def _admin_memo(args: dict, store) -> dict:
 
 def _dispatch_tool(name: str, args: dict, store) -> str:
     if name == "FileSystem":
-        from src.tool.filesystem.filesystem import FileSystem
+        # 走统一工具路由，复用其输出 token 上限与超长落盘机制
+        from src.tool.utils.route import dispatch_tool
 
-        return _text(FileSystem(**args))
+        raw = dispatch_tool("filesystem", args, available_tokens=MAX_TOOL_RESULT_TOKENS)
+        try:
+            return str(json.loads(raw).get("content", ""))
+        except (TypeError, ValueError):
+            return str(raw)
     if name == "Memo":
         return _text(_admin_memo(args, store))
     return f"未知工具: {name}"
+
+
+def _cap_tool_result(text: str) -> str:
+    """限制单次工具输出，避免大文件命中把管理员上下文撑爆。"""
+    from src.tool.utils.token_limit import count_tokens, truncate_to_tokens
+
+    if count_tokens(text) <= MAX_TOOL_RESULT_TOKENS:
+        return text
+    clipped = truncate_to_tokens(text, MAX_TOOL_RESULT_TOKENS)
+    return clipped + "\n[工具输出过大，已截断；请缩小搜索范围或读取窗口]"
 
 
 # ── 管理员循环 ──
@@ -258,19 +277,29 @@ def _run_agent(model, store) -> dict:
     if not profiles and not low_events:
         return {"tool_calls": 0, "summary": "没有需要整理的画像或低复用度事件"}
 
+    from src.tool.utils.token_limit import count_tokens
+
     prompt = build_dreaming_prompt(profiles, low_events)
+    user_text = "开始本次 Dreaming。只处理有明确证据的画像与低复用度事件。"
+    used_tokens = count_tokens(prompt) + count_tokens(user_text)
+    if used_tokens > MAX_CONTEXT_TOKENS:
+        return {
+            "tool_calls": 0,
+            "summary": "注入的画像或低复用度事件过多，已跳过本次 Dreaming",
+        }
+
     messages = [
         {"role": "system", "content": prompt},
-        {
-            "role": "user",
-            "content": "开始本次 Dreaming。只处理有明确证据的画像与低复用度事件。",
-        },
+        {"role": "user", "content": user_text},
     ]
     tools = _tool_schemas()
     tool_calls = 0
     final_text = ""
 
     for _ in range(MAX_TURNS):
+        if used_tokens > MAX_CONTEXT_TOKENS:
+            final_text = "Dreaming 上下文超出预算，已提前结束；请缩小注入范围。"
+            break
         response = model.chat(messages=messages, tools=tools)
         msg = response.choices[0].message
         assistant = {"role": "assistant", "content": msg.content or ""}
@@ -279,6 +308,10 @@ def _run_agent(model, store) -> dict:
             reasoning = msg.model_dump().get("reasoning_content")
         if reasoning is not None:
             assistant["reasoning_content"] = reasoning
+
+        used_tokens += count_tokens(msg.content or "")
+        if reasoning:
+            used_tokens += count_tokens(str(reasoning))
 
         calls = getattr(msg, "tool_calls", None) or []
         if calls:
@@ -293,10 +326,15 @@ def _run_agent(model, store) -> dict:
                 }
                 for call in calls
             ]
+            for call in calls:
+                used_tokens += count_tokens(call.function.arguments or "")
         messages.append(assistant)
 
         if not calls:
             final_text = (msg.content or "").strip()
+            break
+        if used_tokens > MAX_CONTEXT_TOKENS:
+            final_text = "Dreaming 上下文超出预算，已提前结束；请缩小注入范围。"
             break
 
         for call in calls:
@@ -306,6 +344,8 @@ def _run_agent(model, store) -> dict:
                 result = _dispatch_tool(call.function.name, args, store)
             except Exception as exc:
                 result = f"执行失败: {exc}"
+            result = _cap_tool_result(result)
+            used_tokens += count_tokens(result)
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "content": result}
             )

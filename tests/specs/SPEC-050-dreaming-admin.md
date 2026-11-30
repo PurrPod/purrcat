@@ -34,7 +34,9 @@
   - `FileSystem`：仅 `list`、`read`、`search`、`glob`。
   - `Memo`：仅 `add`、`update`、`delete`，且只允许操作 `profiles`。
 - `Memo update` 保留原 `profile_id` 与 `created_at`，`remark` 写为 `dreaming 整理`。
-- 没有画像时不创建模型、不调用 LLM。
+- 没有画像且没有低复用度事件时不创建模型、不调用 LLM。
+- 工具调用统一走 `src.tool.utils.route.dispatch_tool`，复用输出上限与超长落盘；
+  单次工具结果再限制为 6000 token，管理员总上下文预算 300k token。
 
 ### 2.3 API
 
