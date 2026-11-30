@@ -131,6 +131,7 @@
   /* 一个 user 输入 + 其后的助手输出视为一个回合，回合内工具与思考不再各自成气泡 */
   .turn { width: 100%; display: flex; flex-direction: column; gap: 12px; }
   .turn-user { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .user-src { align-self: flex-start; font-size: 11px; line-height: 1.4; color: var(--wm-label-dim, #8b96a3); padding: 0 4px; }
   .turn-head {
     width: 100%; display: flex; align-items: center; gap: 8px;
     font-family: inherit; font-size: 12.5px; color: var(--wm-label-dim, #6a6a6a);

@@ -82,13 +82,13 @@
   // ---- 用户消息解析：只保留 type=user 的正文，*-quote 作附件，workflow_hint 单独归类 ----
   // times 收集 type=user 事件的发送时间（MM-DD HH:MM:SS），用于计算两次用户输入之间的任务耗时。
   function parseUser(content) {
-    var att = [], msgs = [], hints = [], times = [];
+    var att = [], msgs = [], hints = [], times = [], sources = [];
     try {
       var d = JSON.parse(content);
       if (d && Array.isArray(d.events)) {
         d.events.forEach(function (ev) {
           var t = ev.type || '', c = ev.content || '';
-          if (t === 'user') { msgs.push(c); if (ev.time) times.push(ev.time); }
+          if (t === 'user') { msgs.push(c); sources.push(ev.source || ''); if (ev.time) times.push(ev.time); }
           else if (t === 'workflow_hint') hints.push(c);
           else if (['file-quote','skill-quote','tool-quote','mcp-quote','graph-quote'].indexOf(t) >= 0) att.push({ type: t, content: c });
         });
@@ -101,7 +101,7 @@
       var s = String(content || '');
       if (!/^[\{\[]/.test(s.trim())) msgs.push(content);
     }
-    return { att: att, msgs: msgs, hints: hints, times: times };
+    return { att: att, msgs: msgs, hints: hints, times: times, sources: sources };
   }
 
   // ---- 复制按钮 ----
@@ -2027,7 +2027,18 @@
       });
       wrap.appendChild(attWrap); count++;
     }
-    parsed.msgs.forEach(function (txt) { if (txt) { wrap.appendChild(attachCopy(bubble('user', esc(txt)), txt)); count++; } });
+    parsed.msgs.forEach(function (txt, i) {
+      if (!txt) return;
+      var src = parsed.sources[i] || '';
+      if (src) {
+        var tag = document.createElement('div');
+        tag.className = 'user-src';
+        tag.textContent = src;
+        wrap.appendChild(tag);
+      }
+      wrap.appendChild(attachCopy(bubble('user', esc(txt)), txt));
+      count++;
+    });
     return count ? wrap : null;
   }
 

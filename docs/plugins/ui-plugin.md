@@ -139,6 +139,10 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `chat.sendBatch` | `{session_id?, events: [...]}` | 后端 `/api/chat/batch` 的 JSON body（含 `processed_events`）；草稿会话按批次里的首条用户文本命名 |
 | `chat.interrupt` | `{session_id?}` | 后端 `/api/chat/interrupt` 的 JSON body |
 | `chat.traceToSkill` | `{session_id?, name, goal, is_upgrade?}` | `{status:"ok"}`（`name` / `goal` 为空会抛错） |
+
+> 插件发起的 `chat.send` / `chat.sendBatch` 会由宿主自动附加 `source: "ui:<plugin_id>"`（取自调用方 iframe，插件无需也不能自报）。
+> 事件仍以 `type:"user"` 落库（输入钩子照常触发），聊天里会显示 `ui:<plugin_id>` 来源标记；任务派发同样记录该前缀。
+
 | `sessions.list` | 无 | 会话数组（含 `project_id` 与 `draft`；`project_id` 空串表示未分类，`draft:true` 表示未发送的草稿） |
 | `sessions.new` | `{project_id?}` | `{status:"ok", draft:true, session_id}`；立即落盘真实会话并进入草稿态，系统提示词延迟到首条消息构建；已在草稿态时停留在当前草稿；Agent 忙碌时 `{status:"busy"}`（不新建）。`project_id` 非空表示在该项目内新建，后端会注入该项目文档库的位置与 git 交接约定 |
 | `session.switch` | `{session_id}` | `{status:"ok"}`；忙碌且切到别的会话时 `{status:"busy"}`。切走未发送的空草稿会先检出目标再删除草稿 |

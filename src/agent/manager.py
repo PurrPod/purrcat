@@ -144,18 +144,18 @@ class AgentManager:
     # ==========================================
     # 2. 交互与通信 (Interaction)
     # ==========================================
-    def agent_force_push(self, content: str, type: str = "user"):
+    def agent_force_push(self, content: str, type: str = "user", source: str = ""):
         """代替外部直接调用 agent.force_push，实现完美封装"""
         if not self._agent:
             self.init_agent()
-        self._agent.force_push(content, type=type)
+        self._agent.force_push(content, type=type, source=source)
         return True
 
-    def agent_force_push_batch(self, events: list):
+    def agent_force_push_batch(self, events: list, source: str = ""):
         """批量强制推送消息，避免被 sensor 线程在中间截断"""
         if not self._agent:
             self.init_agent()
-        self._agent.force_push_batch(events)
+        self._agent.force_push_batch(events, source=source)
         return True
 
     def agent_force_interrupt(self):

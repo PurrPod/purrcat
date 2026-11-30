@@ -152,13 +152,15 @@ def push_by_entry(entry: dict, message: str, source: str = "acp"):
 
     - follow 模式（sensor）：直达当前活跃会话，不 switch 不排队。
       统一 type="user"（主 UI 渲染 + is_real_user_input hooks 触发），
-      来源标识由正文前缀 [sensor名] 承担（替代旧 type=sensor名 方言）
+      正文前缀 [sensor名] 供 Agent 识别渠道；事件 source 记为 sensor:<名>，供 UI/审计展示
     - 映射模式（编辑器）：排队等 idle 再 switch（ensure_active_and_push）
     """
     if entry.get("follow"):
         from src.agent import agent_force_push
 
-        agent_force_push(f"[{source}] {message}", type="user")
+        agent_force_push(
+            f"[{source}] {message}", type="user", source=f"sensor:{source}"
+        )
         return
     ensure_active_and_push(entry["purr_session_id"], message, source)
 

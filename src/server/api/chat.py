@@ -52,18 +52,20 @@ class BranchSessionReq(BaseModel):
 class ChatReq(BaseModel):
     session_id: str
     message: str
+    source: str = ""  # 发起方标识（如 ui:<plugin_id>），由宿主注入
 
 
 class ChatBatchReq(BaseModel):
     session_id: str = ""  # 为空时自动路由到当前活跃会话（供 ChatPage 之外的页面触发）
     events: list
+    source: str = ""  # 发起方标识（如 ui:<plugin_id>），由宿主注入
 
 
 def _ensure_manager_initialized():
     init_agent()
 
 
-def _run_agent_task(session_id: str, message: str):
+def _run_agent_task(session_id: str, message: str, source: str = ""):
     from src.agent.manager import AgentManager
     import time
 
@@ -77,10 +79,10 @@ def _run_agent_task(session_id: str, message: str):
                 time.sleep(0.3)
         manager.switch_session(session_id)
 
-    manager.agent_force_push(message, type="user")
+    manager.agent_force_push(message, type="user", source=source)
 
 
-def _run_agent_batch_task(session_id: str, events: list):
+def _run_agent_batch_task(session_id: str, events: list, source: str = ""):
     from src.agent.manager import AgentManager
     import time
 
@@ -98,7 +100,7 @@ def _run_agent_batch_task(session_id: str, events: list):
                 time.sleep(0.3)
         manager.switch_session(session_id)
 
-    manager.agent_force_push_batch(events)
+    manager.agent_force_push_batch(events, source=source)
 
 
 @router.get("/sessions")
@@ -296,7 +298,9 @@ def chat(req: ChatReq, background_tasks: BackgroundTasks):
 
         # 后台传入已处理的 message：落盘占位符内嵌文件路径，若再 buffer 一次会生成
         # 另一个路径，导致前端乐观消息与历史记录对不上、无法去重
-        background_tasks.add_task(_run_agent_task, req.session_id, processed_message)
+        background_tasks.add_task(
+            _run_agent_task, req.session_id, processed_message, req.source
+        )
         return {
             "status": "processing",
             "message": "Message pushed to agent",
@@ -323,7 +327,7 @@ def chat_batch(req: ChatBatchReq, background_tasks: BackgroundTasks):
         # 后台传入已处理的 events：落盘占位符内嵌文件路径，若再 buffer 一次会生成
         # 另一个路径，导致前端乐观消息与历史记录对不上、无法去重
         background_tasks.add_task(
-            _run_agent_batch_task, req.session_id, processed_events
+            _run_agent_batch_task, req.session_id, processed_events, req.source
         )
 
         return {"status": "processing", "processed_events": processed_events}

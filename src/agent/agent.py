@@ -253,21 +253,23 @@ class Agent:
         file_uri = filepath.replace("\\", "/")
         return f"【输入超出字数限制，已将请求内容落盘({file_uri})】"
 
-    def force_push(self, content, type="user"):
+    def force_push(self, content, type="user", source=""):
         content = self._buffer_long_user_input(content, type)
+        event = {
+            "type": type,
+            "time": datetime.datetime.now().strftime("%m-%d %H:%M:%S"),
+            "content": content,
+        }
+        if source:
+            event["source"] = source
         with self._push_lock:
-            self.pending_force_push.append(
-                {
-                    "type": type,
-                    "time": datetime.datetime.now().strftime("%m-%d %H:%M:%S"),
-                    "content": content,
-                }
-            )
+            self.pending_force_push.append(event)
 
-    def force_push_batch(self, events: list):
+    def force_push_batch(self, events: list, source: str = ""):
         """
         批量强制推送消息，避免被 sensor 线程在中间截断
         events 格式示例: [{"content": "消息1", "type": "user"}, {"content": "系统提示", "type": "system"}]
+        source 用于标记发起方（如 ui:<plugin_id>）；事件自带 source 时优先保留。
         """
         now_str = datetime.datetime.now().strftime("%m-%d %H:%M:%S")
         batch_push = []
@@ -275,13 +277,17 @@ class Agent:
             event_type = event.get("type", "user")
             event_content = event.get("content", "")
             event_content = self._buffer_long_user_input(event_content, event_type)
-            batch_push.append(
-                {
-                    "type": event_type,
-                    "time": now_str,
-                    "content": event_content,
-                }
+            entry = {
+                "type": event_type,
+                "time": now_str,
+                "content": event_content,
+            }
+            event_source = event.get("source") or (
+                source if event_type == "user" else ""
             )
+            if event_source:
+                entry["source"] = event_source
+            batch_push.append(entry)
         with self._push_lock:
             self.pending_force_push.extend(batch_push)
 

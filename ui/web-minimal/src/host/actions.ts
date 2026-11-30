@@ -30,7 +30,11 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ session_id: sessionId, message: payload.message || '' }),
+          body: JSON.stringify({
+            session_id: sessionId,
+            message: payload.message || '',
+            source: origin && origin.pluginId ? `ui:${origin.pluginId}` : '',
+          }),
         });
         if (!res.ok) throw new Error(await res.text());
         setEmpty(false);
@@ -54,7 +58,11 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         const res = await fetch('/api/chat/batch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ session_id: sessionId, events: payload.events || [] }),
+          body: JSON.stringify({
+            session_id: sessionId,
+            events: payload.events || [],
+            source: origin && origin.pluginId ? `ui:${origin.pluginId}` : '',
+          }),
         });
         if (!res.ok) throw new Error(await res.text());
         setEmpty(false);
