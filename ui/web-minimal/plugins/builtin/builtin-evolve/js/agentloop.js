@@ -24,7 +24,6 @@
     { type: 'search', label: '搜索' },
     { type: 'file_operation', label: '文件操作' },
     { type: 'skill_info', label: '技能注入' },
-    { type: 'memo_injection', label: '记忆注入' },
     { type: 'tool_use_check', label: '工具使用检查' },
     { type: 'keyword_check', label: 'in检查（关键词检查）', onlyHook: 'on_input_received' },
     { type: 'command_run', label: '命令执行' },
@@ -37,7 +36,7 @@
 
   var FIELD_SCHEMA = {
     injection: [
-      { key: 'content', label: '注入内容', kind: 'textarea', ph: '注入给 Agent 的提示文本（可用 @RULES/@SOUL/@MEMORY/@SYS/@USERQUERY 直接引用其内容）' }
+      { key: 'content', label: '注入内容', kind: 'textarea', ph: '注入给 Agent 的提示文本（可用 @RULES/@SOUL/@MEMORY/@MEMO5/@SYS/@USERQUERY 直接引用其内容）' }
     ],
     // 搜索：用 query 调 Search 工具检索能力/记忆/网络，把结果注入给 Agent
     search: [
@@ -54,10 +53,6 @@
     ],
     skill_info: [
       { key: 'failed_prompt', label: '失败提示 failed_prompt', kind: 'text' }
-    ],
-    memo_injection: [
-      { key: 'type', label: '记忆类型', kind: 'text', ph: 'full / light / short_term / 其它键名' },
-      { key: 'count', label: '条数 count', kind: 'number' }
     ],
     tool_use_check: [
       { key: 'name', label: '工具名 name', kind: 'text', ph: '例如 Memo' },

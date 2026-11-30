@@ -253,7 +253,7 @@ class AgentNode(BaseNode):
             )
 
             # 与主循环对齐：Memo 的 short_term 追加进全局常驻缓存 memo.json
-            # （滚动保留最近 30 条），供 memo_injection / search 无 query 取到最新缓存
+            # （滚动保留最近 30 条），供 @MEMO / search 无 query 取到最新缓存
             if (
                 original_tool_name == "Memo"
                 and arguments.get("action") == "add"

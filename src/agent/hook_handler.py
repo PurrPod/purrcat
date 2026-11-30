@@ -1,6 +1,4 @@
 import os
-import re
-import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
@@ -34,13 +32,15 @@ PATH_ALIASES = {
 
 
 # 可以在参数里被展开成「内容」的引用符号（@RULES 这类文件符号 + @SYS + @USERQUERY + @PLAN）
+# @MEMO 支持 @MEMO / @MEMO3 形式，注入最近 n 条 short_term（默认 5）
 CONTENT_ALIASES = tuple(PATH_ALIASES.keys()) + (
     "@SYS",
     "@USERQUERY",
     "@PLAN",
     "@BUDGET",
+    "@MEMO",
 )
-_REF_RE = re.compile("|".join(re.escape(a) for a in CONTENT_ALIASES))
+_REF_RE = build_ref_re(CONTENT_ALIASES)
 
 
 def _expand_refs(value, resolve, ref_re=None):
@@ -188,9 +188,6 @@ class HookHandler:
                     res = self._tool_use_check(params, **kwargs)
                 elif action_type == "skill_info":
                     res = self._skill_info(params, **kwargs)
-                elif action_type == "memo_injection":
-                    # 兼容保留原有的记忆注入机制
-                    res = self._memo_injection(params, **kwargs)
                 elif action_type == "keyword_check":
                     # in检查：仅「收到输入时」(on_input_received) 这类带 received_messages 的钩子有意义
                     res = self._keyword_check(params, **kwargs)
@@ -272,6 +269,7 @@ class HookHandler:
             system_info=self._get_system_info,
             plan_reader=self._read_plan,
             budget_reader=self._get_context_budget,
+            memo_reader=lambda count: self._read_memo_ref(count, kwargs.get("agent")),
         )
 
     @staticmethod
@@ -547,51 +545,19 @@ class HookHandler:
             return {"success": True, "inject_prompt": successed_prompt}
         return {"success": False, "inject_prompt": failed_prompt}
 
-    def _memo_injection(self, params, **kwargs):
-        # 优先取主 Agent 的常驻内存缓存；harness 节点无 agent 时直接读全局 memo.json
-        agent = kwargs.get("agent")
+    @staticmethod
+    def _read_memo_ref(count: int, agent) -> str:
+        """展开 @MEMO / @MEMO3：取最近 count 条 short_term，按纯文本列表注入。"""
         if agent is not None and getattr(agent, "memo", None):
             memo = agent.memo
         else:
-            from src.agent.session_store import SessionStore
-
             memo = SessionStore.load_global_memo()
 
-        if not memo:
-            return {"success": True, "inject_prompt": ""}
-
-        memo_type = params.get("type", "full")
-        count = min(int(params.get("count", 10)), 30)
-        recent = memo[-count:] if count > 0 else []
-
-        if memo_type == "short_term":
-            # 短期记忆是整段文本，直接平铺成列表，避免 JSON 包裹影响阅读
-            lines = [
-                str(m["short_term"]).strip()
-                for m in recent
-                if isinstance(m, dict) and m.get("short_term")
-            ]
-            if not lines:
-                return {"success": True, "inject_prompt": ""}
-            content = "【短期记忆缓存】\n" + "\n".join(f"- {line}" for line in lines)
-            return {"success": True, "inject_prompt": content}
-
-        if memo_type == "full":
-            filtered = recent
-        elif memo_type == "light":
-            filtered = []
-            for m in recent:
-                entry = {}
-                for key in ["events", "work_exp", "user_profile"]:
-                    if key in m:
-                        entry[key] = m[key]
-                if entry:
-                    filtered.append(entry)
-        else:
-            filtered = []
-            for m in recent:
-                if memo_type in m:
-                    filtered.append({memo_type: m[memo_type]})
-
-        content = f"【系统共享记忆缓存】\n{json.dumps(filtered, ensure_ascii=False, indent=2)}"
-        return {"success": True, "inject_prompt": content}
+        lines = [
+            str(item["short_term"]).strip()
+            for item in memo[-count:]
+            if isinstance(item, dict) and item.get("short_term")
+        ]
+        if not lines:
+            return ""
+        return "【短期记忆缓存】\n" + "\n".join(f"- {line}" for line in lines)

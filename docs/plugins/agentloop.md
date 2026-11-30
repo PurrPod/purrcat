@@ -53,7 +53,7 @@ hooks:
 
 | 阶段 | 时机 | 典型 hook |
 | --- | --- | --- |
-| `on_build_system_prompt` | 构建系统提示时 | `injection`、`memo_injection` |
+| `on_build_system_prompt` | 构建系统提示时 | `injection` |
 | `on_input_received` | 收到用户输入时（携带本批 `received_messages`） | `keyword_check`、`injection`、`search` |
 | `on_loop_start` | 本轮用户输入落盘后、主循环开始前 | `injection`、`skill_info`、`file_operation` |
 | `on_loop_epoch` | 循环内每一 epoch（每次模型调用）前 | `injection`、`file_operation`、`command_run` |
@@ -72,8 +72,7 @@ hooks:
 
 | action | 参数 | 说明 |
 | --- | --- | --- |
-| `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用` |
-| `memo_injection` | `type`、`count` | 注入记忆 `type` 取 `full` / `light` / `short_term` / `<自定义 key>`；`count` 为条目数。`short_term` 只取各条缓存的短期记忆，按纯文本列表注入 |
+| `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用`（含 `@MEMO` / `@MEMO3` 注入最近 n 条短期记忆，默认 5） |
 
 ### 4.2 知识包/检索类
 
@@ -133,6 +132,7 @@ on_input_received:
 | `@RULES` | 系统规则 |
 | `@SOUL` | 人格/灵魂设定 |
 | `@MEMORY` | 记忆 |
+| `@MEMO` / `@MEMO3` | 最近 n 条短期记忆（默认 5，最多 30） |
 | `@SYS` | 系统提示 |
 | `@USERQUERY` | 本轮用户输入 |
 | `@TASKSPACE` | 任务空间 |

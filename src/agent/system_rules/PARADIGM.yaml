@@ -10,9 +10,8 @@ hooks:
         content: "@SOUL"
     - injection:
         content: "@MEMORY"
-    - memo_injection:
-        type: "short_term"
-        count: 5
+    - injection:
+        content: "@MEMO5"
     - injection:
         content: "@SYS"
   on_input_received:

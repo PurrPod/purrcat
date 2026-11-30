@@ -36,7 +36,7 @@ def test_guide_outputs_are_byte_identical():
         "fbe202083b5afab6a316f12498ed8202df5f87b6549ca1df3993adf0888fddbe"
     )
     assert _sha(generate_agentloop_guide("demo")) == (
-        "5222a536fb0d355e44be8d23871e716ecbfcd78d0ff72864adf02c359f61ed1f"
+        "5ffecb598f67e290328857b73c0e0472f815091b7356d6f341593346a12532f0"
     )
     assert _sha(
         generate_ui_plugin_guide("demo", "Demo", "panel", "D:/vm/ui-plugin/demo")

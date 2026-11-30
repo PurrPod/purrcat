@@ -7,10 +7,18 @@ import re
 from typing import Any, Callable
 
 PLAN_FALLBACK = "暂无 BrainStorm 计划"
+MEMO_REF_DEFAULT = 5
+MEMO_REF_MAX = 30
+
+_MEMO_REF_RE = re.compile(r"^@MEMO(\d*)$")
 
 
 def build_ref_re(aliases) -> re.Pattern:
-    return re.compile("|".join(re.escape(alias) for alias in aliases))
+    patterns = []
+    for alias in aliases:
+        # @MEMO 支持紧跟数字指定条数（@MEMO3），按最长匹配让 @MEMORY 优先命中
+        patterns.append(r"@MEMO\d*" if alias == "@MEMO" else re.escape(alias))
+    return re.compile("|".join(patterns))
 
 
 def expand_refs(value, resolve, ref_re: re.Pattern):
@@ -39,13 +47,19 @@ def resolve_ref_content(
     system_info: Callable[[], str],
     plan_reader: Callable[[Any], str],
     budget_reader: Callable[[Any], str],
+    memo_reader: Callable[[int], str],
 ) -> str | None:
     """取 @引用的展开内容；取不到时返回 None，保留原始 @符号。"""
     if alias in cache:
         return cache[alias]
 
     text = None
-    if alias == "@USERQUERY":
+    memo_match = _MEMO_REF_RE.match(alias)
+    if memo_match:
+        raw_count = memo_match.group(1)
+        count = int(raw_count) if raw_count else MEMO_REF_DEFAULT
+        text = memo_reader(max(1, min(count, MEMO_REF_MAX)))
+    elif alias == "@USERQUERY":
         if "received_messages" in kwargs:
             text = "\n".join(
                 str(msg.get("content", ""))

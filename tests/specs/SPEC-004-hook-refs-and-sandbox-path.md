@@ -12,6 +12,8 @@ PARADIGM 钩子用 `@RULES`、`@SYS`、`@USERQUERY` 这类符号引用内容，�
 - 展开是单次左到右替换：替换出来的文本不会被再次当成引用。
 - `resolve(alias)` 返回 `None` 时保留原始 `@符号`（文件缺失、当前阶段无此上下文）。
 - `@USERQUERY` 只拼 `received_messages` 中 `type=user` 的内容，多条以换行连接；系统注入不参与。
+- `@MEMO` / `@MEMO3` 展开为最近 n 条 `short_term`（默认 5，夹紧到 1–30），来源优先 `agent.memo`，否则读全局 `memo.json`；无数据时展开为空字符串。
+- `@MEMORY` 必须优先于 `@MEMO` 匹配，不能被 `@MEMO` 前缀吞掉。
 - `file_operation` 的 `path` 走 `_resolve_path`，不做内容展开；`@ALIAS` 命中路径别名，`@ALIAS/sub` 拼到别名目录下。
 - 动态别名（`add_alias`）同时支持 host 路径与内容两种形态，新增后立即参与后续 `execute` 的匹配。
 
@@ -28,6 +30,7 @@ PARADIGM 钩子用 `@RULES`、`@SYS`、`@USERQUERY` 这类符号引用内容，�
 - [ ] AC-3：`file_operation` 用原始路径解析别名并读到文件内容。
 - [ ] AC-4：动态别名注册后立即生效。
 - [ ] AC-5：hook 与 `convert_sandbox_path` 对 `/agent_vm`、`agent_vm`、裸根、同前缀干扰项均按规则映射，且受 `AGENT_VM_DIR` 配置影响。
+- [ ] AC-6：`@MEMO` 默认注入最近 5 条短期记忆，`@MEMOn` 可指定条数，且不影响 `@MEMORY`。
 
 ## 非目标
 

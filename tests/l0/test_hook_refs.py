@@ -122,3 +122,49 @@ def test_dynamic_content_alias_expands_without_file():
         handler.execute("on_loop_start", epoch=0)[0]["inject_prompt"]
         == "/agent_vm/tasks"
     )
+
+
+def _memo_items(count: int) -> list[dict]:
+    return [{"short_term": f"片段{i}"} for i in range(1, count + 1)]
+
+
+def test_memo_ref_uses_last_five_short_term_by_default(monkeypatch):
+    monkeypatch.setattr(
+        hook_mod.SessionStore, "load_global_memo", lambda: _memo_items(7)
+    )
+    handler = _handler(
+        {"on_build_system_prompt": [{"injection": {"content": "@MEMO"}}]}
+    )
+
+    out = handler.execute("on_build_system_prompt", epoch=0)[0]["inject_prompt"]
+
+    assert "片段3" in out and "片段7" in out
+    assert "片段1" not in out and "片段2" not in out
+
+
+def test_memo_ref_accepts_explicit_count(monkeypatch):
+    monkeypatch.setattr(
+        hook_mod.SessionStore, "load_global_memo", lambda: _memo_items(7)
+    )
+    handler = _handler(
+        {"on_build_system_prompt": [{"injection": {"content": "@MEMO2"}}]}
+    )
+
+    out = handler.execute("on_build_system_prompt", epoch=0)[0]["inject_prompt"]
+
+    assert "片段6" in out and "片段7" in out
+    assert "片段5" not in out
+
+
+def test_memory_file_ref_is_not_shadowed_by_memo_ref(monkeypatch, tmp_path):
+    memory = tmp_path / "MEMORY.md"
+    memory.write_text("画像内容", encoding="utf-8")
+    monkeypatch.setitem(hook_mod.PATH_ALIASES, "@MEMORY", str(memory))
+    handler = _handler(
+        {"on_build_system_prompt": [{"injection": {"content": "@MEMORY"}}]}
+    )
+
+    assert (
+        handler.execute("on_build_system_prompt", epoch=0)[0]["inject_prompt"]
+        == "画像内容"
+    )

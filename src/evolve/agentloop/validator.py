@@ -40,7 +40,6 @@ STAGES = {
 # 每条 hook 的键 = 动作名（action） → 必填参数列表
 ACTIONS = {
     "injection": ["content"],
-    "memo_injection": [],
     "skill_info": ["skills"],
     "search": ["query"],
     "tool_use_check": ["name"],
