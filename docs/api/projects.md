@@ -3,10 +3,11 @@
 > 源码：`src/server/api/projects.py`、`src/agent/project_store.py` ｜ 前缀：`/api` ｜ 端点：4 个
 
 项目是会话的归类容器：把若干会话收进同一个「文件夹」，便于按项目分组浏览。
-每个项目在 `agent_vm/project_memory/<project_id>/` 下拥有一个独立的 git 文档库，新建项目时自动创建 `README.md`、`docs/`、`notes/` 并完成首次提交。**只有在该项目内新建会话时**，才会把文档库位置与项目记忆维护规范追加进系统提示；会话的归属在创建时确定，之后不可更改。
+每个项目在 `agent_vm/project_memory/<project_id>/` 下拥有一个独立的 git 文档库，新建项目时自动创建 `README.md`、`notes/`、`assets/` 与 `.gitignore` 并完成首次提交。**只有在该项目内新建会话时**，才会把文档库位置与项目记忆维护规范追加进系统提示；会话的归属在创建时确定，之后不可更改。
 
 **README 规范**：README 是索引页，固定包含「当前进度 / 当前状态 / 踩过的坑 / 经验 / 文档索引」，
-不得超过 200 行。详细内容按主题写入 `docs/` 或 `notes/` 的子文件夹，并在 README 的文档索引中登记。
+不得超过 200 行。文字内容按主题写入 `notes/` 的子文件夹，并在 README 的文档索引中登记；
+图片与附件放入 `assets/`，该目录已写入 `.gitignore`，不提交。
 
 存储位置（`data_root` 默认 `~/.purrcat`）：
 
@@ -14,8 +15,8 @@
 data/projects/index.json                              项目索引（id / name / created_at / updated_at）
 agent_vm/project_memory/<project_id>/                 项目记忆库（独立 git 仓库）
   README.md                                           索引页（五段结构，≤ 200 行）
-  docs/                                               计划、Spec、设计等文档
-  notes/                                              零散笔记
+  notes/                                              计划、Spec、设计、笔记等文本
+  assets/                                             图片、附件等资源（gitignore）
 ```
 
 会话归属写在会话自身 `meta.json` 与全局会话索引的 `project_id` 字段；缺省表示「未分类」。
@@ -54,7 +55,7 @@ curl 'http://127.0.0.1:8000/api/projects'
 
 ## POST `/api/projects`
 
-新建项目：在 `agent_vm/project_memory/<project_id>/` 下创建索引式 `README.md`（五段结构，≤ 200 行）、`docs/`、`notes/`，初始化 git 仓库并提交初始版本，然后写入索引。
+新建项目：在 `agent_vm/project_memory/<project_id>/` 下创建索引式 `README.md`（五段结构，≤ 200 行）、`notes/`、`assets/` 与 `.gitignore`，初始化 git 仓库并提交初始版本，然后写入索引。
 
 **请求**
 

@@ -27,8 +27,8 @@ class ProjectStore:
       DATA_DIR/projects/index.json                         项目索引（id/name/created_at/updated_at）
       AGENT_VM_DIR/project_memory/<project_id>/            项目文档库（独立 git 仓库）
         README.md                                         项目记忆索引页（≤ 200 行）
-        docs/                                             计划、Spec、设计等文档
-        notes/                                            零散笔记
+        notes/                                            计划、Spec、设计、笔记等文本
+        assets/                                           图片、附件等二进制资源（gitignore）
     会话的归属写在会话自身的 meta.json 与全局 index.json 的 project_id 字段（缺省 = 未分类）。
     项目内新建会话时，系统提示只注入文档库位置与 git 交接约定。
     """
@@ -92,15 +92,19 @@ class ProjectStore:
     @classmethod
     def _init_repo(cls, folder, name):
         """写入 README 并初始化 git 仓库，提交一次初始版本供后续 git log/diff 追溯。"""
-        os.makedirs(os.path.join(folder, "docs"), exist_ok=True)
         os.makedirs(os.path.join(folder, "notes"), exist_ok=True)
+        os.makedirs(os.path.join(folder, "assets"), exist_ok=True)
+        with open(
+            os.path.join(folder, ".gitignore"), "w", encoding="utf-8", newline="\n"
+        ) as f:
+            f.write("assets/\n")
         readme = (
             f"# {name} · 项目记忆\n\n"
-            "> 本文件是项目记忆的索引页，不是详细文档。详细内容放到 `docs/` 或 `notes/`，"
-            "这里只保留摘要与链接。\n"
+            "> 本文件是项目记忆的索引页，不是详细文档。文字内容放到 `notes/`，"
+            "图片与附件放到 `assets/`（已 gitignore，不提交），这里只保留摘要与链接。\n"
             ">\n"
             f"> 硬性限制：本文件不得超过 {README_MAX_LINES} 行。超过时把详细内容拆到"
-            " `docs/<主题>/` 或 `notes/`，并在“文档索引”中登记。\n\n"
+            " `notes/<主题>/`，并在“文档索引”中登记。\n\n"
             "## 当前进度\n\n"
             "- （待补充）\n\n"
             "## 当前状态\n\n"
@@ -112,8 +116,8 @@ class ProjectStore:
             "## 文档索引\n\n"
             "| 文档 | 内容 |\n"
             "| --- | --- |\n"
-            "| `docs/` | 计划、Spec、设计等 |\n"
-            "| `notes/` | 零散笔记 |\n\n"
+            "| `notes/` | 计划、Spec、设计、笔记等文本 |\n"
+            "| `assets/` | 图片、附件等二进制资源（不提交 git） |\n\n"
             "## 交接约定\n\n"
             "- 开始工作前：`git log` / `git diff`，再读本文件确认进度与状态。\n"
             "- 任务结束后：更新本索引与相关文档，然后 `git add` / `git commit`。\n"
@@ -228,13 +232,14 @@ class ProjectStore:
             f"# 项目记忆库：{name}\n\n"
             f"本会话属于项目「{name}」，项目记忆库（独立 git 仓库）位于：{path}\n\n"
             "README.md 是索引页，固定包含：当前进度、当前状态、踩过的坑、经验、文档索引。"
-            f"README.md 不得超过 {README_MAX_LINES} 行；详细内容放到 docs/ 或 notes/，"
-            "按主题建立子文件夹，并在 README 的文档索引中登记。\n\n"
+            f"README.md 不得超过 {README_MAX_LINES} 行；文字内容放到 notes/，"
+            "按主题建立子文件夹，并在 README 的文档索引中登记；"
+            "图片与附件放到 assets/，该目录已 gitignore，不提交。\n\n"
             "工作约定：\n"
             "1. 开始工作前，先在该目录执行 git log 与 git diff，再读 README.md，"
             "确认项目当前进度与状态。\n"
             "2. 任务结束后，更新 README 的当前进度、当前状态、踩过的坑与经验；"
-            "需要展开的内容写入 docs/ 或 notes/ 并更新文档索引，然后 git add / git commit。"
+            "需要展开的内容写入 notes/ 并更新文档索引，然后 git add / git commit。"
             f"{warning}"
         )
 

@@ -44,8 +44,10 @@ def test_create_list_get_and_delete_roundtrip(store):
     assert "文档索引" in readme_text
     assert "200 行" in readme_text
     assert len(readme_text.splitlines()) <= project_store.README_MAX_LINES
-    assert (repo / "docs").is_dir()
     assert (repo / "notes").is_dir()
+    assert (repo / "assets").is_dir()
+    assert not (repo / "docs").exists()
+    assert "assets/" in (repo / ".gitignore").read_text(encoding="utf-8")
     if shutil.which("git"):
         assert (repo / ".git").is_dir()
 
@@ -91,7 +93,8 @@ def test_prompt_block_mentions_repo_and_git_workflow(store):
     assert "git log" in block
     assert "git diff" in block
     assert "200 行" in block
-    assert "docs/" in block
+    assert "notes/" in block
+    assert "assets/" in block
     assert "文档索引" in block
 
 
