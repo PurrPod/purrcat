@@ -35,7 +35,15 @@ def test_create_list_get_and_delete_roundtrip(store):
     repo = Path(store.repo_dir(created["id"]))
     readme = repo / "README.md"
     assert readme.is_file()
-    assert "测试项目" in readme.read_text(encoding="utf-8")
+    readme_text = readme.read_text(encoding="utf-8")
+    assert "测试项目" in readme_text
+    assert "当前进度" in readme_text
+    assert "当前状态" in readme_text
+    assert "踩过的坑" in readme_text
+    assert "经验" in readme_text
+    assert "文档索引" in readme_text
+    assert "200 行" in readme_text
+    assert len(readme_text.splitlines()) <= project_store.README_MAX_LINES
     assert (repo / "docs").is_dir()
     assert (repo / "notes").is_dir()
     if shutil.which("git"):
@@ -82,6 +90,20 @@ def test_prompt_block_mentions_repo_and_git_workflow(store):
     assert store.repo_dir(created["id"]) in block
     assert "git log" in block
     assert "git diff" in block
+    assert "200 行" in block
+    assert "docs/" in block
+    assert "文档索引" in block
+
+
+def test_prompt_block_warns_when_readme_too_long(store):
+    created = store.create_project("项目B")
+    readme = Path(store.repo_dir(created["id"])) / "README.md"
+    readme.write_text("\n".join(["line"] * 201), encoding="utf-8")
+
+    block = store.prompt_block(created["id"])
+
+    assert "已有 201 行" in block
+    assert "超过 200 行上限" in block
 
 
 def test_corrupt_index_is_tolerated(store):

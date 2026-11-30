@@ -11,6 +11,8 @@ import uuid
 from src.utils._fs import write_json_atomic
 from src.utils.config import PROJECT_INDEX_PATH, PROJECT_MEMORY_DIR
 
+README_MAX_LINES = 200
+
 
 def _remove_readonly(func, path, _exc):
     """git 对象文件在 Windows 下是只读的，删除前先补上写权限。"""
@@ -24,7 +26,7 @@ class ProjectStore:
     存储结构：
       DATA_DIR/projects/index.json                         项目索引（id/name/created_at/updated_at）
       AGENT_VM_DIR/project_memory/<project_id>/            项目文档库（独立 git 仓库）
-        README.md                                         项目说明与交接约定
+        README.md                                         项目记忆索引页（≤ 200 行）
         docs/                                             计划、Spec、设计等文档
         notes/                                            零散笔记
     会话的归属写在会话自身的 meta.json 与全局 index.json 的 project_id 字段（缺省 = 未分类）。
@@ -93,11 +95,28 @@ class ProjectStore:
         os.makedirs(os.path.join(folder, "docs"), exist_ok=True)
         os.makedirs(os.path.join(folder, "notes"), exist_ok=True)
         readme = (
-            f"# {name}的项目日库\n\n"
-            f"本文件夹用于存放与项目{name}有关的计划、Spec、记录、笔记、文档等等，"
-            "方便与其它agent交接项目，所有参与本项目的agent在开始工作前需要git log/git diff"
-            "查看最近的更改记录用于确定当前项目的更新进度，在每一次项目结束后在此创建或更新"
-            "相关文档并提交\n"
+            f"# {name} · 项目记忆\n\n"
+            "> 本文件是项目记忆的索引页，不是详细文档。详细内容放到 `docs/` 或 `notes/`，"
+            "这里只保留摘要与链接。\n"
+            ">\n"
+            f"> 硬性限制：本文件不得超过 {README_MAX_LINES} 行。超过时把详细内容拆到"
+            " `docs/<主题>/` 或 `notes/`，并在“文档索引”中登记。\n\n"
+            "## 当前进度\n\n"
+            "- （待补充）\n\n"
+            "## 当前状态\n\n"
+            "- （待补充）\n\n"
+            "## 踩过的坑\n\n"
+            "- （待补充）\n\n"
+            "## 经验\n\n"
+            "- （待补充）\n\n"
+            "## 文档索引\n\n"
+            "| 文档 | 内容 |\n"
+            "| --- | --- |\n"
+            "| `docs/` | 计划、Spec、设计等 |\n"
+            "| `notes/` | 零散笔记 |\n\n"
+            "## 交接约定\n\n"
+            "- 开始工作前：`git log` / `git diff`，再读本文件确认进度与状态。\n"
+            "- 任务结束后：更新本索引与相关文档，然后 `git add` / `git commit`。\n"
         )
         readme_path = os.path.join(folder, "README.md")
         with open(readme_path, "w", encoding="utf-8", newline="\n") as f:
@@ -177,8 +196,25 @@ class ProjectStore:
         return dict(item, id=project_id)
 
     @classmethod
+    def _readme_warning(cls, folder):
+        """README 超过行数上限时返回提示，避免索引页无限膨胀。"""
+        readme = os.path.join(folder, "README.md")
+        try:
+            with open(readme, "r", encoding="utf-8") as f:
+                lines = sum(1 for _ in f)
+        except OSError:
+            return ""
+        if lines > README_MAX_LINES:
+            return (
+                f"\n\n注意：当前 README.md 已有 {lines} 行，超过 {README_MAX_LINES} 行上限。"
+                "请先把详细内容拆到 docs/ 或 notes/ 的子文件夹，"
+                "再把 README 精简为索引并更新文档索引。"
+            )
+        return ""
+
+    @classmethod
     def prompt_block(cls, project_id):
-        """项目内新建会话时追加进系统提示的片段：只给文档库位置与交接约定。"""
+        """项目内新建会话时追加进系统提示的片段：文档库位置与记忆维护规范。"""
         info = cls.get_project(project_id)
         if not info:
             return ""
@@ -187,14 +223,19 @@ class ProjectStore:
         # 兼容升级前创建的老项目：首次使用时补建文档库
         if not os.path.isdir(path):
             cls._init_repo(path, name)
+        warning = cls._readme_warning(path)
         return (
-            f"# 项目文档库：{name}\n\n"
-            f"本会话属于项目「{name}」。项目文档库（独立 git 仓库）位于：{path}\n"
-            "其中 README.md、docs/ 与 notes/ 用于存放与该项目有关的计划、Spec、记录、"
-            "笔记和文档，方便与其它 agent 交接项目。\n\n"
-            "开始工作前，先在该目录执行 git log 与 git diff 查看最近的更改记录，"
-            "确认项目当前进度；每次任务结束后，在 docs/ 或 notes/ 中创建或更新相关文档，"
-            "并在该目录内提交 git commit。"
+            f"# 项目记忆库：{name}\n\n"
+            f"本会话属于项目「{name}」，项目记忆库（独立 git 仓库）位于：{path}\n\n"
+            "README.md 是索引页，固定包含：当前进度、当前状态、踩过的坑、经验、文档索引。"
+            f"README.md 不得超过 {README_MAX_LINES} 行；详细内容放到 docs/ 或 notes/，"
+            "按主题建立子文件夹，并在 README 的文档索引中登记。\n\n"
+            "工作约定：\n"
+            "1. 开始工作前，先在该目录执行 git log 与 git diff，再读 README.md，"
+            "确认项目当前进度与状态。\n"
+            "2. 任务结束后，更新 README 的当前进度、当前状态、踩过的坑与经验；"
+            "需要展开的内容写入 docs/ 或 notes/ 并更新文档索引，然后 git add / git commit。"
+            f"{warning}"
         )
 
     @classmethod

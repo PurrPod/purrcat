@@ -19,9 +19,7 @@ def _clamp(value: float) -> float:
     return max(0.0, min(REUSE_MAX, float(value)))
 
 
-def effective_reuse(
-    base: float, anchor: str, now: datetime | None = None
-) -> float:
+def effective_reuse(base: float, anchor: str, now: datetime | None = None) -> float:
     """按最后一次命中时间惰性计算复用度。
 
     曲线为 ``base * (1 - days / 90) ** 2``：前段下降快、后段趋缓，
@@ -43,8 +41,6 @@ def effective_reuse(
     return round(_clamp(base * ratio * ratio), 6)
 
 
-def reuse_after_hit(
-    base: float, anchor: str, now: datetime | None = None
-) -> float:
+def reuse_after_hit(base: float, anchor: str, now: datetime | None = None) -> float:
     """被检索命中后的新基线：先按曲线结算，再加固定增量。"""
     return round(_clamp(effective_reuse(base, anchor, now) + REUSE_HIT_INCREMENT), 6)
