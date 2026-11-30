@@ -156,18 +156,19 @@ def test_date_range_for_rejects_invalid(raw_date):
 
 
 @pytest.mark.parametrize(
-    "func, value, prefix",
+    "func, value, prefix, hash_len",
     [
-        (ids.event_id_for, "杯子掉在地上", "evt_"),
-        (ids.experience_id_for, "先检查网络", "exp_"),
+        (ids.event_id_for, "杯子掉在地上", "evt_", 12),
+        (ids.profile_id_for, "用户喜欢蓝色", "prf_", 12),
+        (ids.experience_id_for, "先检查网络", "exp_", 32),
     ],
 )
-def test_content_ids_are_stable_and_prefixed(func, value, prefix):
+def test_content_ids_are_stable_and_prefixed(func, value, prefix, hash_len):
     """SPEC-012 AC-1：内容 ID 可复现且前缀固定。"""
     first = func(value)
     assert first == func(value)
     assert first.startswith(prefix)
-    assert len(first) == len(prefix) + 32
+    assert len(first) == len(prefix) + hash_len
 
 
 def test_node_id_normalizes_name():

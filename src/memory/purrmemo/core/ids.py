@@ -4,6 +4,13 @@ from __future__ import annotations
 
 import hashlib
 
+# 记忆记录 ID 只需短前缀便于阅读；去重仍由完整 content_hash 唯一约束保证
+_RECORD_HASH_CHARS = 12
+
+
+def _record_hash(text: str) -> str:
+    return hashlib.md5(text.encode()).hexdigest()[:_RECORD_HASH_CHARS]
+
 
 def node_id_for(node_name: str) -> str:
     """由节点名称生成稳定的节点 ID。"""
@@ -13,12 +20,12 @@ def node_id_for(node_name: str) -> str:
 
 def event_id_for(content: str) -> str:
     """由事件内容生成稳定的事件 ID。"""
-    return f"evt_{hashlib.md5(content.encode()).hexdigest()}"
+    return f"evt_{_record_hash(content)}"
 
 
 def profile_id_for(content: str) -> str:
     """由画像内容生成稳定的画像 ID。"""
-    return f"prf_{hashlib.md5(content.encode()).hexdigest()}"
+    return f"prf_{_record_hash(content)}"
 
 
 def content_hash_for(content: str) -> str:
