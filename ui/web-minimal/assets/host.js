@@ -3195,13 +3195,13 @@
   }
   function renderMemoryStats(main) {
     const card = cfgCard(main);
-    cfgCardHead(card, "\u8BB0\u5FC6\u5E93\u72B6\u6001", "stats", "\u5F53\u524D\u4E8B\u4EF6 / \u7ECF\u9A8C / \u56FE\u8C31\u89C4\u6A21\u4E0E\u5411\u91CF\u6A21\u578B");
+    cfgCardHead(card, "\u8BB0\u5FC6\u5E93\u72B6\u6001", "stats", "\u5F53\u524D\u4E8B\u4EF6 / \u7528\u6237\u753B\u50CF\u89C4\u6A21\u4E0E\u5411\u91CF\u6A21\u578B");
     const body = HOST.document.createElement("div");
     body.className = "cfg-card-body";
     const grid = HOST.document.createElement("div");
     grid.className = "cfg-grid";
     const values = {};
-    [["events", "\u4E8B\u4EF6"], ["experiences", "\u7ECF\u9A8C"], ["graph_nodes", "\u56FE\u8C31\u8282\u70B9"], ["graph_edges", "\u56FE\u8C31\u8FB9"], ["vector_model", "\u5411\u91CF\u6A21\u578B"]].forEach(function(pair) {
+    [["events", "\u4E8B\u4EF6"], ["profiles", "\u7528\u6237\u753B\u50CF"], ["vector_model", "\u5411\u91CF\u6A21\u578B"]].forEach(function(pair) {
       const field = HOST.document.createElement("div");
       field.className = "cfg-field";
       const lb = HOST.document.createElement("label");
@@ -3221,11 +3221,9 @@
       return r.json();
     }).then(function(d) {
       values.events.textContent = String(d.events);
-      values.experiences.textContent = String(d.experiences);
-      values.graph_nodes.textContent = String(d.graph_nodes);
-      values.graph_edges.textContent = String(d.graph_edges);
+      values.profiles.textContent = String(d.profiles != null ? d.profiles : d.experiences);
     }).catch(function() {
-      ["events", "experiences", "graph_nodes", "graph_edges"].forEach(function(k) {
+      ["events", "profiles"].forEach(function(k) {
         values[k].textContent = "\u2014";
       });
     });

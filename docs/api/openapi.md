@@ -1624,17 +1624,50 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 **标题**：Get Events
 
+分页读取事件记忆。
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| offset | query | integer | 否 |  |
+| limit | query | integer | 否 |  |
+
 #### 响应
 
 | 状态码 | 描述 | Schema |
 | --- | --- | --- |
 | 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
+### `PUT /api/memory/events/{event_id}`
+
+**标题**：Update Event
+
+更新事件正文；ID、来源与创建时间保持不变。
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| event_id | path | string | 是 |  |
+
+#### 请求体
+
+**Schema**：`Payload`
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
 
 ### `DELETE /api/memory/events/{event_id}`
 
 **标题**：Delete Event
 
-删除事件 (SQLite + FTS5)
+删除事件记录（SQLite + FTS + outbox）
 
 #### 参数
 
@@ -1663,7 +1696,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 **标题**：Delete Experience
 
-删除工作经验（SQLite 硬删 + 快照，向量由索引器异步清理）
+删除用户画像记录（SQLite 硬删）
 
 #### 参数
 
@@ -1725,6 +1758,49 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 **标题**：Update Memory Markdown Api
 
 保存并覆盖写入 .purrcat/core/MEMORY.md 文件
+
+#### 请求体
+
+**Schema**：`Payload`
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
+### `GET /api/memory/profiles`
+
+**标题**：Get Profiles
+
+分页读取用户画像。
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| offset | query | integer | 否 |  |
+| limit | query | integer | 否 |  |
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
+### `PUT /api/memory/profiles/{profile_id}`
+
+**标题**：Update Profile
+
+更新画像正文；ID、来源与创建时间保持不变。
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| profile_id | path | string | 是 |  |
 
 #### 请求体
 

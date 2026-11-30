@@ -9,7 +9,10 @@ CHROMADB_COLLECTION_NAME = "experiences"
 CHROMADB_GRAPH_COLLECTION_NAME = "graph_nodes"
 CHROMADB_EVENTS_COLLECTION_NAME = "events"
 
-# ── 事件数据库 (SQLite) ──
+# ── 事件与画像数据库 (SQLite，新记忆模型) ──
+MEMORY_DB_PATH = os.path.join(MEMORY_DIR, "memory.db")
+
+# ── 事件数据库 (SQLite，旧结构，仅保留兼容) ──
 EVENTDB_PATH = os.path.join(MEMORY_DIR, "events.db")
 EVENTDB_TABLE_NAME = "events"
 

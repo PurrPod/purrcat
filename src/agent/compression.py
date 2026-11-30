@@ -22,7 +22,7 @@ COMPRESSION_INSTRUCTION = (
     "- What remains to be done (clear next steps)\n\n"
     "- Any critical data, examples, or references needed to continue\n\n"
     "Be concise, structured, and focused on helping the next LLM seamlessly continue the work.\n\n"
-    "调用 Memo 工具（action='add'），把这份交接摘要写入 memo_data.short_term；"
+    "调用 Memo 工具（action='add', type='short_term'），把这份交接摘要写入 content；"
     "系统将只保留这份摘要作为旧上下文。"
 )
 
@@ -65,17 +65,17 @@ def extract_memo_summary(
             if parse_error_prefix:
                 print(f"{parse_error_prefix}: {e}")
             continue
-        if args.get("action") == "add" and args.get("memo_data"):
-            data = args["memo_data"]
-            short_term = data.get("short_term") if isinstance(data, dict) else None
-            if isinstance(short_term, str) and short_term.strip():
-                return short_term.strip(), True
-            text = (
-                json.dumps(data, ensure_ascii=False)
-                if isinstance(data, dict)
-                else str(data)
+        if args.get("action") != "add":
+            continue
+        content = args.get("content")
+        if isinstance(content, list):
+            content = "\n".join(
+                item.strip()
+                for item in content
+                if isinstance(item, str) and item.strip()
             )
-            return text, True
+        if isinstance(content, str) and content.strip():
+            return content.strip(), True
     return None, False
 
 

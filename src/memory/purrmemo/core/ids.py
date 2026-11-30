@@ -16,6 +16,11 @@ def event_id_for(content: str) -> str:
     return f"evt_{hashlib.md5(content.encode()).hexdigest()}"
 
 
+def profile_id_for(content: str) -> str:
+    """由画像内容生成稳定的画像 ID。"""
+    return f"prf_{hashlib.md5(content.encode()).hexdigest()}"
+
+
 def content_hash_for(content: str) -> str:
     """由内容生成 MD5 摘要，用于唯一约束与去重。"""
     return hashlib.md5(content.encode()).hexdigest()

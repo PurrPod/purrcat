@@ -4238,7 +4238,30 @@
     },
     "/api/memory/events": {
       "get": {
+        "description": "分页读取事件记忆。",
         "operationId": "get_events_api_memory_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4247,6 +4270,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Events",
@@ -4257,7 +4290,7 @@
     },
     "/api/memory/events/{event_id}": {
       "delete": {
-        "description": "删除事件 (SQLite + FTS5)",
+        "description": "删除事件记录（SQLite + FTS + outbox）",
         "operationId": "delete_event_api_memory_events__event_id__delete",
         "parameters": [
           {
@@ -4294,6 +4327,57 @@
         "tags": [
           "Memory System"
         ]
+      },
+      "put": {
+        "description": "更新事件正文；ID、来源与创建时间保持不变。",
+        "operationId": "update_event_api_memory_events__event_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Event",
+        "tags": [
+          "Memory System"
+        ]
       }
     },
     "/api/memory/experiences": {
@@ -4317,7 +4401,7 @@
     },
     "/api/memory/experiences/{exp_id}": {
       "delete": {
-        "description": "删除工作经验（SQLite 硬删 + 快照，向量由索引器异步清理）",
+        "description": "删除用户画像记录（SQLite 硬删）",
         "operationId": "delete_experience_api_memory_experiences__exp_id__delete",
         "parameters": [
           {
@@ -4480,6 +4564,111 @@
           }
         },
         "summary": "Update Memory Markdown Api",
+        "tags": [
+          "Memory System"
+        ]
+      }
+    },
+    "/api/memory/profiles": {
+      "get": {
+        "description": "分页读取用户画像。",
+        "operationId": "get_profiles_api_memory_profiles_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Profiles",
+        "tags": [
+          "Memory System"
+        ]
+      }
+    },
+    "/api/memory/profiles/{profile_id}": {
+      "put": {
+        "description": "更新画像正文；ID、来源与创建时间保持不变。",
+        "operationId": "update_profile_api_memory_profiles__profile_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Profile",
         "tags": [
           "Memory System"
         ]

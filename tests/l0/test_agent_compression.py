@@ -49,24 +49,15 @@ def test_memo_compact_triggers_forced_compression():
 
 def test_compression_instruction_uses_handoff_prompt():
     assert "CONTEXT CHECKPOINT COMPACTION" in COMPRESSION_INSTRUCTION
-    assert "memo_data.short_term" in COMPRESSION_INSTRUCTION
+    assert "type='short_term'" in COMPRESSION_INSTRUCTION
     assert "Current progress and key decisions made" in COMPRESSION_INSTRUCTION
     assert "quoted verbatim" in COMPRESSION_INSTRUCTION
     assert "original user goal" in COMPRESSION_INSTRUCTION
 
 
-def test_extract_memo_summary_serializes_dict():
+def test_extract_memo_summary_reads_short_term_content():
     text, valid = extract_memo_summary(
-        _memo_response({"action": "add", "memo_data": {"a": 1}}).choices[0].message
-    )
-
-    assert valid is True
-    assert json.loads(text) == {"a": 1}
-
-
-def test_extract_memo_summary_prefers_short_term_text():
-    text, valid = extract_memo_summary(
-        _memo_response({"action": "add", "memo_data": {"short_term": " 交接摘要 "}})
+        _memo_response({"action": "add", "type": "short_term", "content": " 交接摘要 "})
         .choices[0]
         .message
     )
@@ -75,8 +66,19 @@ def test_extract_memo_summary_prefers_short_term_text():
     assert text == "交接摘要"
 
 
-def test_extract_memo_summary_requires_add_with_data():
-    message = _memo_response({"action": "search", "memo_data": "x"}).choices[0].message
+def test_extract_memo_summary_accepts_any_add_content():
+    text, valid = extract_memo_summary(
+        _memo_response({"action": "add", "type": "event", "content": "事件"})
+        .choices[0]
+        .message
+    )
+
+    assert valid is True
+    assert text == "事件"
+
+
+def test_extract_memo_summary_requires_add_with_content():
+    message = _memo_response({"action": "search", "content": "x"}).choices[0].message
 
     assert extract_memo_summary(message) == (None, False)
 
@@ -99,6 +101,32 @@ def test_extract_memo_summary_ignores_other_tools_and_bad_json():
     assert extract_memo_summary(broken) == (None, False)
 
 
+def test_maybe_update_memo_caches_only_short_term(monkeypatch):
+    from src.agent import memory_ops
+
+    monkeypatch.setattr(
+        memory_ops.SessionStore,
+        "save_global_memo",
+        classmethod(lambda cls, memo: None),
+    )
+    agent = SimpleNamespace(
+        memo=[],
+        name="m",
+        window_token=0,
+        _truncate_memory_if_needed=lambda force=False: None,
+    )
+
+    maybe_update_memo(
+        agent, "Memo", {"action": "add", "type": "event", "content": "事件"}
+    )
+    assert agent.memo == []
+
+    maybe_update_memo(
+        agent, "Memo", {"action": "add", "type": "short_term", "content": "交接"}
+    )
+    assert agent.memo == [{"short_term": "交接"}]
+
+
 def test_compression_prompt_is_system_event():
     message = compression_prompt("总结", now=datetime.datetime(2026, 1, 2, 3, 4, 5))
 
@@ -111,7 +139,9 @@ def test_summary_attempts_stops_on_first_valid_memo():
 
     def chat(messages):
         calls.append(messages)
-        return _memo_response({"action": "add", "memo_data": "总结"})
+        return _memo_response(
+            {"action": "add", "type": "short_term", "content": "总结"}
+        )
 
     messages = [{"role": "system", "content": "s"}]
     summary = run_summary_attempts(
@@ -135,8 +165,10 @@ def test_summary_attempts_retries_with_warning_then_succeeds():
     def chat(messages):
         attempts.append(len(messages))
         if len(attempts) == 1:
-            return _memo_response({"action": "search", "memo_data": None})
-        return _memo_response({"action": "add", "memo_data": "补上"})
+            return _memo_response({"action": "search", "content": None})
+        return _memo_response(
+            {"action": "add", "type": "short_term", "content": "补上"}
+        )
 
     messages = []
     summary = run_summary_attempts(

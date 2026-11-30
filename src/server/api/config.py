@@ -226,15 +226,16 @@ def _memory_runtime():
 
 @router.get("/memory/stats")
 def api_get_memory_stats():
-    from src.memory.purrmemo.core.storage.graph_engine import GraphEngine
+    from src.memory import get_store
 
-    event_engine, experience_engine, _ = _memory_runtime()
-    graph = GraphEngine().get_graph_stats()
+    store = get_store()
+    profiles = store.count_profiles()
     return {
-        "events": event_engine.count(),
-        "experiences": experience_engine.count(),
-        "graph_nodes": graph["nodes"],
-        "graph_edges": graph["edges"],
+        "events": store.count_events(),
+        "profiles": profiles,
+        "experiences": profiles,
+        "graph_nodes": 0,
+        "graph_edges": 0,
     }
 
 

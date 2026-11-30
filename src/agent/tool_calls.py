@@ -130,7 +130,7 @@ def with_system_arguments(
 ) -> dict:
     """按工具类型补齐模型不可见的系统参数；返回新字典，避免外部共享引用。"""
     prepared = dict(arguments)
-    if tool_name == "Bash":
+    if tool_name in ("Bash", "Memo"):
         prepared["session_id"] = session_id
     if tool_name == "Task" and vision:
         prepared["_session_id"] = session_id

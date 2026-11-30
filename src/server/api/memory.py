@@ -12,13 +12,72 @@ router = APIRouter(prefix="/api/memory", tags=["Memory System"])
 
 
 @router.get("/events")
-def get_events():
+def get_events(offset: int = 0, limit: int = 20):
+    """分页读取事件记忆。"""
     try:
-        from src.memory import get_recent_events
+        from src.memory import get_store
 
-        return get_recent_events(limit=30)
+        store = get_store()
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+        return {
+            "items": store.list_events(limit=limit, offset=offset),
+            "total": store.count_events(),
+            "offset": offset,
+            "limit": limit,
+        }
     except Exception:
-        return []
+        traceback.print_exc()
+        return {"items": [], "total": 0, "offset": offset, "limit": limit}
+
+
+@router.get("/profiles")
+def get_profiles(offset: int = 0, limit: int = 20):
+    """分页读取用户画像。"""
+    try:
+        from src.memory import get_store
+
+        store = get_store()
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+        return {
+            "items": store.list_profiles(limit=limit, offset=offset),
+            "total": store.count_profiles(),
+            "offset": offset,
+            "limit": limit,
+        }
+    except Exception:
+        traceback.print_exc()
+        return {"items": [], "total": 0, "offset": offset, "limit": limit}
+
+
+@router.put("/events/{event_id}")
+def update_event(event_id: str, payload: dict = Body(...)):
+    """更新事件正文；ID、来源与创建时间保持不变。"""
+    return _update_record(event_id, payload)
+
+
+@router.put("/profiles/{profile_id}")
+def update_profile(profile_id: str, payload: dict = Body(...)):
+    """更新画像正文；ID、来源与创建时间保持不变。"""
+    return _update_record(profile_id, payload)
+
+
+def _update_record(record_id: str, payload: dict):
+    try:
+        from src.memory import update_record
+
+        content = payload.get("content", "")
+        record = update_record(record_id, content)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+    if not record:
+        raise HTTPException(status_code=404, detail="记录不存在")
+    return {"status": "success", "item": record}
 
 
 @router.get("/experiences")
@@ -57,16 +116,13 @@ def search(q: str = ""):
 
 @router.delete("/experiences/{exp_id}")
 def delete_experience(exp_id: str):
-    """删除工作经验（SQLite 硬删 + 快照，向量由索引器异步清理）"""
+    """删除用户画像记录（SQLite 硬删）"""
     try:
-        from src.memory.purrmemo.core.storage.experience_engine import (
-            ExperienceEngine,
-        )
+        from src.memory import delete_record
 
-        engine = ExperienceEngine()
-        if engine.delete(exp_id):
-            return {"status": "success", "message": "经验已删除"}
-        raise HTTPException(status_code=404, detail="经验不存在")
+        if delete_record(exp_id):
+            return {"status": "success", "message": "记录已删除"}
+        raise HTTPException(status_code=404, detail="记录不存在")
     except HTTPException:
         raise
     except Exception as e:
@@ -76,12 +132,11 @@ def delete_experience(exp_id: str):
 
 @router.delete("/events/{event_id}")
 def delete_event(event_id: str):
-    """删除事件 (SQLite + FTS5)"""
+    """删除事件记录（SQLite + FTS + outbox）"""
     try:
-        from src.memory.purrmemo.core.storage.event_engine import EventEngine
+        from src.memory import delete_record
 
-        engine = EventEngine()
-        if engine.delete_event(event_id):
+        if delete_record(event_id):
             return {"status": "success", "message": "事件已删除"}
         raise HTTPException(status_code=404, detail="事件不存在")
     except HTTPException:

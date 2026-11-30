@@ -1,64 +1,47 @@
-"""Memo 工具主入口 - 统一记忆工具，支持写入和搜索"""
+"""Memo 工具主入口：事件/画像/短期记忆的统一写入与事件检索（SPEC-049）。"""
+
+from __future__ import annotations
 
 import json
-import os
 import traceback
 
 from src.agent.session_store import SessionStore
 from src.memory import (
-    add_memory,
-    delete_experience,
-    reinforce_experience,
-    replace_experience,
-    search_memory,
+    add_event,
+    add_profile,
+    delete_record,
+    format_event_results,
+    search_events,
 )
-from src.tool.memo._shared import (
-    format_cached_memo,
-    format_search_results,
-    validate_date_format,
-)
+from src.tool.memo._shared import format_cached_memo, validate_date_format
 from src.tool.utils.format import error_response, text_response
+
+_ALLOWED_ACTIONS = ("add", "search", "delete", "compact", "get_budget")
+_ALLOWED_TYPES = ("event", "profile", "short_term")
 
 
 def Memo(
     action: str = None,
-    memo_data: dict = None,
-    query: dict = None,
-    experience_id: str = None,
     content: str = None,
+    record_id: str = None,
+    query: dict = None,
     **kwargs,
 ) -> str:
-    """
-    统一记忆工具，支持写入/搜索记忆、主动压缩上下文与查询上下文预算
-
-    Args:
-        action: 操作类型，add=写入记忆，search=搜索记忆，
-                compact=进入记忆总结循环，get_budget=返回上下文使用率（必填）
-        memo_data: 记忆数据（action=add时必填）
-        query: 搜索参数（action=search时使用），支持字典格式包含 prompt, date, top_k。
-               为空时返回最新全局记忆缓存
-    """
+    """统一记忆工具：add / search / delete / compact / get_budget。"""
     try:
         if action is None:
             return error_response(
-                "缺少必需参数: action（操作类型）\naction=add 时：写入记忆，需要 memo_data\naction=search 时：搜索记忆，可选传 query",
+                "缺少必需参数: action（操作类型）\n"
+                "action=add 时需要 type 与 content；action=search 可选 query；"
+                "action=delete 需要 record_id",
                 "参数错误：缺少action",
             )
 
-        action = action.strip().lower()
-
-        if action not in [
-            "add",
-            "search",
-            "reinforce",
-            "replace",
-            "delete",
-            "compact",
-            "get_budget",
-        ]:
+        action = str(action).strip().lower()
+        if action not in _ALLOWED_ACTIONS:
             return error_response(
-                f"无效的 action 值: {action}。支持的 action: add, search, "
-                "reinforce, replace, delete, compact, get_budget",
+                f"无效的 action 值: {action}。支持的 action: "
+                + ", ".join(_ALLOWED_ACTIONS),
                 "无效的action",
             )
 
@@ -71,44 +54,92 @@ def Memo(
             budget = kwargs.get("_budget") or "0% of 0k"
             return text_response(f"当前上下文使用量：{budget}", "上下文预算")
         if action == "add":
-            return _handle_add(memo_data)
+            return _handle_add(
+                record_type=kwargs.get("type"),
+                content=content,
+                session_id=kwargs.get("session_id"),
+            )
         if action == "search":
             return _handle_search(query)
-        if action == "reinforce":
-            return _handle_reinforce(experience_id)
-        if action == "replace":
-            return _handle_replace(experience_id, content)
-        return _handle_delete(experience_id)
+        return _handle_delete(record_id)
 
-    except Exception as e:
+    except Exception as exc:
         traceback.print_exc()
-        return error_response(f"记忆工具运行时异常: {str(e)}", "Memo执行异常")
+        return error_response(f"记忆工具运行时异常: {exc}", "Memo执行异常")
 
 
-def _handle_add(memo_data: dict = None) -> str:
-    """处理写入记忆：完成后返回统计量而非全量JSON内容"""
-    if not isinstance(memo_data, dict):
-        return error_response("参数类型错误: memo_data 必须是对象", "参数类型错误")
+def _normalize_contents(content) -> list[str]:
+    if isinstance(content, str):
+        raw = [content]
+    elif isinstance(content, list):
+        raw = content
+    else:
+        return []
+    return [item.strip() for item in raw if isinstance(item, str) and item.strip()]
 
-    try:
-        filepath = add_memory(memo_data)
-        filename = os.path.splitext(os.path.basename(filepath))[0]
 
-        return text_response(
-            f"已归档（{filename}）",
-            f"记忆归档成功：{filename}",
+def _handle_add(record_type: str = None, content=None, session_id: str = None):
+    record_type = str(record_type or "").strip().lower()
+    if record_type not in _ALLOWED_TYPES:
+        return error_response(
+            "参数错误: type 必须是 event、profile 或 short_term",
+            "参数校验失败",
         )
-    except ValueError as e:
-        return error_response(f"参数校验失败: {str(e)}", "参数校验失败")
-    except Exception as e:
-        return error_response(f"记忆写入异常: {str(e)}", "记忆写入异常")
+
+    contents = _normalize_contents(content)
+    if not contents:
+        return error_response(
+            "参数缺失: content 必须是非空字符串或字符串数组",
+            "参数校验失败",
+        )
+
+    if record_type == "short_term":
+        return text_response(
+            "已记录短期记忆，将在后续上下文中保留。",
+            "短期记忆",
+        )
+
+    label, id_key = "事件", "event_id"
+    if record_type == "profile":
+        label, id_key = "画像", "profile_id"
+
+    added: list[str] = []
+    skipped: list[str] = []
+    errors: list[str] = []
+    writer = add_event if record_type == "event" else add_profile
+
+    for item in contents:
+        try:
+            record = writer(item, session_id=session_id)
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        except Exception as exc:
+            return error_response(f"记忆写入异常: {exc}", "记忆写入异常")
+
+        record_id = record.get(id_key, "")
+        if record.get("is_new"):
+            added.append(record_id)
+        else:
+            skipped.append(record_id)
+
+    parts = []
+    if added:
+        parts.append(f"已新增{label} {len(added)} 条：" + "、".join(added))
+    if skipped:
+        parts.append(
+            f"内容已存在，跳过 {len(skipped)} 条（" + "、".join(skipped) + "）"
+        )
+    if errors:
+        parts.append("失败：" + "；".join(errors))
+    if not parts:
+        return error_response("记忆写入失败", "记忆写入异常")
+
+    return text_response("；".join(parts), f"{label}已记录")
 
 
 def _handle_search(query: dict = None) -> str:
-    """处理搜索记忆：支持空参数直接获取全局常驻缓存"""
-
-    # 1. 如果不传 query 参数，直接返回全局最新的缓存记忆（只取最近 3 份）
-    if not query:
+    if query is None:
         memo_list = SessionStore.load_global_memo()
         cache_str = format_cached_memo((memo_list or [])[-3:])
         return text_response(f"最新缓存记忆：\n{cache_str}", "缓存记忆")
@@ -124,14 +155,14 @@ def _handle_search(query: dict = None) -> str:
             "参数错误: query 参数必须是 JSON 对象格式", "参数类型错误"
         )
 
-    prompt = query.get("prompt", "")
+    prompt = str(query.get("prompt") or "").strip()
     date_filter = query.get("date")
     top_k = query.get("top_k", 5)
 
-    # 2. 如果传了但 prompt 和 date 都为空，进行报错引导
     if not prompt and not date_filter:
         return error_response(
-            "参数缺失: search 操作如果您想全局检索，请在 query 中提供 `prompt` 或 `date`。如果您想获取最近缓存记忆，请不要传递任何 `query` 字段。",
+            "参数缺失: search 操作如果要做全局检索，请在 query 中提供 prompt 或 date；"
+            "如果想获取最近缓存记忆，请不要传递 query 字段。",
             "搜索参数校验失败",
         )
 
@@ -140,95 +171,24 @@ def _handle_search(query: dict = None) -> str:
             "参数格式错误: date 日期格式不正确，应为 YYYY-MM-DD", "参数格式错误"
         )
 
-    try:
-        print(
-            f"[MemoSearch] 开始检索 | prompt={prompt!r} | date={date_filter} | top_k={top_k}"
-        )
-        filters = {"top_k": top_k}
-        if date_filter:
-            filters["date"] = date_filter
-        # 记忆三路（事件/经验/图谱）统一置信度阈值；不传则沿用各自的默认策略
-        if query.get("min_score") is not None:
-            filters["min_score"] = query.get("min_score")
+    filters = {"top_k": top_k}
+    if date_filter:
+        filters["date"] = date_filter
 
-        print(f"[MemoSearch] 调用 search_memory | query={prompt!r} | filters={filters}")
-        result = search_memory(query=prompt, filters=filters)
-        print(
-            f"[MemoSearch] search_memory 返回 | result长度={len(result) if result else 0}"
-        )
-
-        # 底层可能直接返回组装好的文本，也可能是字典列表
-        return text_response(format_search_results(result), "记忆检索成功")
-
-    except Exception as e:
-        print(f"[MemoSearch] 异常: {e}")
-        traceback.print_exc()
-        return error_response(f"记忆检索异常: {str(e)}", "MemoSearch执行异常")
+    result = search_events(query=prompt, filters=filters)
+    return text_response(format_event_results(result), "事件检索成功")
 
 
-def _require_experience_id(experience_id: str):
-    if not experience_id or not str(experience_id).strip():
-        return None, error_response(
-            "参数缺失: 该操作需要提供 experience_id（形如 exp_xxx）",
-            "参数缺失",
-        )
-    return str(experience_id).strip(), None
-
-
-def _handle_reinforce(experience_id: str = None) -> str:
-    """提升一条经验的置信度。"""
-    experience_id, error = _require_experience_id(experience_id)
-    if error:
-        return error
-
-    result = reinforce_experience(experience_id)
-    if not result:
-        return error_response(f"未找到经验: {experience_id}", "经验不存在")
-
-    return text_response(
-        f"已强化经验 {experience_id}\n"
-        f"置信度：{result['old_confidence']:.2f}{result['new_confidence']:.2f}",
-        "经验已强化",
-    )
-
-
-def _handle_replace(experience_id: str = None, content: str = None) -> str:
-    """覆盖经验内容并重置置信度。"""
-    experience_id, error = _require_experience_id(experience_id)
-    if error:
-        return error
-
-    if not content or not str(content).strip():
+def _handle_delete(record_id: str = None) -> str:
+    record_id = str(record_id or "").strip()
+    if not record_id:
         return error_response(
-            "参数缺失: replace 需要提供新的 content",
+            "参数缺失: delete 需要提供 record_id（形如 evt_xxx / prf_xxx）",
             "参数缺失",
         )
 
-    try:
-        result = replace_experience(experience_id, str(content).strip())
-    except ValueError as e:
-        return error_response(str(e), "经验替换失败")
-
+    result = delete_record(record_id)
     if not result:
-        return error_response(f"未找到经验: {experience_id}", "经验不存在")
+        return error_response(f"未找到记录: {record_id}", "记录不存在")
 
-    return text_response(
-        f"已更新经验 {experience_id}\n置信度：{result['confidence']:.2f}",
-        "经验已更新",
-    )
-
-
-def _handle_delete(experience_id: str = None) -> str:
-    """硬删除一条经验。"""
-    experience_id, error = _require_experience_id(experience_id)
-    if error:
-        return error
-
-    result = delete_experience(experience_id)
-    if not result:
-        return error_response(f"未找到经验: {experience_id}", "经验不存在")
-
-    return text_response(
-        f"已删除经验 {experience_id}",
-        "经验已删除",
-    )
+    return text_response(f"已删除记录 {record_id}", "记录已删除")

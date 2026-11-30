@@ -30,11 +30,17 @@ def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
         return
     if action != "add":
         return
-    memo_data = arguments.get("memo_data")
-    if not memo_data:
+    if arguments.get("type") != "short_term":
+        return
+    content = arguments.get("content")
+    if isinstance(content, list):
+        content = "\n".join(
+            item.strip() for item in content if isinstance(item, str) and item.strip()
+        )
+    if not isinstance(content, str) or not content.strip():
         return
 
-    _append_memo(agent, memo_data)
+    _append_memo(agent, {"short_term": content.strip()})
 
     max_tokens = get_model_max_token(agent.name)
     if agent.window_token >= max_tokens:

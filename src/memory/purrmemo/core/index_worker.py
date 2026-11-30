@@ -77,6 +77,44 @@ def process_outbox_once(
     return {"events": events, "experiences": experiences}
 
 
+def process_event_outbox(store, vector_engine, limit: int = 100) -> int:
+    """把新 events 库的 outbox 同步到 Chroma，返回成功条数。"""
+    if vector_engine is None:
+        return 0
+
+    rows = fetch_pending(store.conn, limit=limit)
+    synced = 0
+    for row in rows:
+        memory_id = row["memory_id"]
+        try:
+            if row["op"] == "delete":
+                ok = bool(vector_engine.delete_event_vectors([memory_id]))
+            else:
+                record = store.get_event(memory_id)
+                if record:
+                    ok = bool(
+                        vector_engine.insert_event_vector(
+                            memory_id,
+                            record["content"],
+                            record.get("created_at"),
+                        )
+                    )
+                else:
+                    ok = bool(vector_engine.delete_event_vectors([memory_id]))
+        except Exception as exc:
+            print(f"❌ [IndexWorker] 同步事件 {memory_id} 失败: {exc}")
+            ok = False
+
+        if ok:
+            with store.conn:
+                remove(store.conn, memory_id)
+            synced += 1
+        else:
+            with store.conn:
+                backoff(store.conn, memory_id, row["attempts"] + 1)
+    return synced
+
+
 def _reconcile_one(conn, sqlite_ids, vector_ids, delete_vectors) -> dict:
     sqlite_set = set(sqlite_ids)
     vector_set = set(vector_ids)

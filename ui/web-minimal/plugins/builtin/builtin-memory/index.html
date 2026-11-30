@@ -15,19 +15,15 @@
     --field2: #e9edf1;
     --paper: #ffffff;
     --cream: #f7f3ea;
-    --sand: #efe7d8;
     --terracotta: #d47a5a;
     --blue: #3498DB;
     --green: #a3be8c;
     --red: #bf616a;
     --yellow: #EBCB8B;
-    --purple: #b48ead;
     --mono: ui-monospace, "SF Mono", Consolas, "Courier New", monospace;
     --hand: "Comic Sans MS", cursive;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  /* 本插件大量用 [hidden] 控制显隐，而下方选择器（.view/.ov/.btn…）都声明了 display，
-     作者样式优先级高于 UA 的 [hidden]{display:none}，故必须在此显式兜底 */
   [hidden] { display: none !important; }
   html, body { height: 100%; overflow: hidden; }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -39,7 +35,7 @@
     -webkit-font-smoothing: antialiased;
   }
   button { font: inherit; cursor: pointer; color: inherit; }
-  input[type=text], textarea { width: 100%; outline: none; color: var(--ink); }
+  input[type=text], textarea, select { width: 100%; outline: none; color: var(--ink); font: inherit; }
   svg { display: block; }
 
   #root { height: 100%; display: flex; min-width: 0; }
@@ -66,13 +62,9 @@
   .navbtn .nt { font-family: var(--hand); font-weight: 700; font-size: 14px; letter-spacing: .04em; }
   .navbtn .ns { font-size: 10px; font-weight: 700; opacity: .65; margin-top: 2px; }
   .navbtn.on { transform: translateY(-2px); }
-  .navbtn.on.v-search { background: var(--red); color: #fff; }
-  .navbtn.on.v-graph { background: var(--yellow); }
-  .navbtn.on.v-experiences { background: var(--blue); color: #fff; }
   .navbtn.on.v-events { background: var(--terracotta); color: #fff; }
-  .navbtn.v-md { background: rgba(180,142,173,.28); }
-  .navbtn.v-md:hover { background: rgba(180,142,173,.55); }
-  .navbtn.v-md svg { color: #8f6a88; }
+  .navbtn.on.v-profiles { background: var(--blue); color: #fff; }
+  .navbtn.on.v-search { background: var(--red); color: #fff; }
 
   /* ---------- 主区 ---------- */
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -86,7 +78,7 @@
   }
   .mh .ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .mh-title { font-family: var(--hand); font-weight: 700; font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
-  .mh-right { margin-left: auto; flex: none; display: flex; gap: 6px; }
+  .mh-right { margin-left: auto; flex: none; display: flex; gap: 6px; align-items: center; }
 
   .btn {
     border: 2px solid var(--ink); background: var(--paper); border-radius: 9px;
@@ -105,147 +97,108 @@
   .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .btn.spin svg { animation: sp .8s linear infinite; }
   @keyframes sp { to { transform: rotate(360deg); } }
-  .ring {
-    width: 16px; height: 16px; flex: none; border: 3px solid currentColor; border-top-color: transparent;
-    border-radius: 50%; animation: sp .75s linear infinite; display: inline-block;
-  }
 
   .body { flex: 1; min-height: 0; position: relative; background: #fdfaf5; }
-  .view { position: absolute; inset: 0; overflow: auto; }
-  .view.graph { overflow: hidden; }
+  .view { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; }
+  .view-inner { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 18px 22px 12px; }
+  .view-scroll { flex: 1; min-height: 0; overflow: auto; }
 
-  /* ---------- 混合检索 ---------- */
-  .sbox { padding: 22px 26px; display: flex; flex-direction: column; min-height: 100%; max-width: 900px; margin: 0 auto; }
-  .srow { flex: none; display: flex; gap: 10px; margin-bottom: 20px; }
+  .toolbar {
+    flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px; font-weight: 700; color: var(--ink2); font-size: 12px;
+  }
+  .toolbar .count { color: var(--terracotta); font-weight: 900; }
+  .toolbar select {
+    width: auto; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper);
+    padding: 3px 6px; font-weight: 700;
+  }
+
+  /* ---------- 小卡片（事件 / 画像共用） ---------- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto; width: 100%; }
+  .xcard {
+    position: relative; border: 3px solid var(--ink); border-radius: 12px; background: var(--paper);
+    box-shadow: 5px 5px 0 rgba(26,26,26,1); padding: 14px 15px 13px;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .xcard:hover { transform: translateY(-3px); box-shadow: 7px 8px 0 rgba(26,26,26,1); }
+  .xcard .q {
+    display: block; height: 24px; margin: 0 0 4px 1px;
+    font-family: Georgia, "Times New Roman", serif; font-size: 30px; line-height: 22px;
+    color: var(--blue); opacity: .72;
+  }
+  .xcard .xb { font-weight: 700; font-size: 13px; line-height: 1.6; word-break: break-word; padding-right: 54px; }
+  .xcard .time {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 10px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--dim);
+    letter-spacing: .02em;
+  }
+  .xcard .time svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+  .ecard {
+    border-width: 2px; background: var(--paper); box-shadow: 4px 4px 0 rgba(26,26,26,.16);
+    padding: 13px 14px 11px;
+  }
+  .ecard:hover { box-shadow: 6px 6px 0 rgba(26,26,26,.24); }
+  .ecard .xb { padding-right: 52px; }
+  .ecard .etime {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 9px;
+    background: var(--terracotta); color: #fff; border: 2px solid var(--ink); border-radius: 8px;
+    padding: 1px 8px; font-family: var(--hand); font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+
+  .row-actions { position: absolute; top: 9px; right: 9px; display: flex; gap: 6px; opacity: 0; transition: opacity .12s ease; }
+  .ecard:hover .row-actions, .xcard:hover .row-actions { opacity: 1; }
+  .iconbtn {
+    width: 27px; height: 27px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper);
+    display: flex; align-items: center; justify-content: center; box-shadow: 2px 2px 0 rgba(26,26,26,1);
+  }
+  .iconbtn:hover { transform: translateY(-1px); }
+  .iconbtn.edit { background: var(--yellow); }
+  .iconbtn.del { background: var(--red); color: #fff; }
+  .iconbtn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    min-height: 200px; opacity: .4; font-family: var(--hand); font-weight: 700; font-size: 17px;
+  }
+  .empty svg { width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- 分页 ---------- */
+  .pager {
+    flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 0 2px; font-weight: 700; font-size: 12px; color: var(--ink2);
+  }
+  .pager .pg {
+    min-width: 30px; height: 28px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 8px;
+    background: var(--paper); box-shadow: 2px 2px 0 rgba(26,26,26,1); font-weight: 800;
+  }
+  .pager .pg:disabled { opacity: .35; box-shadow: none; cursor: not-allowed; }
+  .pager .pg:not(:disabled):hover { background: var(--cream); }
+
+  /* ---------- 检索 ---------- */
+  .sbox { padding: 22px 26px; display: flex; flex-direction: column; min-height: 100%; max-width: 900px; margin: 0 auto; width: 100%; }
+  .srow { flex: none; display: flex; gap: 10px; margin-bottom: 18px; }
   .srow input {
     flex: 1; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper);
     padding: 11px 13px; font-size: 15px; font-weight: 700;
   }
   .srow input:focus { background: #fffdf8; }
-  .sres { flex: 1; min-height: 0; }
-  .scard {
-    border: 3px solid var(--ink); border-radius: 12px; background: var(--paper);
-    box-shadow: 6px 6px 0 rgba(26,26,26,1); padding: 18px 20px;
-  }
   .shint {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 12px; min-height: 190px; opacity: .38; font-family: var(--hand); font-weight: 700; font-size: 18px;
   }
   .shint svg { width: 54px; height: 54px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-
-  /* markdown 结果排版（对齐完整模式 MarkdownComponents） */
+  .scard {
+    border: 3px solid var(--ink); border-radius: 12px; background: var(--paper);
+    box-shadow: 6px 6px 0 rgba(26,26,26,1); padding: 18px 20px;
+  }
   .md { font-size: 13px; }
   .md h1, .md h2, .md h3 { font-weight: 900; margin: 18px 0 12px; }
-  .md h2 {
-    font-size: 20px; color: var(--terracotta); border-bottom: 3px solid var(--ink);
-    display: inline-block; padding-bottom: 3px;
-  }
-  .md h1 { font-size: 22px; }
-  .md h3 { font-size: 16px; }
+  .md h2 { font-size: 20px; color: var(--terracotta); border-bottom: 3px solid var(--ink); display: inline-block; padding-bottom: 3px; }
   .md p { margin-bottom: 12px; font-weight: 700; line-height: 1.65; }
   .md ul { list-style: disc; padding-left: 24px; margin-bottom: 14px; font-weight: 700; }
-  .md ol { list-style: decimal; padding-left: 24px; margin-bottom: 14px; font-weight: 700; }
   .md li { line-height: 1.65; margin-bottom: 6px; }
   .md code { font-family: var(--mono); font-size: 12px; background: var(--cream); padding: 1px 4px; border-radius: 4px; }
-  .md pre { background: var(--cream); border: 2px solid var(--ink); border-radius: 8px; padding: 10px; overflow: auto; margin-bottom: 12px; }
-  .md pre code { background: none; padding: 0; }
-  .md a { color: var(--terracotta); font-weight: 700; }
-  .md blockquote { border-left: 4px solid var(--line2); padding-left: 12px; color: var(--ink2); margin-bottom: 12px; }
-  .md table { border-collapse: collapse; margin-bottom: 12px; }
-  .md th, .md td { border: 2px solid var(--ink); padding: 4px 8px; font-weight: 700; }
-  .md hr { border: none; border-top: 2px dashed var(--line2); margin: 16px 0; }
-
-  /* ---------- 知识图谱 ---------- */
-  .gcanvas {
-    position: absolute; inset: 0; overflow: hidden; cursor: grab;
-    background-color: #fdfaf5;
-    background-image: radial-gradient(#d7cec2 1px, transparent 1px);
-    background-size: 22px 22px;
-  }
-  .gcanvas.drag, .gcanvas.nodedrag { cursor: grabbing; }
-  .gworld { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-  .gworld svg.gedges { position: absolute; left: 0; top: 0; overflow: visible; }
-  g.e .ehit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
-  g.e .epath { fill: none; stroke: #1A1A1A; stroke-width: 3; pointer-events: none; }
-  g.e .earrow { fill: #1A1A1A; pointer-events: none; }
-  g.e .elabel {
-    font-family: var(--hand); font-size: 11px; font-weight: 700; fill: #1A1A1A;
-    paint-order: stroke; stroke: #FAF8F5; stroke-width: 4px; stroke-linejoin: round;
-    pointer-events: none; user-select: none;
-  }
-  g.e:hover .epath { stroke: #D47A5A; }
-  g.e:hover .earrow { fill: #D47A5A; }
-  g.e:hover .elabel { fill: #D47A5A; }
-  .gnode {
-    position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center;
-    border: 3px solid #1A1A1A; border-radius: 7px; background: #FAF8F5; color: #1A1A1A;
-    box-shadow: 5px 5px 0 rgba(26,26,26,1); padding: 0 9px; overflow: hidden; cursor: grab;
-    font-family: var(--hand); font-size: 13px; font-weight: 700; text-align: center;
-    white-space: nowrap; text-overflow: ellipsis;
-  }
-  .gnode:hover { border-color: var(--terracotta); background: #FDF8F0; color: var(--terracotta); }
-  .gnode.dragging {
-    z-index: 3; cursor: grabbing; border-color: var(--terracotta);
-    background: #FDF8F0; color: var(--terracotta); box-shadow: 8px 8px 0 rgba(212,122,90,.55);
-  }
-  .gtip {
-    position: absolute; left: 16px; top: 12px; z-index: 5; pointer-events: none;
-    background: var(--paper); border: 2px solid rgba(26,26,26,.3); border-radius: 9px;
-    padding: 3px 9px; font-size: 12px; font-weight: 700; color: rgba(26,26,26,.55);
-  }
-  .gempty {
-    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 12px; color: var(--dim); font-weight: 700; z-index: 4;
-  }
-  .gempty svg { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-  .gload {
-    position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; gap: 10px;
-    background: rgba(253,250,245,.75); font-family: var(--hand); font-weight: 700; font-size: 16px; color: var(--ink);
-  }
-  .gload .ring { width: 20px; height: 20px; border-width: 4px; color: var(--terracotta); }
-
-  /* ---------- 向量记忆 / 客观事件 ---------- */
-  .grid { padding: 22px 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
-  .xcard {
-    position: relative; border: 3px solid var(--ink); border-radius: 12px; background: var(--paper);
-    box-shadow: 5px 5px 0 rgba(26,26,26,1); padding: 14px 15px;
-    transition: transform .12s ease, box-shadow .12s ease;
-  }
-  .xcard:hover { transform: translateY(-3px); box-shadow: 7px 8px 0 rgba(26,26,26,1); }
-  .xcard .q { width: 18px; height: 18px; color: var(--blue); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 7px; }
-  .xcard .xb { font-weight: 700; font-size: 13px; line-height: 1.6; word-break: break-word; }
-  .xcard .xmeta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
-  .xcard .xconf {
-    border: 2px solid var(--ink); border-radius: 7px; background: var(--yellow);
-    padding: 1px 6px; font-size: 10px; font-weight: 800;
-  }
-  .xcard .xid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 700; color: var(--dim); }
-  .xcard .xt {
-    margin-top: 11px; padding-top: 9px; border-top: 3px dashed var(--line); display: flex; align-items: center; gap: 5px;
-    font-size: 11px; font-weight: 700; color: var(--dim);
-  }
-  .xcard .xt svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .del {
-    position: absolute; top: -9px; right: -9px; width: 26px; height: 26px; z-index: 3;
-    border: 2px solid var(--ink); background: var(--red); color: #fff; border-radius: 50% 12% 50% 12%;
-    display: flex; align-items: center; justify-content: center; opacity: 0;
-    box-shadow: 2px 2px 0 rgba(26,26,26,1); transition: opacity .12s ease, transform .12s ease;
-  }
-  .del svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .xcard:hover .del, .erow:hover .del { opacity: 1; }
-  .del:hover { transform: scale(1.12); }
-
-  .erows { padding: 22px 26px; display: flex; flex-direction: column; gap: 14px; max-width: 900px; margin: 0 auto; }
-  .erow {
-    position: relative; display: flex; align-items: flex-start; gap: 16px;
-    border: 3px solid var(--ink); border-radius: 12px; background: var(--cream); padding: 14px 16px;
-    box-shadow: 5px 5px 0 rgba(212,122,90,.4);
-  }
-  .erow .et {
-    flex: none; background: var(--terracotta); color: #fff; border: 2px solid var(--ink); border-radius: 8px;
-    padding: 2px 8px; font-family: var(--hand); font-weight: 700; font-size: 12px; white-space: nowrap;
-  }
-  .erow .eb { font-weight: 700; font-size: 13px; line-height: 1.65; padding-top: 1px; word-break: break-word; }
 
   /* ---------- 弹层 ---------- */
   .ov {
@@ -255,16 +208,14 @@
   .card {
     background: var(--paper); border: 3px solid var(--ink); border-radius: 14px;
     box-shadow: 8px 8px 0 rgba(26,26,26,1); display: flex; flex-direction: column;
-    width: min(440px, 96%); max-height: 94%; overflow: hidden;
+    width: min(560px, 96%); max-height: 92%; overflow: hidden;
   }
-  .card.md { width: min(1000px, 97%); height: 88%; }
   .card-head {
-    flex: none; display: flex; align-items: center; gap: 9px; padding: 11px 12px 11px 15px;
-    border-bottom: 3px solid var(--line2);
+    flex: none; display: flex; align-items: center; gap: 9px; padding: 11px 12px 4px 15px;
   }
   .card-head .ct { font-family: var(--hand); font-weight: 700; font-size: 19px; letter-spacing: .06em; }
+  .card-head > svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .card-head .ct.bad { color: var(--red); }
-  .card-head svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--terracotta); }
   .close {
     margin-left: auto; width: 28px; height: 28px; flex: none; border: none; background: transparent;
     border-radius: 8px; font-size: 16px; color: var(--ink2);
@@ -272,18 +223,17 @@
   .close:hover { background: var(--field2); color: var(--terracotta); }
   .card-body { flex: 1; min-height: 0; overflow: auto; padding: 15px; }
   .card-body .note { font-weight: 700; font-size: 12px; color: var(--ink2); margin-bottom: 10px; }
+  .card-body textarea {
+    width: 100%; min-height: 150px; border: 2px solid var(--ink); border-radius: 10px;
+    padding: 11px; font-size: 13px; font-weight: 700; line-height: 1.6; resize: vertical; background: #FDF8F0;
+  }
+  .card-body textarea:focus { background: #fff; }
   .card-body .qbox {
     border: 2px dashed var(--ink); border-radius: 10px; background: var(--cream);
     padding: 11px; font-weight: 700; font-size: 13px; line-height: 1.6;
     max-height: 150px; overflow-y: auto; word-break: break-word;
   }
   .card-foot { flex: none; display: flex; gap: 10px; padding: 11px 13px; border-top: 3px solid var(--line2); }
-  .card-body.mdedit { padding: 0; display: flex; }
-  .card-body.mdedit textarea {
-    flex: 1; width: 100%; height: 100%; border: 0; resize: none; background: #FDF8F0;
-    padding: 16px; font-family: var(--mono); font-size: 13px; line-height: 1.65; font-weight: 700;
-  }
-  .card-body.mdedit textarea:focus { background: #fff; }
 
   .toast {
     position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%) translateY(8px);
@@ -303,25 +253,17 @@
       <span>记忆数据库</span>
     </div>
     <div class="nav">
-      <button class="navbtn v-search" data-view="search">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <div><div class="nt">搜索</div><div class="ns">混合检索</div></div>
-      </button>
-      <button class="navbtn v-graph" data-view="graph">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5 6 16.5"/><path d="m12 7.5 6 9"/></svg>
-        <div><div class="nt">知识图谱</div><div class="ns">知识图谱</div></div>
-      </button>
-      <button class="navbtn v-experiences" data-view="experiences">
-        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
-        <div><div class="nt">经验记忆</div><div class="ns">向量记忆（最多 30 条）</div></div>
-      </button>
       <button class="navbtn v-events" data-view="events">
         <svg viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3.5 6h.01"/><path d="M3.5 12h.01"/><path d="M3.5 18h.01"/></svg>
-        <div><div class="nt">事件记录</div><div class="ns">客观事实（最多 30 条）</div></div>
+        <div><div class="nt">事件记忆</div><div class="ns">客观事实 · 分页浏览</div></div>
       </button>
-      <button class="navbtn v-md" id="btn-md">
-        <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
-        <div><div class="nt">MEMORY.MD</div><div class="ns">原始记忆笔记</div></div>
+      <button class="navbtn v-profiles" data-view="profiles">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <div><div class="nt">用户画像</div><div class="ns">长期稳定信息</div></div>
+      </button>
+      <button class="navbtn v-search" data-view="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <div><div class="nt">事件检索</div><div class="ns">与 Agent 同通道</div></div>
       </button>
     </div>
   </div>
@@ -329,51 +271,77 @@
   <div class="main">
     <div class="mh">
       <div class="ico" id="mh-ico"></div>
-      <span class="mh-title" id="mh-title">知识图谱</span>
+      <span class="mh-title" id="mh-title">事件记忆</span>
       <div class="mh-right">
-        <button class="btn yellow" id="btn-refresh" hidden>
+        <button class="btn yellow" id="btn-refresh">
           <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>刷新
         </button>
       </div>
     </div>
 
     <div class="body">
-      <!-- 混合检索 -->
+      <!-- 事件记忆 -->
+      <div class="view" id="v-events" hidden>
+        <div class="view-inner">
+          <div class="toolbar">
+            <span>共 <span class="count" id="ev-total">0</span> 条事件</span>
+            <span style="margin-left:auto">每页</span>
+            <select id="ev-size"><option>10</option><option selected>20</option><option>50</option><option>100</option></select>
+            <span>条</span>
+          </div>
+          <div class="view-scroll"><div class="grid" id="ev-list"></div></div>
+          <div class="pager" id="ev-pager"></div>
+        </div>
+      </div>
+
+      <!-- 用户画像 -->
+      <div class="view" id="v-profiles" hidden>
+        <div class="view-inner">
+          <div class="toolbar">
+            <span>共 <span class="count" id="pr-total">0</span> 条画像</span>
+            <span style="margin-left:auto">每页</span>
+            <select id="pr-size"><option>10</option><option selected>20</option><option>50</option><option>100</option></select>
+            <span>条</span>
+          </div>
+          <div class="view-scroll"><div class="grid" id="pr-list"></div></div>
+          <div class="pager" id="pr-pager"></div>
+        </div>
+      </div>
+
+      <!-- 事件检索 -->
       <div class="view" id="v-search" hidden>
         <div class="sbox">
           <div class="srow">
-            <input type="text" id="s-input" placeholder="向你的记忆提问…" spellcheck="false" />
+            <input type="text" id="s-input" placeholder="搜索事件记忆…" spellcheck="false" />
             <button class="btn dark" id="s-go" title="搜索">
               <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             </button>
           </div>
-          <div class="sres" id="s-res"></div>
+          <div id="s-res"></div>
         </div>
       </div>
-
-      <!-- 知识图谱 -->
-      <div class="view graph" id="v-graph" hidden>
-        <div class="gcanvas" id="g-canvas">
-          <div class="gworld" id="g-world"></div>
-        </div>
-        <div class="gtip">提示：点击任意边（连线）即可遗忘关系。</div>
-        <div class="gempty" id="g-empty" hidden>
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5 6 16.5"/><path d="m12 7.5 6 9"/></svg>
-          <p>图谱为空，请点击刷新。</p>
-        </div>
-        <div class="gload" id="g-load" hidden><span class="ring"></span><span>正在同步所有三元组…</span></div>
-      </div>
-
-      <!-- 向量记忆 -->
-      <div class="view" id="v-experiences" hidden><div class="grid" id="x-list"></div></div>
-
-      <!-- 客观事件 -->
-      <div class="view" id="v-events" hidden><div class="erows" id="e-list"></div></div>
     </div>
   </div>
 </div>
 
-<!-- 统一记忆删除确认弹窗 -->
+<!-- 编辑弹窗 -->
+<div class="ov" id="edit-ov" hidden>
+  <div class="card">
+    <div class="card-head">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <button class="close" id="edit-x" title="关闭">✕</button>
+    </div>
+    <div class="card-body">
+      <textarea id="edit-ta" spellcheck="false"></textarea>
+    </div>
+    <div class="card-foot">
+      <button class="btn wide" id="edit-cancel">取消</button>
+      <button class="btn primary wide" id="edit-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认弹窗 -->
 <div class="ov" id="del-ov" hidden>
   <div class="card">
     <div class="card-head">
@@ -381,32 +349,11 @@
       <button class="close" id="del-x" title="关闭">✕</button>
     </div>
     <div class="card-body">
-      <p class="note">此段记忆将被永久抹除，确定继续吗？</p>
       <div class="qbox" id="del-text"></div>
     </div>
     <div class="card-foot">
       <button class="btn wide" id="del-keep">保留</button>
       <button class="btn danger wide" id="del-forget">遗忘</button>
-    </div>
-  </div>
-</div>
-
-<!-- MEMORY.md 编辑弹窗 -->
-<div class="ov" id="md-ov" hidden>
-  <div class="card md">
-    <div class="card-head">
-      <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
-      <span class="ct">MEMORY.md</span>
-      <button class="close" id="md-x" title="关闭">✕</button>
-    </div>
-    <div class="card-body mdedit">
-      <textarea id="md-ta" spellcheck="false" placeholder="在此处以 Markdown 格式沉淀或修改你的原始记忆笔记..."></textarea>
-    </div>
-    <div class="card-foot" style="justify-content:flex-end">
-      <button class="btn" id="md-close">关闭</button>
-      <button class="btn primary" id="md-save">
-        <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>保存到磁盘
-      </button>
     </div>
   </div>
 </div>
@@ -419,35 +366,31 @@
   'use strict';
 
   var ICONS = {
-    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
-    graph: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5 6 16.5"/><path d="m12 7.5 6 9"/></svg>',
-    experiences: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
-    events: '<svg viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3.5 6h.01"/><path d="M3.5 12h.01"/><path d="M3.5 18h.01"/></svg>'
+    events: '<svg viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3.5 6h.01"/><path d="M3.5 12h.01"/><path d="M3.5 18h.01"/></svg>',
+    profiles: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
   };
-  var ICO_COLORS = { search: 'var(--red)', graph: 'var(--yellow)', experiences: 'var(--blue)', events: 'var(--terracotta)' };
-  var TITLES = { search: '混合搜索', graph: '知识图谱', experiences: '向量记忆', events: '客观事件' };
+  var ICO_COLORS = { events: 'var(--terracotta)', profiles: 'var(--blue)', search: 'var(--red)' };
+  var TITLES = { events: '事件记忆', profiles: '用户画像', search: '事件检索' };
+  var EMPTY_TEXT = { events: '还没有事件记忆', profiles: '还没有用户画像' };
 
   var API = {
-    events: '/api/memory/events',
-    experiences: '/api/memory/experiences',
-    graph: '/api/memory/graph',
-    markdown: '/api/memory/markdown',
-    search: function (q) { return '/api/memory/search?q=' + encodeURIComponent(q); },
+    events: function (offset, limit) { return '/api/memory/events?offset=' + offset + '&limit=' + limit; },
+    profiles: function (offset, limit) { return '/api/memory/profiles?offset=' + offset + '&limit=' + limit; },
+    updateEvent: function (id) { return '/api/memory/events/' + encodeURIComponent(id); },
+    updateProfile: function (id) { return '/api/memory/profiles/' + encodeURIComponent(id); },
     delEvent: function (id) { return '/api/memory/events/' + encodeURIComponent(id); },
-    delExp: function (id) { return '/api/memory/experiences/' + encodeURIComponent(id); },
-    delRel: function (s, t) {
-      return '/api/memory/graph/relation?source_node_id=' + encodeURIComponent(s) + '&target_node_id=' + encodeURIComponent(t);
-    }
+    delProfile: function (id) { return '/api/memory/profiles/' + encodeURIComponent(id); },
+    search: function (q) { return '/api/memory/search?q=' + encodeURIComponent(q); }
   };
 
   var S = {
-    view: 'graph',
-    events: [],
-    experiences: [],
-    graph: null,
-    graphLoading: true,
+    view: 'events',
+    events: { items: [], total: 0, page: 0, size: 20 },
+    profiles: { items: [], total: 0, page: 0, size: 20 },
+    editTarget: null,
     deleteTarget: null,
-    savingMd: false
+    saving: false
   };
 
   function $(id) { return document.getElementById(id); }
@@ -485,32 +428,190 @@
     }
     return '<p>' + esc(text).replace(/\n/g, '<br>') + '</p>';
   }
-  // 与完整模式一致的时间显示：去掉 T 分隔后截断到分钟
-  function fmtStamp(ts, fallback) {
-    if (!ts) return fallback;
+  function fmtStamp(ts) {
+    if (!ts) return '—';
     return String(ts).replace('T', ' ').substring(0, 16);
   }
+
+  var TRASH = '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+  var PENCIL = '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  var CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  var QUOTE = '<span class="q">“</span>';
 
   /* ======================== 视图切换 ======================== */
   function switchView(mode) {
     S.view = mode;
-    var ids = { search: 'v-search', graph: 'v-graph', experiences: 'v-experiences', events: 'v-events' };
+    var ids = { events: 'v-events', profiles: 'v-profiles', search: 'v-search' };
     Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = (k !== mode); });
     Array.prototype.forEach.call(document.querySelectorAll('.navbtn[data-view]'), function (b) {
-      var on = b.getAttribute('data-view') === mode;
-      b.classList.toggle('on', on);
+      b.classList.toggle('on', b.getAttribute('data-view') === mode);
     });
     $('mh-title').textContent = TITLES[mode];
     $('mh-ico').style.color = ICO_COLORS[mode];
     $('mh-ico').innerHTML = ICONS[mode];
-    $('btn-refresh').hidden = (mode !== 'graph');
-    if (mode === 'graph') renderGraphView();
-    else stopLoop();
+    $('btn-refresh').hidden = (mode === 'search');
+    if (mode !== 'search') reload(mode);
+    if (mode === 'search') renderSearchHint();
   }
 
-  /* ======================== 混合检索 ======================== */
+  /* ======================== 列表加载 ======================== */
+  function stateOf(kind) { return kind === 'events' ? S.events : S.profiles; }
+
+  function reload(kind) {
+    var st = stateOf(kind);
+    var offset = st.page * st.size;
+    var url = kind === 'events' ? API.events(offset, st.size) : API.profiles(offset, st.size);
+    jget(url).then(function (d) {
+      st.items = Array.isArray(d.items) ? d.items : [];
+      st.total = Number(d.total) || 0;
+      if (!st.items.length && st.page > 0 && st.total > 0) {
+        st.page = Math.max(0, Math.ceil(st.total / st.size) - 1);
+        return reload(kind);
+      }
+      render(kind);
+    }).catch(function () {
+      toast('加载失败', false);
+    });
+  }
+
+  function render(kind) {
+    if (kind === 'events') renderEvents(); else renderProfiles();
+  }
+
+  function renderEvents() {
+    var st = S.events;
+    $('ev-total').textContent = String(st.total);
+    if (!st.items.length) {
+      $('ev-list').innerHTML = '<div class="empty" style="grid-column:1/-1">' + ICONS.events + '<p>' + EMPTY_TEXT.events + '</p></div>';
+    } else {
+      $('ev-list').innerHTML = st.items.map(function (evt) {
+        return '<div class="xcard ecard">'
+          + '<div class="etime">' + esc(fmtStamp(evt.created_at)) + '</div>'
+          + '<div class="xb">' + esc(evt.content) + '</div>'
+          + '<div class="row-actions">'
+          + '<button class="iconbtn edit" data-edit="events" data-id="' + esc(evt.event_id) + '" title="编辑">' + PENCIL + '</button>'
+          + '<button class="iconbtn del" data-del="events" data-id="' + esc(evt.event_id) + '" title="删除">' + TRASH + '</button>'
+          + '</div>'
+          + '</div>';
+      }).join('');
+    }
+    renderPager('events');
+  }
+
+  function renderProfiles() {
+    var st = S.profiles;
+    $('pr-total').textContent = String(st.total);
+    if (!st.items.length) {
+      $('pr-list').innerHTML = '<div class="empty" style="grid-column:1/-1">' + ICONS.profiles + '<p>' + EMPTY_TEXT.profiles + '</p></div>';
+    } else {
+      $('pr-list').innerHTML = st.items.map(function (pr) {
+        return '<div class="xcard">'
+          + QUOTE
+          + '<div class="xb">' + esc(pr.content) + '</div>'
+          + '<div class="time">' + CLOCK + esc(fmtStamp(pr.created_at)) + '</div>'
+          + '<div class="row-actions">'
+          + '<button class="iconbtn edit" data-edit="profiles" data-id="' + esc(pr.profile_id) + '" title="编辑">' + PENCIL + '</button>'
+          + '<button class="iconbtn del" data-del="profiles" data-id="' + esc(pr.profile_id) + '" title="删除">' + TRASH + '</button>'
+          + '</div>'
+          + '</div>';
+      }).join('');
+    }
+    renderPager('profiles');
+  }
+
+  function renderPager(kind) {
+    var st = stateOf(kind);
+    var pages = Math.max(1, Math.ceil(st.total / st.size));
+    var pager = kind === 'events' ? $('ev-pager') : $('pr-pager');
+    if (st.total <= st.size) { pager.innerHTML = ''; return; }
+    var prev = st.page > 0, next = st.page < pages - 1;
+    pager.innerHTML =
+      '<button class="pg" data-pg="first" data-kind="' + kind + '"' + (prev ? '' : ' disabled') + '>«</button>'
+      + '<button class="pg" data-pg="prev" data-kind="' + kind + '"' + (prev ? '' : ' disabled') + '>上一页</button>'
+      + '<span>第 ' + (st.page + 1) + ' / ' + pages + ' 页</span>'
+      + '<button class="pg" data-pg="next" data-kind="' + kind + '"' + (next ? '' : ' disabled') + '>下一页</button>'
+      + '<button class="pg" data-pg="last" data-kind="' + kind + '"' + (next ? '' : ' disabled') + '>»</button>';
+  }
+
+  function gotoPage(kind, action) {
+    var st = stateOf(kind);
+    var pages = Math.max(1, Math.ceil(st.total / st.size));
+    if (action === 'first') st.page = 0;
+    else if (action === 'last') st.page = pages - 1;
+    else if (action === 'prev') st.page = Math.max(0, st.page - 1);
+    else st.page = Math.min(pages - 1, st.page + 1);
+    reload(kind);
+  }
+
+  /* ======================== 编辑 ======================== */
+  function findItem(kind, id) {
+    var list = kind === 'events' ? S.events.items : S.profiles.items;
+    for (var i = 0; i < list.length; i++) {
+      var key = kind === 'events' ? list[i].event_id : list[i].profile_id;
+      if (key === id) return list[i];
+    }
+    return null;
+  }
+
+  function openEdit(kind, id) {
+    var item = findItem(kind, id);
+    if (!item) return;
+    S.editTarget = { kind: kind, id: id };
+    $('edit-ta').value = item.content || '';
+    $('edit-ov').hidden = false;
+    $('edit-ta').focus();
+  }
+  function closeEdit() {
+    S.editTarget = null;
+    $('edit-ov').hidden = true;
+  }
+  function saveEdit() {
+    var t = S.editTarget;
+    if (!t || S.saving) return;
+    var content = $('edit-ta').value.trim();
+    if (!content) { toast('内容不能为空', false); return; }
+    S.saving = true;
+    $('edit-save').disabled = true;
+    var url = t.kind === 'events' ? API.updateEvent(t.id) : API.updateProfile(t.id);
+    jsend('PUT', url, { content: content }).then(function () {
+      toast('已保存');
+      closeEdit();
+      reload(t.kind);
+    }).catch(function (e) {
+      toast(e.message || '保存失败', false);
+    }).then(function () {
+      S.saving = false;
+      $('edit-save').disabled = false;
+    });
+  }
+
+  /* ======================== 删除 ======================== */
+  function askDelete(kind, id) {
+    var item = findItem(kind, id);
+    S.deleteTarget = { kind: kind, id: id };
+    $('del-text').textContent = (item && item.content) || id;
+    $('del-ov').hidden = false;
+  }
+  function closeDelete() {
+    S.deleteTarget = null;
+    $('del-ov').hidden = true;
+  }
+  function confirmDelete() {
+    var t = S.deleteTarget;
+    if (!t) return;
+    var url = t.kind === 'events' ? API.delEvent(t.id) : API.delProfile(t.id);
+    jsend('DELETE', url).then(function () {
+      toast('记忆已被永久擦除！');
+      closeDelete();
+      reload(t.kind);
+    }).catch(function () {
+      toast('删除失败', false);
+    });
+  }
+
+  /* ======================== 事件检索 ======================== */
   function renderSearchHint() {
-    $('s-res').innerHTML = '<div class="shint">' + ICONS.search + '<p>按 Enter 搜索记忆…</p></div>';
+    $('s-res').innerHTML = '<div class="shint">' + ICONS.search + '<p>输入关键词，检索事件记忆…</p></div>';
   }
   function doSearch() {
     var q = $('s-input').value.trim();
@@ -522,7 +623,7 @@
       var result = (d && d.result) || '';
       $('s-res').innerHTML = result
         ? '<div class="scard md">' + mdToHtml(result) + '</div>'
-        : '<div class="shint">' + ICONS.search + '<p>按 Enter 搜索记忆…</p></div>';
+        : '<div class="shint">' + ICONS.search + '<p>没有找到相关事件</p></div>';
     }).catch(function () {
       toast('检索失败', false);
     }).then(function () {
@@ -531,530 +632,43 @@
     });
   }
 
-  /* ======================== 事件 / 经验 ======================== */
-  function loadEvents() {
-    return jget(API.events).then(function (d) {
-      S.events = Array.isArray(d) ? d : [];
-      renderEvents();
-    }).catch(function () { /* silent */ });
-  }
-  function loadExperiences() {
-    return jget(API.experiences).then(function (d) {
-      S.experiences = Array.isArray(d) ? d : [];
-      renderExperiences();
-    }).catch(function () { /* silent */ });
-  }
-  var TRASH = '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
-  var CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-  var QUOTE = '<svg class="q" viewBox="0 0 24 24"><path d="M9 7H5.5A2.5 2.5 0 0 0 3 9.5v1A2.5 2.5 0 0 0 5.5 13H7v1.5A2.5 2.5 0 0 1 4.5 17"/><path d="M20 7h-3.5A2.5 2.5 0 0 0 14 9.5v1a2.5 2.5 0 0 0 2.5 2.5H18v1.5A2.5 2.5 0 0 1 15.5 17"/></svg>';
-
-  function renderExperiences() {
-    var h = '';
-    S.experiences.forEach(function (exp) {
-      var conf = typeof exp.confidence === 'number' ? exp.confidence : null;
-      var confBadge = conf === null ? '' : '<span class="xconf">置信度 ' + conf.toFixed(2) + '</span>';
-      var idText = exp.exp_id ? String(exp.exp_id).slice(0, 14) : '';
-      h += '<div class="xcard">'
-        + '<button class="del" data-del-exp="' + esc(exp.exp_id) + '" title="Forget Experience">' + TRASH + '</button>'
-        + QUOTE
-        + '<div class="xb">' + esc(exp.content) + '</div>'
-        + '<div class="xmeta">' + confBadge
-        + (idText ? '<span class="xid">' + esc(idText) + '</span>' : '') + '</div>'
-        + '<div class="xt">' + CLOCK + '<span>' + esc(fmtStamp(exp.timestamp, 'Unknown')) + '</span></div>'
-        + '</div>';
-    });
-    $('x-list').innerHTML = h;
-  }
-  function renderEvents() {
-    var h = '';
-    S.events.forEach(function (evt, i) {
-      h += '<div class="erow">'
-        + '<button class="del" data-del-evt="' + esc(evt.event_id || '') + '" title="Forget Event">' + TRASH + '</button>'
-        + '<div class="et">' + esc(fmtStamp(evt.timestamp, 'Fact')) + '</div>'
-        + '<div class="eb" data-i="' + i + '">' + esc(evt.content) + '</div>'
-        + '</div>';
-    });
-    $('e-list').innerHTML = h;
-  }
-
-  /* ======================== 删除确认 ======================== */
-  function askDelete(target) {
-    S.deleteTarget = target;
-    $('del-text').textContent = target.text || '';
-    $('del-ov').hidden = false;
-  }
-  function closeDelete() {
-    S.deleteTarget = null;
-    $('del-ov').hidden = true;
-  }
-  function confirmDelete() {
-    var t = S.deleteTarget;
-    if (!t) return;
-    var req;
-    if (t.type === 'event') req = jsend('DELETE', API.delEvent(t.id));
-    else if (t.type === 'experience') req = jsend('DELETE', API.delExp(t.id));
-    else req = jsend('DELETE', API.delRel(t.source, t.target));
-    req.then(function () {
-      toast('记忆已被永久擦除！');
-      if (t.type === 'event') loadEvents();
-      else if (t.type === 'experience') loadExperiences();
-      else loadGraph(true);
-    }).catch(function () {
-      toast('删除失败', false);
-    }).then(closeDelete);
-  }
-
-  /* ======================== MEMORY.md ======================== */
-  function openMd() {
-    $('md-ta').value = 'Loading...';
-    $('md-ov').hidden = false;
-    jget(API.markdown).then(function (d) {
-      $('md-ta').value = (d && d.content) || '';
-    }).catch(function () {
-      toast('读取 MEMORY.md 失败', false);
-      $('md-ta').value = '';
-    });
-  }
-  function saveMd() {
-    if (S.savingMd) return;
-    S.savingMd = true;
-    setSaveBtn(true);
-    jsend('PUT', API.markdown, { content: $('md-ta').value }).then(function () {
-      toast('[MEMORY.md] 笔记已成功落盘保存！');
-      $('md-ov').hidden = true;
-    }).catch(function () {
-      toast('保存文件失败', false);
-    }).then(function () {
-      S.savingMd = false;
-      setSaveBtn(false);
-    });
-  }
-  function setSaveBtn(busy) {
-    var b = $('md-save');
-    b.disabled = busy;
-    b.classList.toggle('spin', busy);
-  }
-
-  /* ======================== 知识图谱 ======================== */
-  var mctx = document.createElement('canvas').getContext('2d');
-  mctx.font = '700 13px "Comic Sans MS", cursive';
-
-  function nodeSize(label) {
-    var t = String(label || '');
-    var w = mctx.measureText(t).width;
-    return { w: Math.max(58, Math.min(300, Math.ceil(w) + 26)), h: 34 };
-  }
-
-  /* ---- 实时力导向物理（对齐完整模式 forceAtlas2Based 的观感） ---- */
-  var PHYS = {
-    A: 42000,          // 斥力强度
-    L: 150,            // 弹簧自然长度
-    B: 0.06,           // 弹簧刚度
-    G: 0.0016,         // 向心引力
-    DECAY: 0.6,        // 速度阻尼
-    VMAX: 25,          // 速度上限
-    ALPHA_DECAY: 0.985,
-    WARM: 0.1,         // 首屏预热阈值（避免炸开）
-    REHEAT: 0.45,      // 拖拽时回温
-    MIN_ALPHA: 0.008
-  };
-  var sim = null;
-
-  function buildSim() {
-    var nodes = (S.graph && S.graph.nodes) || [];
-    var edges = (S.graph && S.graph.edges) || [];
-    var N = nodes.length, i;
-    if (!N) { sim = null; world.innerHTML = ''; return; }
-    var idx = {}, ns = [], es = [];
-    for (i = 0; i < N; i++) {
-      var sz = nodeSize(nodes[i].label);
-      idx[nodes[i].id] = i;
-      ns.push({ id: nodes[i].id, label: nodes[i].label, x: 0, y: 0, vx: 0, vy: 0, w: sz.w, h: sz.h, el: null });
-    }
-    for (i = 0; i < N; i++) {                        // 点火发射式初始散布
-      var ang = i * 2.399963, r = 26 * Math.sqrt(i + 1);
-      ns[i].x = Math.cos(ang) * r;
-      ns[i].y = Math.sin(ang) * r;
-    }
-    edges.forEach(function (e) {
-      var a = idx[e.from], b = idx[e.to];
-      if (a != null && b != null && a !== b) {
-        es.push({ a: a, b: b, from: e.from, to: e.to, label: e.label || '', g: null, hit: null, path: null, arw: null, lbl: null });
-      }
-    });
-    sim = {
-      ns: ns, es: es, idx: idx, N: N, E: es.length,
-      fx: new Float64Array(N), fy: new Float64Array(N),
-      alpha: 1, raf: 0, running: false, drag: -1,
-      offX: 0, offY: 0, poffX: 0, poffY: 0, onscreen: false, userMoved: false,
-      svgEl: null, dragEl: null, grabDX: 0, grabDY: 0
-    };
-    var guard = 0;
-    while (sim.alpha > PHYS.WARM && guard++ < 4000) stepSim();
-    buildGraphDom();
-  }
-
-  function stepSim() {
-    if (!sim) return;
-    var s = sim, ns = s.ns, N = s.N, alpha = s.alpha, i, j;
-    var fx = s.fx, fy = s.fy;
-    for (i = 0; i < N; i++) { fx[i] = 0; fy[i] = 0; }
-    for (i = 0; i < N; i++) {
-      var xi = ns[i].x, yi = ns[i].y;
-      for (j = i + 1; j < N; j++) {
-        var dx = xi - ns[j].x, dy = yi - ns[j].y;
-        var d2 = dx * dx + dy * dy;
-        if (d2 < 1) { dx = ((i % 7) - 3) * 0.3 + 0.05; dy = ((j % 5) - 2) * 0.3 + 0.05; d2 = dx * dx + dy * dy; }
-        var d = Math.sqrt(d2), f = PHYS.A / d2, ux = dx / d, uy = dy / d;
-        fx[i] += ux * f; fy[i] += uy * f;
-        fx[j] -= ux * f; fy[j] -= uy * f;
-      }
-    }
-    var es = s.es;
-    for (var k = 0; k < es.length; k++) {
-      var A = es[k].a, B = es[k].b;
-      var ddx = ns[A].x - ns[B].x, ddy = ns[A].y - ns[B].y;
-      var dd = Math.sqrt(ddx * ddx + ddy * ddy) || 0.01;
-      var ff = (dd - PHYS.L) * PHYS.B, sx = ddx / dd, sy = ddy / dd;
-      fx[A] -= sx * ff; fy[A] -= sy * ff;
-      fx[B] += sx * ff; fy[B] += sy * ff;
-    }
-    for (i = 0; i < N; i++) {
-      var n = ns[i];
-      if (i === s.drag) { n.vx = 0; n.vy = 0; continue; }   // 被拖拽的节点由指针接管
-      fx[i] -= n.x * PHYS.G; fy[i] -= n.y * PHYS.G;
-      n.vx = Math.max(-PHYS.VMAX, Math.min(PHYS.VMAX, (n.vx + fx[i] * alpha) * PHYS.DECAY));
-      n.vy = Math.max(-PHYS.VMAX, Math.min(PHYS.VMAX, (n.vy + fy[i] * alpha) * PHYS.DECAY));
-      n.x += n.vx; n.y += n.vy;
-    }
-    s.alpha *= PHYS.ALPHA_DECAY;
-  }
-
-  // 把模拟坐标整体平移到正区间，并给出每帧的世界尺寸
-  function frameGeom() {
-    var ns = sim.ns, N = sim.N, i;
-    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (i = 0; i < N; i++) {
-      var n = ns[i];
-      if (n.x - n.w / 2 < minX) minX = n.x - n.w / 2;
-      if (n.x + n.w / 2 > maxX) maxX = n.x + n.w / 2;
-      if (n.y - n.h / 2 < minY) minY = n.y - n.h / 2;
-      if (n.y + n.h / 2 > maxY) maxY = n.y + n.h / 2;
-    }
-    if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 1; maxY = 1; }
-    var PAD = 60;
-    return { offX: PAD - minX, offY: PAD - minY, W: (maxX - minX) + PAD * 2, H: (maxY - minY) + PAD * 2 };
-  }
-
-  // 中心连线与矩形边框的交点
-  function borderPoint(a, b) {
-    var dx = b.x - a.x, dy = b.y - a.y;
-    if (!dx && !dy) return { x: a.x, y: a.y };
-    var hw = a.w / 2, hh = a.h / 2;
-    var tx = dx ? hw / Math.abs(dx) : Infinity;
-    var ty = dy ? hh / Math.abs(dy) : Infinity;
-    var t = Math.min(tx, ty, 1);
-    return { x: a.x + dx * t, y: a.y + dy * t };
-  }
-
-  var view = { x: 0, y: 0, s: 1 };
-  var canvas = $('g-canvas'), world = $('g-world');
-  function applyView() {
-    world.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')';
-  }
-  function fitView(W, H) {
-    var cw = canvas.clientWidth || 900, ch = canvas.clientHeight || 600;
-    var s = Math.min(1, (cw - 28) / Math.max(W, 1), (ch - 28) / Math.max(H, 1));
-    if (!isFinite(s) || s <= 0) s = 1;
-    view.s = Math.max(0.1, s);
-    view.x = Math.max(12, (cw - W * view.s) / 2);
-    view.y = Math.max(12, (ch - H * view.s) / 2);
-    applyView();
-  }
-
-  function svgEl(name) { return document.createElementNS('http://www.w3.org/2000/svg', name); }
-
-  // 一次性建好 DOM 并缓存引用，之后每帧只改 transform / d / points，不再重建 innerHTML
-  function buildGraphDom() {
-    world.innerHTML = '';
-    if (!sim) return;
-    var svg = svgEl('svg');
-    svg.setAttribute('class', 'gedges');
-    svg.setAttribute('width', '10');
-    svg.setAttribute('height', '10');
-    sim.es.forEach(function (e) {
-      var g = svgEl('g');
-      g.setAttribute('class', 'e');
-      g.setAttribute('data-from', e.from);
-      g.setAttribute('data-to', e.to);
-      e.hit = svgEl('path'); e.hit.setAttribute('class', 'ehit');
-      e.path = svgEl('path'); e.path.setAttribute('class', 'epath');
-      e.arw = svgEl('polygon'); e.arw.setAttribute('class', 'earrow');
-      g.appendChild(e.hit); g.appendChild(e.path); g.appendChild(e.arw);
-      if (e.label) {
-        e.lbl = svgEl('text');
-        e.lbl.setAttribute('class', 'elabel');
-        e.lbl.setAttribute('text-anchor', 'middle');
-        e.lbl.setAttribute('dominant-baseline', 'middle');
-        e.lbl.textContent = e.label;
-        g.appendChild(e.lbl);
-      }
-      e.g = g;
-      svg.appendChild(g);
-    });
-    world.appendChild(svg);
-    sim.svgEl = svg;
-    var frag = document.createDocumentFragment();
-    sim.ns.forEach(function (n) {
-      var d = document.createElement('div');
-      d.className = 'gnode';
-      d.setAttribute('data-nid', n.id);
-      d.title = n.label;
-      d.textContent = n.label;
-      d.style.width = n.w + 'px';
-      d.style.height = n.h + 'px';
-      d.style.transform = 'translate(-99999px,-99999px)';
-      n.el = d;
-      frag.appendChild(d);
-    });
-    world.appendChild(frag);
-  }
-
-  function paintEdge(e, ns, ox, oy) {
-    var q1 = borderPoint(ns[e.a], ns[e.b]), q2 = borderPoint(ns[e.b], ns[e.a]);
-    var p1x = q1.x + ox, p1y = q1.y + oy, p2x = q2.x + ox, p2y = q2.y + oy;
-    var dx = p2x - p1x, dy = p2y - p1y;
-    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-    var bow = Math.min(dist * 0.16, 40);
-    var nx = -dy / dist, ny = dx / dist;
-    var mx = (p1x + p2x) / 2 + nx * bow, my = (p1y + p2y) / 2 + ny * bow;
-    var c1x = p1x + (mx - p1x) * 0.7, c1y = p1y + (my - p1y) * 0.7;
-    var c2x = p2x + (mx - p2x) * 0.7, c2y = p2y + (my - p2y) * 0.7;
-    var ux = p2x - c2x, uy = p2y - c2y;
-    var ul = Math.sqrt(ux * ux + uy * uy) || 1;
-    ux /= ul; uy /= ul;
-    var ex = p2x - ux * 11, ey = p2y - uy * 11;
-    var d = 'M' + p1x + ' ' + p1y + 'C' + c1x + ' ' + c1y + ',' + c2x + ' ' + c2y + ',' + ex + ' ' + ey;
-    e.path.setAttribute('d', d);
-    e.hit.setAttribute('d', d);
-    var px = -uy * 5.5, py = ux * 5.5;
-    e.arw.setAttribute('points', p2x + ',' + p2y + ' ' + (ex + px) + ',' + (ey + py) + ' ' + (ex - px) + ',' + (ey - py));
-    if (e.lbl) {
-      e.lbl.setAttribute('x', 0.125 * p1x + 0.375 * c1x + 0.375 * c2x + 0.125 * p2x);
-      e.lbl.setAttribute('y', 0.125 * p1y + 0.375 * c1y + 0.375 * c2y + 0.125 * p2y);
-    }
-  }
-
-  function paintSim(doFit) {
-    if (!sim) return;
-    var g = frameGeom();
-    var dx = g.offX - sim.poffX, dy = g.offY - sim.poffY;
-    sim.poffX = g.offX; sim.poffY = g.offY;
-    sim.offX = g.offX; sim.offY = g.offY;
-    if (sim.onscreen && (dx || dy)) {   // 原点漂移时补偿视口，保证画面稳定
-      view.x -= dx * view.s;
-      view.y -= dy * view.s;
-      applyView();
-    }
-    sim.ns.forEach(function (n) {
-      if (!n.el) return;
-      n.el.style.transform = 'translate(' + (n.x - n.w / 2 + g.offX) + 'px,' + (n.y - n.h / 2 + g.offY) + 'px)';
-    });
-    var ns = sim.ns;
-    sim.es.forEach(function (e) { paintEdge(e, ns, g.offX, g.offY); });
-    if (sim.svgEl) { sim.svgEl.setAttribute('width', g.W); sim.svgEl.setAttribute('height', g.H); }
-    if (doFit) { fitView(g.W, g.H); sim.onscreen = true; }
-  }
-
-  function loop() {
-    if (!sim || !sim.running) return;
-    stepSim();
-    paintSim(false);
-    if (sim.drag < 0 && sim.alpha <= PHYS.MIN_ALPHA) {
-      sim.running = false; sim.raf = 0;
-      if (!sim.userMoved) paintSim(true);   // 沉降结束后再贴合一次视口
-      return;
-    }
-    sim.raf = requestAnimationFrame(loop);
-  }
-  function startLoop() {
-    if (!sim || sim.running) return;
-    sim.running = true;
-    sim.raf = requestAnimationFrame(loop);
-  }
-  function stopLoop() {
-    if (sim && sim.raf) cancelAnimationFrame(sim.raf);
-    if (sim) { sim.running = false; sim.raf = 0; sim.drag = -1; }
-  }
-
-  function renderGraphView() {
-    $('g-load').hidden = !S.graphLoading;
-    if (S.graphLoading) { $('g-empty').hidden = true; return; }
-    if (!S.graph || !(S.graph.nodes || []).length) {
-      stopLoop();
-      sim = null;
-      world.innerHTML = '';
-      $('g-empty').hidden = false;
-      return;
-    }
-    $('g-empty').hidden = true;
-    if (!sim) { buildSim(); paintSim(true); } else { paintSim(false); }
-    startLoop();
-  }
-  function loadGraph(quiet) {
-    S.graphLoading = true;
-    if (S.view === 'graph') renderGraphView();
-    return jget(API.graph).then(function (d) {
-      S.graph = { nodes: (d && d.nodes) || [], edges: (d && d.edges) || [] };
-      S.graphLoading = false;
-      stopLoop();
-      sim = null;
-      if (!quiet) toast('全量刷新成功！共加载 ' + S.graph.nodes.length + ' 个节点');
-      if (S.view === 'graph') renderGraphView();
-    }).catch(function () {
-      S.graphLoading = false;
-      if (S.view === 'graph') renderGraphView();
-      toast('全量加载图谱失败', false);
-    });
-  }
-
-  /* ======================== 画布交互 ======================== */
-  var drag = null, moved = false;
-  function worldPoint(e) {
-    var r = canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left - view.x) / view.s, y: (e.clientY - r.top - view.y) / view.s };
-  }
-  canvas.addEventListener('wheel', function (e) {
-    e.preventDefault();
-    if (sim) sim.userMoved = true;
-    var r = canvas.getBoundingClientRect();
-    var mx = e.clientX - r.left, my = e.clientY - r.top;
-    var ns = Math.min(3, Math.max(0.08, view.s * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
-    var k = ns / view.s;
-    view.x = mx - (mx - view.x) * k;
-    view.y = my - (my - view.y) * k;
-    view.s = ns;
-    applyView();
-  }, { passive: false });
-  canvas.addEventListener('pointerdown', function (e) {
-    var el = (sim && e.target.closest) ? e.target.closest('.gnode') : null;
-    var i = el ? sim.idx[el.getAttribute('data-nid')] : null;
-    if (i != null) {                       // 命中节点 → 拖拽节点
-      var p = worldPoint(e);
-      sim.drag = i;
-      sim.dragEl = el;
-      sim.grabDX = sim.ns[i].x - p.x;
-      sim.grabDY = sim.ns[i].y - p.y;
-      sim.userMoved = true;
-      el.classList.add('dragging');
-      canvas.classList.add('nodedrag');
-      sim.alpha = Math.max(sim.alpha, PHYS.REHEAT);
-      startLoop();
-      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
-      e.preventDefault();
-      return;
-    }
-    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
-    moved = false;
-    canvas.classList.add('drag');
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
-  });
-  canvas.addEventListener('pointermove', function (e) {
-    if (sim && sim.drag >= 0) {             // 拖拽节点：位置跟随指针并持续回温
-      var p = worldPoint(e), n = sim.ns[sim.drag];
-      n.x = p.x + sim.grabDX;
-      n.y = p.y + sim.grabDY;
-      n.vx = 0; n.vy = 0;
-      sim.alpha = Math.max(sim.alpha, PHYS.REHEAT);
-      paintSim(false);
-      return;
-    }
-    if (!drag) return;
-    var ddx = e.clientX - drag.x, ddy = e.clientY - drag.y;
-    if (Math.abs(ddx) + Math.abs(ddy) > 3) moved = true;
-    view.x = drag.vx + ddx;
-    view.y = drag.vy + ddy;
-    applyView();
-  });
-  function endPointer() {
-    if (sim && sim.drag >= 0) {             // 松手后留一点回温，让邻居弹一弹再归位
-      if (sim.dragEl) sim.dragEl.classList.remove('dragging');
-      sim.dragEl = null;
-      sim.drag = -1;
-      sim.alpha = Math.max(sim.alpha, PHYS.REHEAT);
-      canvas.classList.remove('nodedrag');
-      startLoop();
-      return;
-    }
-    drag = null;
-    canvas.classList.remove('drag');
-  }
-  canvas.addEventListener('pointerup', endPointer);
-  canvas.addEventListener('pointercancel', endPointer);
-  canvas.addEventListener('click', function (e) {
-    if (moved) return;
-    var g = e.target.closest ? e.target.closest('g.e') : null;
-    if (!g || !sim) return;
-    var from = g.getAttribute('data-from'), to = g.getAttribute('data-to');
-    var info = null;
-    (S.graph.edges || []).forEach(function (x) { if (!info && x.from === from && x.to === to) info = x; });
-    var nl = {};
-    (S.graph.nodes || []).forEach(function (n) { nl[n.id] = n.label; });
-    askDelete({
-      type: 'relation', source: from, target: to,
-      text: '[' + (nl[from] || from) + '] —(' + ((info && info.label) || '') + ')—> [' + (nl[to] || to) + ']'
-    });
-  });
-
   /* ======================== 事件绑定 ======================== */
   Array.prototype.forEach.call(document.querySelectorAll('.navbtn[data-view]'), function (b) {
     b.addEventListener('click', function () { switchView(b.getAttribute('data-view')); });
   });
-  $('btn-md').addEventListener('click', openMd);
+  $('ev-size').addEventListener('change', function () {
+    S.events.size = Number(this.value) || 20;
+    S.events.page = 0;
+    reload('events');
+  });
+  $('pr-size').addEventListener('change', function () {
+    S.profiles.size = Number(this.value) || 20;
+    S.profiles.page = 0;
+    reload('profiles');
+  });
+  $('btn-refresh').addEventListener('click', function () {
+    if (S.view !== 'search') reload(S.view);
+  });
   $('s-go').addEventListener('click', doSearch);
   $('s-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
-  $('btn-refresh').addEventListener('click', function () {
-    var b = $('btn-refresh');
-    if (b.disabled) return;
-    b.disabled = true; b.classList.add('spin');
-    loadGraph(false).then(function () { b.disabled = false; b.classList.remove('spin'); });
-  });
-
+  $('edit-x').addEventListener('click', closeEdit);
+  $('edit-cancel').addEventListener('click', closeEdit);
+  $('edit-save').addEventListener('click', saveEdit);
   $('del-x').addEventListener('click', closeDelete);
   $('del-keep').addEventListener('click', closeDelete);
   $('del-forget').addEventListener('click', confirmDelete);
-  $('md-x').addEventListener('click', function () { $('md-ov').hidden = true; });
-  $('md-close').addEventListener('click', function () { $('md-ov').hidden = true; });
-  $('md-save').addEventListener('click', saveMd);
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-del-exp],[data-del-evt]') : null;
-    if (!t) return;
-    var exp = t.getAttribute('data-del-exp');
-    if (exp) {
-      var item = null;
-      S.experiences.forEach(function (x) { if (x.exp_id === exp) item = x; });
-      askDelete({ type: 'experience', id: exp, text: (item && item.content) || '' });
-      return;
-    }
-    var evt = t.getAttribute('data-del-evt');
-    var row = null;
-    S.events.forEach(function (x) { if (x.id === evt || x.event_id === evt) row = x; });
-    askDelete({ type: 'event', id: evt, text: (row && row.content) || '' });
+    var pg = e.target.closest ? e.target.closest('[data-pg]') : null;
+    if (pg) { gotoPage(pg.getAttribute('data-kind'), pg.getAttribute('data-pg')); return; }
+    var edit = e.target.closest ? e.target.closest('[data-edit]') : null;
+    if (edit) { openEdit(edit.getAttribute('data-edit'), edit.getAttribute('data-id')); return; }
+    var del = e.target.closest ? e.target.closest('[data-del]') : null;
+    if (del) { askDelete(del.getAttribute('data-del'), del.getAttribute('data-id')); }
   });
-
-  window.addEventListener('message', function (e) {
-    var m = e.data;
-    if (m && m.type === 'event' && m.event === 'host.unmount') stopLoop();
-  });
-  window.addEventListener('pagehide', stopLoop);
 
   /* ======================== 启动 ======================== */
-  renderSearchHint();
-  switchView('graph');
-  loadEvents();
-  loadExperiences();
-  loadGraph(true);
+  switchView('events');
 })();
 </script>
 </body>

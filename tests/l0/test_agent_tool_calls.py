@@ -103,7 +103,7 @@ def test_with_system_arguments_injects_per_tool_fields_without_mutating_input():
 
     assert original == {"cmd": "ls"}
     assert bash == {"cmd": "ls", "session_id": "s1"}
-    assert other == {"cmd": "ls"}
+    assert other == {"cmd": "ls", "session_id": "s1"}
     assert task == {
         "cmd": "ls",
         "_session_id": "s1",

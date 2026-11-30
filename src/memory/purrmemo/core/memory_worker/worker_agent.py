@@ -228,18 +228,6 @@ class MemoryAgent:
                 for exp_text in user_profile:
                     engine.add(exp_text, timestamp=timestamp)
 
-            # ================= 新增解耦逻辑 =================
-            # 触发 MEMORY.md 的文本归档更新 (由于是阻塞调用，文件会排队更新，非常安全)
-            if user_profile:
-                try:
-                    from src.tool.memo.memo_operations import _smart_update_memory_md
-
-                    print("⏳ [Worker] 检测到画像更新，正在后台重建 MEMORY.md ...")
-                    _smart_update_memory_md(user_profile)
-                except Exception as e:
-                    print(f"❌ [Worker] 重建 MEMORY.md 异常: {e}")
-            # ===============================================
-
             # 3. 处理 cognition 和 user_profile (抛给大模型提取图谱关系)
             graph_materials = cognition + user_profile
             if graph_materials and self.graph_engine:

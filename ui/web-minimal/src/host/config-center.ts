@@ -2466,13 +2466,13 @@ import { HOST } from './state.js';
   // 记忆库规模：只展示统计
   export function renderMemoryStats(main: HTMLElement) {
     const card = cfgCard(main);
-    cfgCardHead(card, '记忆库状态', 'stats', '当前事件 / 经验 / 图谱规模与向量模型');
+    cfgCardHead(card, '记忆库状态', 'stats', '当前事件 / 用户画像规模与向量模型');
     const body = HOST.document.createElement('div');
     body.className = 'cfg-card-body';
     const grid = HOST.document.createElement('div');
     grid.className = 'cfg-grid';
     const values: Record<string, HTMLElement> = {};
-    [['events', '事件'], ['experiences', '经验'], ['graph_nodes', '图谱节点'], ['graph_edges', '图谱边'], ['vector_model', '向量模型']].forEach(function (pair) {
+    [['events', '事件'], ['profiles', '用户画像'], ['vector_model', '向量模型']].forEach(function (pair) {
       const field = HOST.document.createElement('div');
       field.className = 'cfg-field';
       const lb = HOST.document.createElement('label');
@@ -2493,12 +2493,10 @@ import { HOST } from './state.js';
       .then(function (r) { return r.json(); })
       .then(function (d) {
         values.events.textContent = String(d.events);
-        values.experiences.textContent = String(d.experiences);
-        values.graph_nodes.textContent = String(d.graph_nodes);
-        values.graph_edges.textContent = String(d.graph_edges);
+        values.profiles.textContent = String(d.profiles != null ? d.profiles : d.experiences);
       })
       .catch(function () {
-        ['events', 'experiences', 'graph_nodes', 'graph_edges'].forEach(function (k) { values[k].textContent = '—'; });
+        ['events', 'profiles'].forEach(function (k) { values[k].textContent = '—'; });
       });
 
     // 向量库版本 + 嵌入模型状态：旧模型（11.18 前）生成的向量与新模型不兼容

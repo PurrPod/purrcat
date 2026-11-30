@@ -139,6 +139,9 @@ EXPECTED_ROUTES = {
     ],
     "memory": [
         ("/api/memory/events", "GET", "get_events"),
+        ("/api/memory/profiles", "GET", "get_profiles"),
+        ("/api/memory/events/{event_id}", "PUT", "update_event"),
+        ("/api/memory/profiles/{profile_id}", "PUT", "update_profile"),
         ("/api/memory/experiences", "GET", "get_experiences"),
         ("/api/memory/graph", "GET", "get_graph"),
         ("/api/memory/search", "GET", "search"),
