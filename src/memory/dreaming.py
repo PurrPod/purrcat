@@ -28,6 +28,7 @@ MAX_TURNS = 40
 MAX_TOOL_RESULT_TOKENS = 6000
 MAX_CONTEXT_TOKENS = 300_000
 ADMIN_REMARK = "dreaming 整理"
+MAX_REMARK_CHARS = 300
 
 _running = False
 _run_lock = threading.Lock()
@@ -136,10 +137,13 @@ def build_dreaming_prompt(
         "返回格式为 相对路径:行号:内容。\n"
         '4. 再用 FileSystem(action="read", path="绝对文件路径", offset=行号-20, limit=40) '
         "查看上下文，确认事情原委。\n"
-        "5. 确认后只通过 Memo 修改记忆：\n"
-        '   - 画像合并或改写：Memo(action="update", record_id="prf_xxx", content="新的单句事实")\n'
+        "5. 确认后只通过 Memo 修改记忆（画像的 add/update 必须带 remark 说明证据来源，"
+        "写成 session_xxx 或能定位结论的原文摘录）：\n"
+        '   - 画像合并或改写：Memo(action="update", record_id="prf_xxx", '
+        'content="新的单句事实", remark="session_xxx:证据摘录")\n'
         '   - 冗余画像删除：Memo(action="delete", record_id="prf_xxx")\n'
-        '   - 新增画像：Memo(action="add", type="profile", content="新的单句事实")\n'
+        '   - 新增画像：Memo(action="add", type="profile", content="新的单句事实", '
+        'remark="session_xxx:证据摘录")\n'
         '   - 事件无价值：Memo(action="delete", record_id="evt_xxx")\n'
         "   - 事件仍有价值：改写 content 使其更容易被检索命中，"
         '然后 Memo(action="update", record_id="evt_xxx", content="新的单句事件")，'
@@ -180,6 +184,13 @@ def _tool_schemas() -> list[dict]:
         "正文（action=add/update 时必填）。update 只接受单条字符串；"
         "画像每条一句话、不超过 40 字；事件一条一件、不超过 60 字。"
     )
+    memo_props["remark"] = {
+        "type": "string",
+        "description": (
+            "证据来源（action=add/update 画像时必填），"
+            "例如 session_xxx，或能定位结论的原文摘录。"
+        ),
+    }
     return [fs_schema, memo_schema]
 
 
@@ -189,6 +200,14 @@ def _text(result) -> str:
     return str(result)
 
 
+def _admin_remark(args: dict) -> str | None:
+    """取管理员传入的证据来源；缺失或非法时返回 None。"""
+    remark = args.get("remark")
+    if not isinstance(remark, str) or not remark.strip():
+        return None
+    return remark.strip()[:MAX_REMARK_CHARS]
+
+
 def _admin_memo(args: dict, store) -> dict:
     from src.tool.utils.format import error_response, text_response
 
@@ -196,10 +215,13 @@ def _admin_memo(args: dict, store) -> dict:
     content = args.get("content")
     record_id = str(args.get("record_id") or "").strip()
     record_type = str(args.get("type") or "profile").strip().lower()
+    remark = _admin_remark(args)
 
     if action == "add":
         if record_type != "profile":
             return error_response("Dreaming 只允许新增用户画像", "参数错误")
+        if not remark:
+            return error_response("新增画像需要 remark 说明证据来源", "参数错误")
         items = [content] if isinstance(content, str) else content
         if not isinstance(items, list):
             return error_response("content 必须是字符串或字符串数组", "参数错误")
@@ -208,9 +230,7 @@ def _admin_memo(args: dict, store) -> dict:
         for item in items:
             if not isinstance(item, str) or not item.strip():
                 continue
-            record = store.add_profile(
-                item.strip(), session_id=None, remark=ADMIN_REMARK
-            )
+            record = store.add_profile(item.strip(), session_id=None, remark=remark)
             if record.get("is_new"):
                 added.append(record.get("profile_id", ""))
             else:
@@ -236,9 +256,11 @@ def _admin_memo(args: dict, store) -> dict:
                     reset_reuse=True,
                 )
             else:
-                record = store.update_profile(
-                    record_id, content.strip(), remark=ADMIN_REMARK
-                )
+                if not remark:
+                    return error_response(
+                        "修改画像需要 remark 说明证据来源", "参数错误"
+                    )
+                record = store.update_profile(record_id, content.strip(), remark=remark)
         except ValueError as exc:
             return error_response(str(exc), "记忆更新失败")
         if not record:

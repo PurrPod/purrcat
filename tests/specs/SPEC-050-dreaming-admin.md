@@ -33,7 +33,10 @@
 - 只提供两个工具：
   - `FileSystem`：仅 `list`、`read`、`search`、`glob`。
   - `Memo`：仅 `add`、`update`、`delete`，且只允许操作 `profiles`。
-- `Memo update` 保留原 `profile_id` 与 `created_at`，`remark` 写为 `dreaming 整理`。
+- `Memo` 在 Dreaming 侧额外暴露 `remark` 参数，用于记录证据来源（如 `session_xxx` 或原文摘录）；
+  主 Agent 及其它调用方看到的 `MEMO_TOOL_SCHEMA` 不包含该参数。
+- 画像 `add/update` 必须携带 `remark`；缺失时拒绝写入。事件 `update` 仍写默认备注。
+- `Memo update` 保留原 `profile_id` 与 `created_at`。
 - 没有画像且没有低复用度事件时不创建模型、不调用 LLM。
 - 工具调用统一走 `src.tool.utils.route.dispatch_tool`，复用输出上限与超长落盘；
   单次工具结果再限制为 6000 token，管理员总上下文预算 300k token。
@@ -70,3 +73,4 @@
 - AC-6：`PurrMemoClient(auto_start=True)` 不再启动后台扫描线程。
 - AC-7：取消后不再执行后续工具调用，摘要为 `Dreaming 已取消`。
 - AC-8：取消事件已置位时，管理员不调用模型直接返回。
+- AC-9：`remark` 只出现在 Dreaming 的 Memo schema；画像 add/update 会把它写入备注。

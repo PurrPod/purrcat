@@ -54,6 +54,7 @@ def test_dreaming_updates_profile_and_keeps_identity(tmp_path, monkeypatch):
                             "action": "update",
                             "record_id": created["profile_id"],
                             "content": "用户喜欢深蓝色",
+                            "remark": "session_abc:用户说喜欢深蓝色",
                         },
                     )
                 ]
@@ -69,7 +70,7 @@ def test_dreaming_updates_profile_and_keeps_identity(tmp_path, monkeypatch):
     updated = store.get_profile(created["profile_id"])
     assert updated["content"] == "用户喜欢深蓝色"
     assert updated["created_at"] == created["created_at"]
-    assert updated["remark"] == dreaming.ADMIN_REMARK
+    assert updated["remark"] == "session_abc:用户说喜欢深蓝色"
     assert states and states[-1]["last_dreaming_at"]
     assert states[-1]["last_dreaming_summary"] == "检查 1 条，修改 1 条。"
     store.close()
@@ -117,6 +118,62 @@ def test_purrmemo_client_no_longer_starts_pending_worker():
 
     assert client.init() is True
     assert not hasattr(client, "_daemon_started")
+
+
+def test_dreaming_memo_uses_remark_as_evidence(tmp_path):
+    store = MemoryStore(db_path=str(tmp_path / "memory.db"))
+    created = store.add_profile("用户喜欢蓝色", session_id="abc")
+
+    dreaming._admin_memo(
+        {
+            "action": "update",
+            "record_id": created["profile_id"],
+            "content": "用户喜欢深蓝色",
+            "remark": "session_abc:用户说喜欢深蓝色",
+        },
+        store,
+    )
+    assert (
+        store.get_profile(created["profile_id"])["remark"]
+        == "session_abc:用户说喜欢深蓝色"
+    )
+
+    dreaming._admin_memo(
+        {
+            "action": "add",
+            "type": "profile",
+            "content": "用户住在上海",
+            "remark": "session_abc:我住在上海",
+        },
+        store,
+    )
+    added = next(
+        item for item in store.all_profiles() if item["content"] == "用户住在上海"
+    )
+    assert added["remark"] == "session_abc:我住在上海"
+    store.close()
+
+
+def test_dreaming_memo_requires_remark_for_profile_writes(tmp_path):
+    store = MemoryStore(db_path=str(tmp_path / "memory.db"))
+    created = store.add_profile("用户喜欢蓝色", session_id="abc")
+
+    added = dreaming._admin_memo(
+        {"action": "add", "type": "profile", "content": "用户住在上海"}, store
+    )
+    updated = dreaming._admin_memo(
+        {
+            "action": "update",
+            "record_id": created["profile_id"],
+            "content": "用户喜欢深蓝色",
+        },
+        store,
+    )
+
+    assert "remark" in added["content"]
+    assert "remark" in updated["content"]
+    assert store.count_profiles() == 1
+    store.close()
 
 
 def test_cancel_dreaming_reports_not_running():

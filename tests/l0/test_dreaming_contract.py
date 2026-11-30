@@ -59,6 +59,14 @@ def test_admin_tool_schemas_are_restricted():
     ]
 
 
+def test_remark_is_only_exposed_to_dreaming_admin():
+    from src.tool.memo.schema import MEMO_TOOL_SCHEMA
+
+    assert "remark" not in MEMO_TOOL_SCHEMA["function"]["parameters"]["properties"]
+    _, memo_schema = dreaming._tool_schemas()
+    assert "remark" in memo_schema["function"]["parameters"]["properties"]
+
+
 def test_dreaming_due_after_one_day():
     now = datetime(2026, 11, 30, 12, 0, 0)
     assert dreaming._is_due(None, now=now) is True
