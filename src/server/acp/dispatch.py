@@ -132,12 +132,13 @@ def _handle_prompt(req: dict) -> dict:
 
 
 def _handle_launch_task(req: dict) -> dict:
-    """_purrcat/launch_task 扩展方法：后台线程拉起 Harness Task 图谱
+    """_purrcat/launch_task 扩展方法：后台线程拉起 Harness Task
     （时钟 sensor 的触发语义，与 sensor/manager.py 旧路径一致）"""
     params = req.get("params", {})
-    graph_name = params.get("graph_name")
-    if not graph_name:
-        return _rpc_error(req.get("id"), -32602, "graph_name required")
+    executor = params.get("executor")
+    if not executor:
+        return _rpc_error(req.get("id"), -32602, "executor required")
+    worker_kind = params.get("worker_kind") or None
 
     inputs = params.get("inputs", {})
     title = params.get("title", "acp_task")
@@ -153,7 +154,8 @@ def _handle_launch_task(req: dict) -> dict:
             task = Task(
                 task_name=title,
                 inputs=inputs,
-                graph_name=graph_name,
+                executor=executor,
+                worker_kind=worker_kind,
                 source=TaskSource.SENSOR,
             )
             loop.run_until_complete(task.run())

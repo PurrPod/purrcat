@@ -419,8 +419,7 @@
 
   var API = {
     tasks: '/api/tasks',
-    graphs: '/api/graphs',
-    schema: function (n) { return '/api/graphs/' + encodeURIComponent(n) + '/schema'; },
+    workers: '/api/workers',
     state: function (id) { return '/api/tasks/' + encodeURIComponent(id) + '/state'; },
     log: function (id) { return '/api/tasks/' + encodeURIComponent(id) + '/log'; },
     submit: function (id) { return '/api/tasks/' + encodeURIComponent(id) + '/submit'; },
@@ -474,7 +473,7 @@
     view: 'simple',
     workerId: null, workerSig: '', workerAutoScroll: true,
     logs: [], logNode: null, logSig: '', autoScroll: true,
-    graphs: [], delId: null
+    workers: [], delId: null
   };
 
   function isAgent(type) { return AGENT_TYPES.indexOf(String(type || '')) >= 0; }
@@ -512,6 +511,7 @@
         + '<div class="tmeta">'
         + (st === 'running' ? '<span class="dot-live"></span>' : '')
         + '<span>' + esc(time) + '</span>'
+        + '<span>' + esc(workerLabel(t.worker_kind) + ' ' + (t.executor || '')) + '</span>'
         + '<span class="tstate st-' + esc(st) + '">' + esc(st || 'idle') + '</span>'
         + '</div>'
         + '<button class="tdel" data-del="' + esc(t.id) + '" title="删除任务">✕</button>'
@@ -1094,42 +1094,61 @@
     }).catch(function (e) { toast(e.message || '中止任务失败', false); });
   }
 
-  function loadGraphOptions(selId, taId) {
-    return jget(API.graphs).then(function (d) {
-      S.graphs = Array.isArray(d) ? d : [];
+  function workerLabel(kind) {
+    return kind === 'worker' ? '[worker]' : '[worker-team]';
+  }
+
+  function loadWorkerOptions(selId, taId) {
+    return jget(API.workers).then(function (d) {
+      S.workers = Array.isArray(d) ? d : [];
       var sel = $(selId);
-      sel.innerHTML = S.graphs.length
-        ? S.graphs.map(function (g) { return '<option value="' + esc(g.name) + '">' + esc(g.name) + '</option>'; }).join('')
-        : '<option value="">（无可用工作流）</option>';
-      if (S.graphs.length) { loadSchemaInto(selId, taId); }
+      sel.innerHTML = S.workers.length
+        ? S.workers.map(function (w) {
+          return '<option value="' + esc(w.name) + '">' + esc(workerLabel(w.kind) + ' ' + w.name) + '</option>';
+        }).join('')
+        : '<option value="">（无可用 Worker）</option>';
+      if (S.workers.length) { loadSchemaInto(selId, taId); }
     });
   }
 
+  function findWorker(name) {
+    for (var i = 0; i < S.workers.length; i++) {
+      if (S.workers[i].name === name) return S.workers[i];
+    }
+    return null;
+  }
+
   function loadSchemaInto(selId, taId) {
-    var name = $(selId).value;
-    if (!name) return;
-    jget(API.schema(name)).then(function (d) {
-      var schema = d.global_schema || {}, tpl = {};
-      Object.keys(schema).forEach(function (k) { tpl[k] = (schema[k] && schema[k].description) || ('填写 ' + k + ' 的值'); });
-      $(taId).value = JSON.stringify(tpl, null, 2);
-    }).catch(function () { /* silent */ });
+    var worker = findWorker($(selId).value);
+    if (!worker) return;
+    var schema = worker.schema || {}, tpl = {};
+    Object.keys(schema).forEach(function (k) { tpl[k] = (schema[k] && schema[k].description) || ('填写 ' + k + ' 的值'); });
+    $(taId).value = JSON.stringify(tpl, null, 2);
   }
 
   function openCreate() {
-    loadGraphOptions('c-graph', 'c-inputs').then(function () {
+    loadWorkerOptions('c-graph', 'c-inputs').then(function () {
       $('create-modal').hidden = false;
-    }).catch(function () { toast('获取工作流模板失败', false); });
+    }).catch(function () { toast('获取 Worker 模板失败', false); });
   }
 
   function submitCreate() {
-    var name = $('c-name').value.trim(), graph = $('c-graph').value;
-    if (!name || !graph) { toast('任务名和工作流模板不能为空', false); return; }
+    var name = $('c-name').value.trim(), workerName = $('c-graph').value;
+    if (!name || !workerName) { toast('任务名和 Worker 不能为空', false); return; }
+    var worker = findWorker(workerName);
+    if (!worker) { toast('请选择有效的 Worker', false); return; }
     var inputs;
     try { inputs = JSON.parse($('c-inputs').value || '{}'); }
     catch (e) { toast('JSON 格式错误，请使用规范的双引号', false); return; }
-    jsend('POST', '/api/tasks/run', { task_name: name, graph_name: graph, inputs: inputs, plugin_id: 'builtin-task' }).then(function (d) {
+    jsend('POST', '/api/tasks/run', {
+      task_name: name,
+      executor: worker.name,
+      worker_kind: worker.kind,
+      inputs: inputs,
+      plugin_id: 'builtin-task'
+    }).then(function (d) {
       $('create-modal').hidden = true;
-      toast('工作流任务已抛入后台运行');
+      toast('Worker 任务已抛入后台运行');
       return loadTasks().then(function () { if (d && d.task_id) selectTask(d.task_id); });
     }).catch(function (e) { toast(e.message || '创建失败', false); });
   }

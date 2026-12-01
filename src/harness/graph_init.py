@@ -1,6 +1,6 @@
 """内置图初始化：把随包分发的内置图播种到用户图目录。
 
-内置图（default / skill_eval）启动时要求与模板逐字一致：
+内置图（skill_eval）启动时要求与模板逐字一致：
 缺失或内容不一致（被改动、损坏）都会用模板修复，不会被旧副本带走。
 """
 
@@ -9,9 +9,8 @@ from __future__ import annotations
 import os
 import shutil
 
-DEFAULT_GRAPH_NAME = "default"
 SKILL_EVAL_GRAPH_NAME = "skill_eval"
-BUILTIN_GRAPH_NAMES = (DEFAULT_GRAPH_NAME, SKILL_EVAL_GRAPH_NAME)
+BUILTIN_GRAPH_NAMES = (SKILL_EVAL_GRAPH_NAME,)
 TEMPLATES_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "graph_templates"
 )

@@ -41,6 +41,7 @@
 | 进化工厂 | `/api/evolve` | 12 | [evolve.md](evolve.md) |
 | 系统 | `/api/system` | 10 | [system.md](system.md) |
 | 任务 | `/api/tasks` | 12 | [task.md](task.md) |
+| Worker（派发单元） | `/api/workers` | 1 | [workers.md](workers.md) |
 | 记忆 | `/api/memory` | 9 | [memory.md](memory.md) |
 | 图谱 | `/api/graphs` | 5 | [graph.md](graph.md) |
 | 范式 | `/api/paradigms` | 5 | [paradigms.md](paradigms.md) |

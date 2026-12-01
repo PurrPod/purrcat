@@ -2267,7 +2267,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 **标题**：Run Task Api
 
-创建并启动新任务：接收工作流名称和初始输入参数，抛入后台异步执行
+创建并启动新任务：接收 executor（worker / worker-team）与初始输入参数，抛入后台异步执行
 
 #### 请求体
 
@@ -2276,7 +2276,8 @@ Dreaming 开关、上次执行时间与运行状态。
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | task_name | string | 是 |  |
-| graph_name | string | 是 |  |
+| executor | string | 否 |  |
+| worker_kind | string | 否 |  |
 | inputs | object | 否 |  |
 | plugin_id | string | 否 |  |
 
@@ -3396,3 +3397,17 @@ Dreaming 开关、上次执行时间与运行状态。
 | --- | --- | --- |
 | 200 | Successful Response | - |
 | 422 | Validation Error | HTTPValidationError |
+
+## Workers
+
+### `GET /api/workers`
+
+**标题**：List Workers Api
+
+返回可用派发单元：{kind, name, description, model, schema}。
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | array[object] |

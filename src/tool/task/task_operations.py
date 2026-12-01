@@ -3,7 +3,9 @@
 import threading
 
 
-def add_task_operation(name: str, inputs: dict, graph_name: str) -> tuple:
+def add_task_operation(
+    name: str, inputs: dict, executor: str, worker_kind: str = None
+) -> tuple:
     """创建后台任务"""
     try:
         from src.harness.enums import TaskSource
@@ -12,7 +14,8 @@ def add_task_operation(name: str, inputs: dict, graph_name: str) -> tuple:
         single_task = Task(
             task_name=name,
             inputs=inputs,
-            graph_name=graph_name,
+            executor=executor,
+            worker_kind=worker_kind,
             source=TaskSource.AGENT,
         )
 
@@ -71,7 +74,7 @@ def add_task_operation(name: str, inputs: dict, graph_name: str) -> tuple:
         return {
             "task_id": single_task.task_id,
             "name": name,
-            "message": f"任务 '{name}' (图: {graph_name}) 已提交后台执行。完成或崩溃会发送通知，无须频繁查询状态。ID: {single_task.task_id}",
+            "message": f"任务 '{name}' (Worker: {single_task.worker_kind} {single_task.executor}) 已提交后台执行。完成或崩溃会发送通知，无须频繁查询状态。ID: {single_task.task_id}",
         }, None
 
     except Exception as e:
@@ -86,7 +89,8 @@ def list_tasks_operation() -> tuple:
         {
             "task_id": item["id"],
             "name": item.get("name", "未知"),
-            "graph_name": item.get("graph_name", "未知"),
+            "executor": item.get("executor", "未知"),
+            "worker_kind": item.get("worker_kind", "worker-team"),
             "state": item.get("state", "未知"),
             "create_time": item.get("create_time", "未知"),
             "core": item.get("core", "未知"),

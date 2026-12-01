@@ -85,6 +85,8 @@ REF_ALIASES = {
 REQUIRED_TOP = ["name", "hooks"]
 # 顶层建议字段（软性）：缺失只判 warn
 RECOMMENDED_TOP = ["description", "path"]
+# enable 取值白名单：main（聊天范式）/ worker（后台派发）
+ENABLE_MODES = {"main", "worker"}
 
 
 def _check(checks, title, ok, level, detail=""):
@@ -136,6 +138,33 @@ def validate_agentloop_doc(doc, expected_name=None):
     retry = doc.get("loop_end_max_retry")
     if retry is not None and not isinstance(retry, int):
         _check(checks, "loop_end_max_retry 为整数", False, "warn", f"当前 {retry!r}")
+
+    enable = doc.get("enable")
+    if enable is not None:
+        values = enable if isinstance(enable, list) else [enable]
+        valid = (
+            isinstance(enable, (str, list))
+            and bool(values)
+            and all(isinstance(v, str) and v in ENABLE_MODES for v in values)
+        )
+        _check(
+            checks,
+            "enable 为 main / worker",
+            valid,
+            "error",
+            f"当前 {enable!r}；合法值：main、worker 或二者组成的数组"
+            "（缺省按 main 处理，非法值会被忽略）",
+        )
+
+    model = doc.get("model")
+    if model is not None and model != "":
+        _check(
+            checks,
+            "model 为模型名字符串",
+            isinstance(model, str),
+            "warn",
+            f"当前 {model!r}；应为 model.json task 段中的模型名",
+        )
 
     # ---- 关键词汇 + 功能校验（hooks）----
     hooks = doc.get("hooks")

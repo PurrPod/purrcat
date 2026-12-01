@@ -13,7 +13,7 @@ PARADIGM（Agent Loop）配置文件管理接口。所有配置存放于 `~/.pur
 
 ## GET `/api/paradigms`
 
-列出 paradigms 目录下所有可编辑文件。
+列出 paradigms 目录下可作为聊天范式的文件（`enable` 含 `main`；缺省视为 `main`）。
 
 **请求**
 
@@ -32,7 +32,7 @@ PARADIGM（Agent Loop）配置文件管理接口。所有配置存放于 `~/.pur
 }
 ```
 
-`default` 为默认棱式的 base 名；`files` 列出目录下所有 `.yaml` 文件（默认文件排在首位）。列出前会确保默认 `PARADIGM.yaml` 存在。
+`default` 为默认棱式的 base 名；`files` 列出目录下 `enable` 含 `main` 的 `.yaml` 文件（默认文件排在首位）；`enable: worker` 的 Worker 不在此列表，见 [workers.md](workers.md)。列出前会确保默认 `PARADIGM.yaml` 存在。
 
 **示例**
 

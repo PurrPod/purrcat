@@ -221,8 +221,9 @@ class AgentManager:
 
         self._notify_save()
 
-        from src.utils.paradigm_api import resolve_paradigm_path
+        from src.utils.paradigm_api import assert_chat_paradigm, resolve_paradigm_path
 
+        assert_chat_paradigm(paradigm)
         paradigm_path = resolve_paradigm_path(paradigm)
 
         if draft:
@@ -287,8 +288,9 @@ class AgentManager:
         if self._agent.state != "idle":
             raise ValueError("Agent 正在忙，请稍后再切换范式")
 
-        from src.utils.paradigm_api import resolve_paradigm_path
+        from src.utils.paradigm_api import assert_chat_paradigm, resolve_paradigm_path
 
+        assert_chat_paradigm(paradigm)
         path = resolve_paradigm_path(paradigm)
         self._agent.hook_handler.load_config(path)  # 仅热替换 hooks/循环配置
 

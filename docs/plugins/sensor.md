@@ -106,7 +106,7 @@ stdio Sensor **固定当前活跃会话**——网关在你发 `session/new` 时
 
 ```json
 {"jsonrpc": "2.0", "id": 4, "method": "_purrcat/launch_task",
- "params": {"graph_name": "my_graph", "inputs": {"key": "value"}, "title": "任务标题"}}
+ "params": {"executor": "my_graph", "worker_kind": "worker-team", "inputs": {"key": "value"}, "title": "任务标题"}}
 ```
 
 （可用性：检查 `initialize` 响应的 `agentCapabilities._meta.purrcat.dev.launch_task`。）

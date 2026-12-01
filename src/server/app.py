@@ -44,6 +44,7 @@ def create_app(port: int | None = None) -> FastAPI:
     from src.server.api.terminal import router as terminal_router
     from src.server.api.tools import router as tools_router
     from src.server.api.webmin import router as webmin_router
+    from src.server.api.workers import router as workers_router
 
     app = FastAPI(title="PurrCat API System")
 
@@ -71,6 +72,7 @@ def create_app(port: int | None = None) -> FastAPI:
     app.include_router(paradigms_router)
     app.include_router(acp_router)
     app.include_router(webmin_router)
+    app.include_router(workers_router)
 
     # 🌟 关闭时回收所有插件后端子进程，避免残留孤儿进程
     from src.server.api import plugin_runtime as _plugin_runtime

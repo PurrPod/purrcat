@@ -16,8 +16,78 @@ from src.utils.config import PARADIGMS_DIR
 DEFAULT_FILE_NAME = "PARADIGM.yaml"
 DEFAULT_FILE_BASE = "PARADIGM"  # 前端展示/路由用的 base 名
 
+# 顶层 enable 取值；缺省按 main（聊天范式）处理
+MODE_MAIN = "main"
+MODE_WORKER = "worker"
+BUILTIN_WORKER_NAME = "default_worker"
+
 # 仅限制危险字符，允许中文等普通文件名
 _INVALID_NAME = re.compile(r"[/\\:\x00-\x1f]")
+
+
+def _worker_template_path() -> str:
+    """内置 default_worker 模板与 PARADIGM.yaml 同目录，随包分发。"""
+    return os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "agent",
+        "system_rules",
+        "DEFAULT_WORKER.yaml",
+    )
+
+
+def normalize_enable(raw) -> list:
+    """把 enable 归一成去重后的列表；缺省或非法值一律回落 [main]。"""
+    if isinstance(raw, str):
+        values = [raw]
+    elif isinstance(raw, (list, tuple, set)):
+        values = list(raw)
+    else:
+        values = []
+    modes = []
+    for value in values:
+        mode = str(value or "").strip()
+        if mode in (MODE_MAIN, MODE_WORKER) and mode not in modes:
+            modes.append(mode)
+    return modes or [MODE_MAIN]
+
+
+def paradigm_enable(data: dict) -> list:
+    return normalize_enable((data or {}).get("enable"))
+
+
+def paradigm_is_worker(data: dict) -> bool:
+    return MODE_WORKER in paradigm_enable(data)
+
+
+def assert_chat_paradigm(name) -> None:
+    """聊天入口校验：worker 范式不允许被会话选中/切换。"""
+    if not name:
+        return
+    try:
+        data = load_paradigm(str(name))
+    except (OSError, ValueError):
+        return
+    if paradigm_is_worker(data):
+        raise ValueError(
+            f"AgentLoop '{name}' 是后台 Worker（enable: worker），不能作为聊天范式使用"
+        )
+
+
+def builtin_worker_text() -> str:
+    """读取内置 default_worker 的 YAML 模板文本。"""
+    with open(_worker_template_path(), "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def ensure_builtin_worker_paradigm() -> str:
+    """缺失时把内置 default_worker 播种到 paradigms 目录，已存在则不覆盖。"""
+    os.makedirs(PARADIGMS_DIR, exist_ok=True)
+    target = os.path.join(PARADIGMS_DIR, f"{BUILTIN_WORKER_NAME}.yaml")
+    if not os.path.exists(target):
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(builtin_worker_text())
+        print(f"[+] 内置 Worker 范式已同步: {target}")
+    return target
 
 
 def reset_default_paradigm() -> str:
@@ -71,14 +141,29 @@ def _path_of(name: str) -> str:
     return os.path.join(PARADIGMS_DIR, f"{_safe_name(name)}.yaml")
 
 
-def list_paradigms() -> list:
-    """返回 {name, is_default} 列表，默认文件排在首位。"""
+def _is_chat_paradigm(base: str) -> bool:
+    """enable 含 main 的 YAML 才进入聊天范式列表；解析失败时保守放行。"""
+    try:
+        data = load_paradigm(base)
+    except (OSError, ValueError):
+        return True
+    return MODE_MAIN in paradigm_enable(data)
+
+
+def list_paradigms(include_workers: bool = False) -> list:
+    """返回 {name, is_default} 列表，默认文件排在首位。
+
+    `include_workers=False` 时只列出 enable 含 main 的 YAML，
+    `enable: worker` 的 agentloop 不出现在聊天范式选择里。
+    """
     ensure_default_paradigm()
     files = []
     for f in sorted(os.listdir(PARADIGMS_DIR)):
         if not f.endswith(".yaml"):
             continue
         base = f[: -len(".yaml")]
+        if not include_workers and not _is_chat_paradigm(base):
+            continue
         if base == DEFAULT_FILE_BASE:
             files.insert(0, {"name": base, "is_default": True})
         else:

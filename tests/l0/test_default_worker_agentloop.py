@@ -1,0 +1,74 @@
+"""内置 default_worker 替代 default 图（SPEC-057 AC-7）。"""
+
+from __future__ import annotations
+
+from src.harness import graph_init
+from src.harness.executor import DEFAULT_WORKER_NAME, resolve_executor
+from src.utils import paradigm_api
+
+
+def test_default_worker_template_declares_worker_and_spec_workflow():
+    text = paradigm_api.builtin_worker_text()
+
+    assert "enable: worker" in text
+    assert "on_build_system_prompt" in text
+    assert "执行计划" in text
+    assert "执行进度" in text
+    assert "summary.txt" in text
+    assert "不要编造或新建 Spec 文件" in text
+
+
+def test_ensure_builtin_worker_seeds_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+
+    first = paradigm_api.ensure_builtin_worker_paradigm()
+    path = tmp_path / f"{DEFAULT_WORKER_NAME}.yaml"
+    assert path.is_file()
+
+    # 用户改过的副本不被覆盖
+    path.write_text("name: mine\nenable: worker\n", encoding="utf-8")
+    paradigm_api.ensure_builtin_worker_paradigm()
+    assert path.read_text(encoding="utf-8") == "name: mine\nenable: worker\n"
+
+    assert first == str(path)
+
+
+def test_worker_agentloop_is_hidden_from_chat_paradigm_list(tmp_path, monkeypatch):
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    (tmp_path / "PARADIGM.yaml").write_text("name: main\n", encoding="utf-8")
+    paradigm_api.ensure_builtin_worker_paradigm()
+
+    names = [item["name"] for item in paradigm_api.list_paradigms()]
+
+    assert names == ["PARADIGM"]
+
+
+def test_worker_agentloop_cannot_be_selected_for_chat(tmp_path, monkeypatch):
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    paradigm_api.ensure_builtin_worker_paradigm()
+
+    try:
+        paradigm_api.assert_chat_paradigm(DEFAULT_WORKER_NAME)
+    except ValueError as e:
+        assert DEFAULT_WORKER_NAME in str(e)
+    else:  # pragma: no cover
+        raise AssertionError("worker 范式不应允许作为聊天范式")
+    # 普通范式不受影响
+    paradigm_api.assert_chat_paradigm("PARADIGM")
+
+
+def test_worker_seed_resolves_as_default_executor(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.utils.config.PARADIGMS_DIR", str(tmp_path))
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    paradigm_api.ensure_builtin_worker_paradigm()
+
+    resolved = resolve_executor(None)
+
+    assert resolved["name"] == DEFAULT_WORKER_NAME
+    assert resolved["kind"] == "worker"
+    assert resolved["graph"]["name"] == DEFAULT_WORKER_NAME
+
+
+def test_default_graph_is_no_longer_builtin():
+    assert "default" not in graph_init.BUILTIN_GRAPH_NAMES
+    assert "skill_eval" in graph_init.BUILTIN_GRAPH_NAMES

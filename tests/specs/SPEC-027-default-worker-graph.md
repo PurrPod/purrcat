@@ -1,5 +1,7 @@
 # SPEC-027：默认通用后台 Worker 图
 
+> Obsolete：内置 `default` 图已由 SPEC-057 的 `default_worker` agentloop 取代，本 spec 仅作历史记录。
+
 ## 背景
 
 Task 工具派发任务时必须显式提供 `graph_name`，且系统没有一张通用后台 worker 图。主 Agent 在收到大量任务时缺少一个「默认容器」：先写 spec、再派发、由 worker 按 spec 执行并回写进度。

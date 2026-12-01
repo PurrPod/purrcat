@@ -26,6 +26,7 @@ ROUTERS = {
     "paradigms": "src.server.api.paradigms",
     "acp": "src.server.api.acp",
     "webmin": "src.server.api.webmin",
+    "workers": "src.server.api.workers",
     "note": "src.server.api.note",
 }
 
@@ -294,6 +295,7 @@ EXPECTED_ROUTES = {
         ("/api/note", "PUT", "write_note"),
         ("/api/note/dates", "GET", "list_dates"),
     ],
+    "workers": [("/api/workers", "GET", "list_workers_api")],
 }
 
 

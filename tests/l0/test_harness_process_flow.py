@@ -264,7 +264,8 @@ def test_save_meta_writes_static_descriptor(tmp_path):
     """SPEC-019 AC-4：meta.json 字段与旧实现一致，只保存创建期静态数据。"""
     task = _make_task(tmp_path)
     task.task_name = "demo"
-    task.graph_name = "g1"
+    task.executor = "g1"
+    task.worker_kind = "worker-team"
     task.core = "openai:test"
     task.create_time = "2024-01-02 03:04:05"
     task.inputs = {"a": 1}
@@ -276,7 +277,8 @@ def test_save_meta_writes_static_descriptor(tmp_path):
     assert data == {
         "task_id": "t1",
         "name": "demo",
-        "graph_name": "g1",
+        "executor": "g1",
+        "worker_kind": "worker-team",
         "create_time": "2024-01-02 03:04:05",
         "core": "openai:test",
         "source": "system",
@@ -524,7 +526,8 @@ def test_load_graph_missing_marks_task_error(tmp_path, monkeypatch):
 
     monkeypatch.setattr(config_mod, "GRAPHS_DIR", str(tmp_path))
     task = Task.__new__(Task)
-    task.graph_name = "deleted-graph"
+    task.executor = "deleted-graph"
+    task.worker_kind = "worker-team"
     task.inputs = {}
     task.graph = {}
     task.state = TaskState.READY

@@ -25,7 +25,8 @@
   {
     "id": "tsk_ab12cd34",
     "name": "示例任务",
-    "graph_name": "default",
+    "executor": "default_worker",
+    "worker_kind": "worker",
     "state": "running",
     "step": 3,
     "expert_type": "Task",
@@ -49,15 +50,18 @@ curl 'http://127.0.0.1:8000/api/tasks'
 
 ## POST `/api/tasks/run`
 
-创建并启动新任务：接收工作流（Graph）名称与初始输入参数，抛入后台异步执行后立即返回受理信息。
+创建并启动新任务：接收派发单元（`executor`）与初始输入参数，抛入后台异步执行后立即返回受理信息。
+
+`executor` 既可以是 graph（`worker_kind=worker-team`，多 Agent 协作），也可以是 `enable: worker` 的 agentloop（`worker_kind=worker`，单 Agent）。省略 `executor` 时使用内置 `default_worker`。
 
 **请求**
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
 | task_name | body | string | 是 | 任务名称 |
-| graph_name | body | string | 是 | 工作流（Graph）名称 |
-| inputs | body | object | 否 | 初始输入参数，默认 `{}` |
+| executor | body | string | 否 | graph 名或 agentloop 名；省略时使用 `default_worker` |
+| worker_kind | body | string | 否 | `worker`（agentloop）或 `worker-team`（graph）；同名同时存在于两类时必填 |
+| inputs | body | object | 否 | 初始输入参数，默认 `{}`；worker 只接受 `prompt` |
 | plugin_id | body | string | 否 | UI 插件 id；传入时任务来源记为 `ui:<plugin_id>`，缺省为 `user` |
 
 **响应**
@@ -77,7 +81,7 @@ curl 'http://127.0.0.1:8000/api/tasks'
 ```bash
 curl -X POST 'http://127.0.0.1:8000/api/tasks/run' \
   -H 'Content-Type: application/json' \
-  -d '{"task_name": "示例任务", "graph_name": "default", "inputs": {}}'
+  -d '{"task_name": "示例任务", "executor": "default_worker", "worker_kind": "worker", "inputs": {"prompt": "整理周报"}}'
 ```
 
 ---
