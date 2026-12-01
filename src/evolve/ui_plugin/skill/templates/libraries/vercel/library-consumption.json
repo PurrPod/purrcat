@@ -1,23 +1,25 @@
 {
-  "version": 1,
-  "readOrder": [
+  "schemaVersion": 1,
+  "tokenSource": "colors_and_type.css",
+  "componentIndex": "components/index.json",
+  "recommendedReadOrder": [
+    "SKILL.md",
+    "README.md",
     "colors_and_type.css",
-    "css.json",
     "components/index.json",
     "components/{slug}.json",
-    "preview/component-{slug}.html",
-    "README.md",
-    "SKILL.md",
-    "ui_kits/{type}/index.html"
+    "preview/component-{slug}.html"
   ],
-  "notes": [
-    "Created during zip structure repair because the file was missing."
+  "coreComponents": [
+    "button",
+    "card",
+    "table",
+    "chart",
+    "navigation",
+    "sidebar"
   ],
-  "schemaVersion": 1,
-  "tokenSource": "css.json",
+  "supportComponents": [],
   "tokenCSS": "colors_and_type.css",
-  "componentsCSS": "components.css",
-  "componentIndex": "components/index.json",
   "componentContractKind": "legacy-json",
   "previewFiles": [
     "preview/component-button.html",
@@ -38,18 +40,7 @@
   "soloDesignConsumption": {
     "prefix": "vercel",
     "themeCss": "colors_and_type.css",
-    "componentCss": "components.css",
     "fillHtmlHead": "supported",
     "notes": "Prefixed semantic aliases are intentionally added for solo-design fill-html-head.mjs prefix detection."
-  },
-  "recommendedReadOrder": [
-    "colors_and_type.css",
-    "css.json",
-    "components/index.json",
-    "components/{slug}.json",
-    "preview/component-{slug}.html",
-    "README.md",
-    "SKILL.md",
-    "ui_kits/{type}/index.html"
-  ]
+  }
 }

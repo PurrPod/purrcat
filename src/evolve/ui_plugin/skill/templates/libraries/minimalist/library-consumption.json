@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "tokenSource": "css.json",
+  "tokenSource": "colors_and_type.css",
   "componentIndex": "components/index.json",
   "recommendedReadOrder": [
     "SKILL.md",
     "README.md",
-    "css.json",
+    "colors_and_type.css",
     "components/index.json",
     "components/{slug}.json",
-    "preview/component-{slug}.html",
-    "ui_kits/dashboard/index.html"
+    "preview/component-{slug}.html"
   ],
   "coreComponents": [
     "button",
@@ -21,7 +20,6 @@
   ],
   "supportComponents": [],
   "tokenCSS": "colors_and_type.css",
-  "componentsCSS": "components.css",
   "componentContractKind": "legacy-json",
   "previewFiles": [
     "preview/component-button.html",
@@ -42,7 +40,6 @@
   "soloDesignConsumption": {
     "prefix": "minimal",
     "themeCss": "colors_and_type.css",
-    "componentCss": "components.css",
     "fillHtmlHead": "supported",
     "notes": "Prefixed semantic aliases are intentionally added for solo-design fill-html-head.mjs prefix detection."
   }
