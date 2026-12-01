@@ -9,8 +9,8 @@ from typing import Optional
 
 import docker
 from docker.errors import DockerException, ImageNotFound
-from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, File
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile, File
+from pydantic import BaseModel, Field
 
 from src.utils.config import (
     get_container_engine,
@@ -36,7 +36,7 @@ class ImageStatusResponse(BaseModel):
 
 
 class PullImageRequest(BaseModel):
-    image_name: str
+    image_name: str = Field(description="要拉取的容器镜像名，如 python:3.11-slim")
 
 
 class PullImageResponse(BaseModel):
@@ -51,7 +51,7 @@ class InstallStatusResponse(BaseModel):
 
 
 class InstallRequest(BaseModel):
-    engine: str = "docker"
+    engine: str = Field(default="docker", description="容器引擎：docker 或 podman")
 
 
 class DetectResponse(BaseModel):
@@ -274,8 +274,10 @@ UPLOAD_BUFFER_DIR = Path(BUFFER_DIR) / "upload"
 
 @router.post("/agent/upload")
 async def upload_buffer_file(
-    file: UploadFile = File(...),
-    filename: Optional[str] = None,
+    file: UploadFile = File(..., description="要上传的文件"),
+    filename: Optional[str] = Query(
+        default=None, description="保存文件名；缺省用上传文件原名"
+    ),
 ):
     """上传单个文件到 agent_vm/.buffer/upload 目录，供 Agent 读取。"""
     import aiofiles

@@ -2,7 +2,7 @@
 
 `*` = 必填；路径参数一律必填。未列出的端点或字段，先 `GET /openapi.json` 查 `parameters` / `requestBody`，不要猜。
 
-OpenAPI 的字段 `description` 很多为空，业务语义以本表为准；仍不确定就问用户，不要按字段名硬猜。
+OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 `GET /openapi.json` 为准；本表用于快速定位必填项，两者冲突时以 OpenAPI 为准，仍不确定就问用户，不要按字段名硬猜。
 
 ## 关键字段含义
 

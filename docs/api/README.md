@@ -12,6 +12,8 @@
 - `openapi.json`：FastAPI 契约的稳定序列化（key 排序、无时间戳、末尾换行）。
 - `openapi.md`：按 tag → path → 方法（GET/POST/PUT/PATCH/DELETE）排序的可读参考，包含参数、请求体字段与响应 Schema。
 
+请求模型里的 `Field(description=...)` 是字段语义的唯一来源：生成物与运行时 `/openapi.json` 都会带上它。新增或修改请求字段时同步写 description，L3 契约测试会拦截缺失项。
+
 运行时后端同样由 `create_app()` 生成契约，FastAPI 默认在 `GET /openapi.json` 暴露；**不依赖本目录是否随安装包分发**，UI 插件直接请求该地址即可。
 
 `scripts/check_api_docs.py` 只比较生成物与当前代码，不落盘；有差异时退出码为 1。

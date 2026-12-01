@@ -3,7 +3,7 @@
 from typing import Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.server.api import evolve_service
 
@@ -14,46 +14,67 @@ router = APIRouter(prefix="/api/evolve", tags=["Evolution Factory"])
 # 📌 Pydantic 校验模型
 # ==========================================
 class InitReq(BaseModel):
-    type: str = "skill"
-    name: str
-    is_upgrade: bool
-    goal: str = ""  # 本次构建目标（写入沙盒 GOAL.md）
-    # trace2skill 入口：为 true 时把来源会话的 Token 快照写入沙盒 trace_meta.json
-    trace: bool = False
-    session_id: str = ""
+    type: str = Field(
+        default="skill",
+        description="工厂类型：skill / mcp / graph / agentloop / sensor",
+    )
+    name: str = Field(description="插件名称，同时作为沙盒目录名")
+    is_upgrade: bool = Field(
+        description="是否在已有插件上升级：true 时把现有产物复制进沙盒"
+    )
+    goal: str = Field(default="", description="本次构建目标，写入沙盒 GOAL.md")
+    trace: bool = Field(
+        default=False,
+        description="是否把来源会话的 Token 快照写入 trace_meta.json（trace2skill 入口）",
+    )
+    session_id: str = Field(default="", description="来源会话 id；为空时取当前活跃会话")
 
 
 class FileUpdateReq(BaseModel):
-    content: str
+    content: str = Field(description="写入沙盒文件的完整内容")
 
 
 class TestRunReq(BaseModel):
-    type: str = "skill"
-    workplace_id: str
-    name: str
-    session_id: str = "main"
+    type: str = Field(
+        default="skill",
+        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+    )
+    workplace_id: str = Field(description="沙盒工作区 id")
+    name: str = Field(description="插件名称")
+    session_id: str = Field(default="main", description="用于跑评测的会话 id")
 
 
 class HandleReq(BaseModel):
-    type: str = "skill"
-    workplace_id: str
-    name: str
-    is_approved: bool
-    reject_reason: Optional[str] = ""
+    type: str = Field(
+        default="skill",
+        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+    )
+    workplace_id: str = Field(description="沙盒工作区 id")
+    name: str = Field(description="插件名称")
+    is_approved: bool = Field(description="是否通过本次加工结果")
+    reject_reason: Optional[str] = Field(
+        default="", description="驳回原因；仅在 is_approved=false 时使用"
+    )
 
 
 class RollbackReq(BaseModel):
-    type: str = "skill"
-    name: str
+    type: str = Field(
+        default="skill",
+        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+    )
+    name: str = Field(description="插件名称")
 
 
 class ParadigmSaveReq(BaseModel):
-    data: dict
+    data: dict = Field(description="结构化 AgentLoop 范式对象，序列化后写入沙盒 YAML")
 
 
 class RevealReq(BaseModel):
-    type: str = "skill"
-    workplace_id: str
+    type: str = Field(
+        default="skill",
+        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+    )
+    workplace_id: str = Field(description="沙盒工作区 id")
 
 
 @router.get("/list")

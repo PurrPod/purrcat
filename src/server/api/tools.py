@@ -11,7 +11,7 @@ import shutil
 import threading
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # 引入底层工具操作
 from src.harness.graph_init import is_builtin_graph
@@ -136,11 +136,11 @@ def get_skills_api():
 # Skill 在线安装 API
 # ==========================================
 class InstallSkillReq(BaseModel):
-    url: str
+    url: str = Field(description="GitHub 仓库或 Skill 目录的 URL")
 
 
 class InstallSkillsBatchReq(BaseModel):
-    urls: list
+    urls: list = Field(description="待安装的多个 GitHub URL")
 
 
 @router.post("/skills/install")
@@ -160,7 +160,7 @@ def install_skill_api(req: InstallSkillReq):
 
 
 class UninstallSkillReq(BaseModel):
-    name: str
+    name: str = Field(description="要删除的 Skill 名（目录名或 SKILL.md 的 name）")
 
 
 @router.post("/skills/uninstall")
@@ -226,8 +226,10 @@ def refresh_mcp_api():
 # MCP 录入安装 API
 # ==========================================
 class InstallMCPReq(BaseModel):
-    config_json: str
-    repo: str = ""  # 源码仓库地址；官方仓库（PurrPod/mcps）时额外下载源码
+    config_json: str = Field(description="MCP Server 配置 JSON 文本（mcpServers 结构）")
+    repo: str = Field(
+        default="", description="源码仓库地址；官方仓库（PurrPod/mcps）会额外下载源码"
+    )
 
 
 @router.post("/mcp/install")
@@ -243,7 +245,7 @@ def install_mcp_api(req: InstallMCPReq):
 
 
 class UninstallMCPReq(BaseModel):
-    name: str
+    name: str = Field(description="要删除的 MCP Server 名")
 
 
 @router.post("/mcp/uninstall")
@@ -326,7 +328,9 @@ def list_installed_sensors_api():
 
 
 class InstallSensorReq(BaseModel):
-    sensor: dict  # registry 中的单条 sensor 对象（含 name / description / enabled / env 等）
+    sensor: dict = Field(
+        description="registry 中的单条 sensor 对象（含 name / description / enabled / env 等）"
+    )
 
 
 @router.post("/market/sensors/install")
@@ -341,7 +345,7 @@ def install_sensor_api(req: InstallSensorReq):
 
 
 class UninstallSensorReq(BaseModel):
-    name: str
+    name: str = Field(description="要删除的 Sensor 名")
 
 
 @router.post("/market/sensors/uninstall")
@@ -394,7 +398,7 @@ def list_installed_graphs_api():
 
 
 class InstallGraphReq(BaseModel):
-    name: str
+    name: str = Field(description="要安装的 Graph 名")
 
 
 @router.post("/market/graphs/install")
@@ -409,7 +413,7 @@ def install_graph_api(req: InstallGraphReq):
 
 
 class UninstallGraphReq(BaseModel):
-    name: str
+    name: str = Field(description="要删除的 Graph 名；内置图不可删除")
 
 
 @router.post("/market/graphs/uninstall")
@@ -440,11 +444,11 @@ def uninstall_graph_api(req: UninstallGraphReq):
 # 10. UI 插件市场：Registry + 已安装列表 + 安装（含依赖自动补齐）+ 卸载
 # ==========================================
 class InstallUiPluginReq(BaseModel):
-    name: str
+    name: str = Field(description="要安装的 UI 插件名")
 
 
 class UninstallUiPluginReq(BaseModel):
-    name: str
+    name: str = Field(description="要卸载的 UI 插件名")
 
 
 @router.get("/market/ui-plugins")
@@ -515,11 +519,11 @@ def uninstall_ui_plugin_api(req: UninstallUiPluginReq):
 # 11. AgentLoop 市场：Registry + 已安装列表 + 安装（含依赖补齐）+ 卸载
 # ==========================================
 class InstallAgentloopReq(BaseModel):
-    name: str
+    name: str = Field(description="要安装的 AgentLoop 名")
 
 
 class UninstallAgentloopReq(BaseModel):
-    name: str
+    name: str = Field(description="要删除的 AgentLoop 名")
 
 
 @router.get("/market/agentloops")

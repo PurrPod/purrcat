@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.tool.callmcp import mcp_apps
 from src.tool.callmcp.session_manager import _run_sync, load_configs, mcp_manager
@@ -13,8 +13,10 @@ router = APIRouter(prefix="/api/mcp/apps", tags=["MCP Apps"])
 
 
 class AppToolCallReq(BaseModel):
-    tool: str
-    arguments: dict = {}
+    tool: str = Field(description="要调用的 App 工具名")
+    arguments: dict = Field(
+        default={}, description="工具入参对象，键值由该工具 schema 决定"
+    )
 
 
 def _require_payload(app_id: str) -> dict:

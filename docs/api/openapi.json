@@ -6,10 +6,12 @@
           "arguments": {
             "additionalProperties": true,
             "default": {},
+            "description": "工具入参对象，键值由该工具 schema 决定",
             "title": "Arguments",
             "type": "object"
           },
           "tool": {
+            "description": "要调用的 App 工具名",
             "title": "Tool",
             "type": "string"
           }
@@ -24,6 +26,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "description": "要上传的文件",
             "title": "File",
             "type": "string"
           }
@@ -38,6 +41,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "description": "要上传的文件",
             "title": "File",
             "type": "string"
           }
@@ -52,6 +56,7 @@
         "properties": {
           "alias": {
             "default": "Branch Session",
+            "description": "子分支的显示名称",
             "title": "Alias",
             "type": "string"
           }
@@ -62,17 +67,20 @@
       "ChatBatchReq": {
         "properties": {
           "events": {
+            "description": "按顺序投递的事件列表，每项含 type 与 content",
             "items": {},
             "title": "Events",
             "type": "array"
           },
           "session_id": {
             "default": "",
+            "description": "目标会话 id；为空时自动路由到当前活跃会话",
             "title": "Session Id",
             "type": "string"
           },
           "source": {
             "default": "",
+            "description": "发起方标识（如 ui:<plugin_id>），由宿主注入",
             "title": "Source",
             "type": "string"
           }
@@ -86,15 +94,18 @@
       "ChatReq": {
         "properties": {
           "message": {
+            "description": "用户输入文本；超长内容由后端缓冲为文件引用",
             "title": "Message",
             "type": "string"
           },
           "session_id": {
+            "description": "目标会话 id",
             "title": "Session Id",
             "type": "string"
           },
           "source": {
             "default": "",
+            "description": "发起方标识（如 ui:<plugin_id>），由宿主注入",
             "title": "Source",
             "type": "string"
           }
@@ -186,6 +197,7 @@
       "FileUpdateReq": {
         "properties": {
           "content": {
+            "description": "写入沙盒文件的完整内容",
             "title": "Content",
             "type": "string"
           }
@@ -212,10 +224,12 @@
       "HandleReq": {
         "properties": {
           "is_approved": {
+            "description": "是否通过本次加工结果",
             "title": "Is Approved",
             "type": "boolean"
           },
           "name": {
+            "description": "插件名称",
             "title": "Name",
             "type": "string"
           },
@@ -229,14 +243,17 @@
               }
             ],
             "default": "",
+            "description": "驳回原因；仅在 is_approved=false 时使用",
             "title": "Reject Reason"
           },
           "type": {
             "default": "skill",
+            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
             "title": "Type",
             "type": "string"
           },
           "workplace_id": {
+            "description": "沙盒工作区 id",
             "title": "Workplace Id",
             "type": "string"
           }
@@ -282,29 +299,35 @@
         "properties": {
           "goal": {
             "default": "",
+            "description": "本次构建目标，写入沙盒 GOAL.md",
             "title": "Goal",
             "type": "string"
           },
           "is_upgrade": {
+            "description": "是否在已有插件上升级：true 时把现有产物复制进沙盒",
             "title": "Is Upgrade",
             "type": "boolean"
           },
           "name": {
+            "description": "插件名称，同时作为沙盒目录名",
             "title": "Name",
             "type": "string"
           },
           "session_id": {
             "default": "",
+            "description": "来源会话 id；为空时取当前活跃会话",
             "title": "Session Id",
             "type": "string"
           },
           "trace": {
             "default": false,
+            "description": "是否把来源会话的 Token 快照写入 trace_meta.json（trace2skill 入口）",
             "title": "Trace",
             "type": "boolean"
           },
           "type": {
             "default": "skill",
+            "description": "工厂类型：skill / mcp / graph / agentloop / sensor",
             "title": "Type",
             "type": "string"
           }
@@ -319,6 +342,7 @@
       "InstallAgentloopReq": {
         "properties": {
           "name": {
+            "description": "要安装的 AgentLoop 名",
             "title": "Name",
             "type": "string"
           }
@@ -332,6 +356,7 @@
       "InstallGraphReq": {
         "properties": {
           "name": {
+            "description": "要安装的 Graph 名",
             "title": "Name",
             "type": "string"
           }
@@ -345,11 +370,13 @@
       "InstallMCPReq": {
         "properties": {
           "config_json": {
+            "description": "MCP Server 配置 JSON 文本（mcpServers 结构）",
             "title": "Config Json",
             "type": "string"
           },
           "repo": {
             "default": "",
+            "description": "源码仓库地址；官方仓库（PurrPod/mcps）会额外下载源码",
             "title": "Repo",
             "type": "string"
           }
@@ -364,6 +391,7 @@
         "properties": {
           "engine": {
             "default": "docker",
+            "description": "容器引擎：docker 或 podman",
             "title": "Engine",
             "type": "string"
           }
@@ -375,6 +403,7 @@
         "properties": {
           "sensor": {
             "additionalProperties": true,
+            "description": "registry 中的单条 sensor 对象（含 name / description / enabled / env 等）",
             "title": "Sensor",
             "type": "object"
           }
@@ -388,6 +417,7 @@
       "InstallSkillReq": {
         "properties": {
           "url": {
+            "description": "GitHub 仓库或 Skill 目录的 URL",
             "title": "Url",
             "type": "string"
           }
@@ -401,6 +431,7 @@
       "InstallSkillsBatchReq": {
         "properties": {
           "urls": {
+            "description": "待安装的多个 GitHub URL",
             "items": {},
             "title": "Urls",
             "type": "array"
@@ -438,6 +469,7 @@
       "InstallUiPluginReq": {
         "properties": {
           "name": {
+            "description": "要安装的 UI 插件名",
             "title": "Name",
             "type": "string"
           }
@@ -452,21 +484,25 @@
         "properties": {
           "alias": {
             "default": "New Session",
+            "description": "会话显示名称",
             "title": "Alias",
             "type": "string"
           },
           "draft": {
             "default": false,
+            "description": "草稿会话：先落盘空会话，首条消息到达后再构建系统提示",
             "title": "Draft",
             "type": "boolean"
           },
           "paradigm": {
             "default": "",
+            "description": "paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 PARADIGM.yaml",
             "title": "Paradigm",
             "type": "string"
           },
           "project_id": {
             "default": "",
+            "description": "所属项目 id；非空时新建在项目内，并注入该项目的文档库位置与 git 交接约定",
             "title": "Project Id",
             "type": "string"
           }
@@ -478,10 +514,12 @@
         "properties": {
           "content": {
             "default": "",
+            "description": "Markdown 正文；空串表示删除当天笔记",
             "title": "Content",
             "type": "string"
           },
           "date": {
+            "description": "笔记日期，格式 YYYY-MM-DD",
             "title": "Date",
             "type": "string"
           }
@@ -496,6 +534,7 @@
         "properties": {
           "data": {
             "additionalProperties": true,
+            "description": "结构化 AgentLoop 范式对象，序列化后写入沙盒 YAML",
             "title": "Data",
             "type": "object"
           }
@@ -510,6 +549,7 @@
         "properties": {
           "paradigm": {
             "default": "",
+            "description": "要切换到的 AgentLoop 名；为空恢复默认 PARADIGM",
             "title": "Paradigm",
             "type": "string"
           }
@@ -520,6 +560,7 @@
       "ProjectCreateReq": {
         "properties": {
           "name": {
+            "description": "项目名称",
             "title": "Name",
             "type": "string"
           }
@@ -541,6 +582,7 @@
                 "type": "null"
               }
             ],
+            "description": "新的项目名称",
             "title": "Name"
           }
         },
@@ -550,6 +592,7 @@
       "PullImageRequest": {
         "properties": {
           "image_name": {
+            "description": "要拉取的容器镜像名，如 python:3.11-slim",
             "title": "Image Name",
             "type": "string"
           }
@@ -581,6 +624,7 @@
       "RenameSessionReq": {
         "properties": {
           "alias": {
+            "description": "新的会话显示名称",
             "title": "Alias",
             "type": "string"
           }
@@ -595,16 +639,19 @@
         "properties": {
           "approved": {
             "default": false,
+            "description": "是否同意该请求",
             "title": "Approved",
             "type": "boolean"
           },
           "feedback": {
             "default": "",
+            "description": "给请求方的反馈文本",
             "title": "Feedback",
             "type": "string"
           },
           "ignore": {
             "default": false,
+            "description": "是否静默忽略（不执行也不通知）",
             "title": "Ignore",
             "type": "boolean"
           }
@@ -616,10 +663,12 @@
         "properties": {
           "type": {
             "default": "skill",
+            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
             "title": "Type",
             "type": "string"
           },
           "workplace_id": {
+            "description": "沙盒工作区 id",
             "title": "Workplace Id",
             "type": "string"
           }
@@ -633,11 +682,13 @@
       "RollbackReq": {
         "properties": {
           "name": {
+            "description": "插件名称",
             "title": "Name",
             "type": "string"
           },
           "type": {
             "default": "skill",
+            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
             "title": "Type",
             "type": "string"
           }
@@ -652,26 +703,31 @@
         "properties": {
           "executor": {
             "default": "",
+            "description": "执行器名：graph 名，或声明 enable: worker 的 agentloop 名；省略用 default_worker",
             "title": "Executor",
             "type": "string"
           },
           "inputs": {
             "additionalProperties": true,
             "default": {},
+            "description": "执行器入参；agentloop 只接受 prompt，graph 按其节点 schema",
             "title": "Inputs",
             "type": "object"
           },
           "plugin_id": {
             "default": "",
+            "description": "派发方 UI 插件 id，任务来源记为 ui:<plugin_id>",
             "title": "Plugin Id",
             "type": "string"
           },
           "task_name": {
+            "description": "任务显示名称",
             "title": "Task Name",
             "type": "string"
           },
           "worker_kind": {
             "default": "",
+            "description": "worker 类型：worker 或 worker-team",
             "title": "Worker Kind",
             "type": "string"
           }
@@ -685,10 +741,12 @@
       "SubmitInstructionRequest": {
         "properties": {
           "content": {
+            "description": "追加给该节点的指令内容",
             "title": "Content",
             "type": "string"
           },
           "node_id": {
+            "description": "目标 DAG 节点 id",
             "title": "Node Id",
             "type": "string"
           }
@@ -703,10 +761,12 @@
       "TaskPushReq": {
         "properties": {
           "message": {
+            "description": "推送给任务的补充消息",
             "title": "Message",
             "type": "string"
           },
           "node_id": {
+            "description": "目标节点 id；为空表示推给整个任务",
             "title": "Node Id",
             "type": "string"
           }
@@ -720,20 +780,24 @@
       "TestRunReq": {
         "properties": {
           "name": {
+            "description": "插件名称",
             "title": "Name",
             "type": "string"
           },
           "session_id": {
             "default": "main",
+            "description": "用于跑评测的会话 id",
             "title": "Session Id",
             "type": "string"
           },
           "type": {
             "default": "skill",
+            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
             "title": "Type",
             "type": "string"
           },
           "workplace_id": {
+            "description": "沙盒工作区 id",
             "title": "Workplace Id",
             "type": "string"
           }
@@ -748,10 +812,12 @@
       "UIRollbackReq": {
         "properties": {
           "backup_id": {
+            "description": "要恢复的备份 id",
             "title": "Backup Id",
             "type": "string"
           },
           "path": {
+            "description": "目标文件的绝对路径",
             "title": "Path",
             "type": "string"
           }
@@ -766,10 +832,12 @@
       "UIWriteReq": {
         "properties": {
           "content": {
+            "description": "写入的完整文件内容",
             "title": "Content",
             "type": "string"
           },
           "path": {
+            "description": "目标文件的绝对路径",
             "title": "Path",
             "type": "string"
           }
@@ -784,6 +852,7 @@
       "UninstallAgentloopReq": {
         "properties": {
           "name": {
+            "description": "要删除的 AgentLoop 名",
             "title": "Name",
             "type": "string"
           }
@@ -797,6 +866,7 @@
       "UninstallGraphReq": {
         "properties": {
           "name": {
+            "description": "要删除的 Graph 名；内置图不可删除",
             "title": "Name",
             "type": "string"
           }
@@ -810,6 +880,7 @@
       "UninstallMCPReq": {
         "properties": {
           "name": {
+            "description": "要删除的 MCP Server 名",
             "title": "Name",
             "type": "string"
           }
@@ -823,6 +894,7 @@
       "UninstallSensorReq": {
         "properties": {
           "name": {
+            "description": "要删除的 Sensor 名",
             "title": "Name",
             "type": "string"
           }
@@ -836,6 +908,7 @@
       "UninstallSkillReq": {
         "properties": {
           "name": {
+            "description": "要删除的 Skill 名（目录名或 SKILL.md 的 name）",
             "title": "Name",
             "type": "string"
           }
@@ -849,6 +922,7 @@
       "UninstallUiPluginReq": {
         "properties": {
           "name": {
+            "description": "要卸载的 UI 插件名",
             "title": "Name",
             "type": "string"
           }
@@ -5954,6 +6028,7 @@
         "operationId": "upload_buffer_file_api_system_agent_upload_post",
         "parameters": [
           {
+            "description": "保存文件名；缺省用上传文件原名",
             "in": "query",
             "name": "filename",
             "required": false,
@@ -5966,6 +6041,7 @@
                   "type": "null"
                 }
               ],
+              "description": "保存文件名；缺省用上传文件原名",
               "title": "Filename"
             }
           }

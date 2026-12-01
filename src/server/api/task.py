@@ -3,7 +3,7 @@ import os
 import traceback
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # 用于激活运行中任务注入指令
 from src.harness.process import (
@@ -76,22 +76,32 @@ def _restart_task_engine(task):
 
 
 class SubmitInstructionRequest(BaseModel):
-    node_id: str
-    content: str
+    node_id: str = Field(description="目标 DAG 节点 id")
+    content: str = Field(description="追加给该节点的指令内容")
 
 
 class TaskPushReq(BaseModel):
-    message: str
-    node_id: str = None
+    message: str = Field(description="推送给任务的补充消息")
+    node_id: str = Field(default=None, description="目标节点 id；为空表示推给整个任务")
 
 
 class RunTaskRequest(BaseModel):
-    task_name: str
-    executor: str = ""
-    worker_kind: str = ""
-    inputs: dict = {}
-    # UI 插件派发时传入自己的插件 id，任务来源记为 ui:<plugin_id>
-    plugin_id: str = ""
+    task_name: str = Field(description="任务显示名称")
+    executor: str = Field(
+        default="",
+        description="执行器名：graph 名，或声明 enable: worker 的 agentloop 名；省略用 default_worker",
+    )
+    worker_kind: str = Field(
+        default="", description="worker 类型：worker 或 worker-team"
+    )
+    inputs: dict = Field(
+        default={},
+        description="执行器入参；agentloop 只接受 prompt，graph 按其节点 schema",
+    )
+    plugin_id: str = Field(
+        default="",
+        description="派发方 UI 插件 id，任务来源记为 ui:<plugin_id>",
+    )
 
 
 @router.get("")

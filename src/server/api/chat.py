@@ -1,7 +1,7 @@
 import traceback
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.agent import (
     delete_session,
@@ -26,39 +26,52 @@ router = APIRouter(prefix="/api", tags=["Chat & Sessions"])
 
 
 class NewSessionReq(BaseModel):
-    alias: str = "New Session"
-    paradigm: str = (
-        ""  # paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 PARADIGM.yaml 兜底
+    alias: str = Field(default="New Session", description="会话显示名称")
+    paradigm: str = Field(
+        default="",
+        description="paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 PARADIGM.yaml",
     )
-    project_id: str = (
-        ""  # 非空表示在项目内新建：把该项目的文档库位置与 git 交接约定注入系统提示
+    project_id: str = Field(
+        default="",
+        description="所属项目 id；非空时新建在项目内，并注入该项目的文档库位置与 git 交接约定",
     )
-    draft: bool = False  # 草稿会话：先落盘空会话，首条消息到达后再构建系统提示
+    draft: bool = Field(
+        default=False,
+        description="草稿会话：先落盘空会话，首条消息到达后再构建系统提示",
+    )
 
 
 class ParadigmSwitchReq(BaseModel):
-    paradigm: str = ""  # 为空表示恢复默认 PARADIGM.yaml
+    paradigm: str = Field(
+        default="", description="要切换到的 AgentLoop 名；为空恢复默认 PARADIGM"
+    )
 
 
 # 👇 新增：重命名模型
 class RenameSessionReq(BaseModel):
-    alias: str
+    alias: str = Field(description="新的会话显示名称")
 
 
 class BranchSessionReq(BaseModel):
-    alias: str = "Branch Session"
+    alias: str = Field(default="Branch Session", description="子分支的显示名称")
 
 
 class ChatReq(BaseModel):
-    session_id: str
-    message: str
-    source: str = ""  # 发起方标识（如 ui:<plugin_id>），由宿主注入
+    session_id: str = Field(description="目标会话 id")
+    message: str = Field(description="用户输入文本；超长内容由后端缓冲为文件引用")
+    source: str = Field(
+        default="", description="发起方标识（如 ui:<plugin_id>），由宿主注入"
+    )
 
 
 class ChatBatchReq(BaseModel):
-    session_id: str = ""  # 为空时自动路由到当前活跃会话（供 ChatPage 之外的页面触发）
-    events: list
-    source: str = ""  # 发起方标识（如 ui:<plugin_id>），由宿主注入
+    session_id: str = Field(
+        default="", description="目标会话 id；为空时自动路由到当前活跃会话"
+    )
+    events: list = Field(description="按顺序投递的事件列表，每项含 type 与 content")
+    source: str = Field(
+        default="", description="发起方标识（如 ui:<plugin_id>），由宿主注入"
+    )
 
 
 def _ensure_manager_initialized():

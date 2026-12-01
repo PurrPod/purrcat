@@ -1,6 +1,6 @@
 # 后端 API：分类与调用时机
 
-插件与宿主同源，`/api/*` 直接 `fetch` 即可，不需要经过 `callAction`。每个端点的必填参数见 `api-params.md`；未列出的端点先查 `GET /openapi.json`，不要猜参数。
+插件与宿主同源，`/api/*` 直接 `fetch` 即可，不需要经过 `callAction`。每个端点的必填参数见 `api-params.md`；请求体字段语义已写进 OpenAPI 的 `description`，未列出的端点查 `GET /openapi.json`，不要猜参数。
 
 ## 什么时候用 API，什么时候用 callAction
 

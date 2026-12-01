@@ -7,7 +7,7 @@ import re
 from datetime import date as date_cls
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.server.api.common import unexpected_error
 from src.utils.config import NOTES_DIR
@@ -19,8 +19,8 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class NoteWriteReq(BaseModel):
-    date: str
-    content: str = ""
+    date: str = Field(description="笔记日期，格式 YYYY-MM-DD")
+    content: str = Field(default="", description="Markdown 正文；空串表示删除当天笔记")
 
 
 def _note_path(value: str) -> str:

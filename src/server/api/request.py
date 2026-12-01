@@ -1,7 +1,7 @@
 """Server API - Request 审批请求接口"""
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # 直接从工具层的高内聚 api 里引入逻辑
 from src.tool.request.api import (
@@ -17,9 +17,9 @@ router = APIRouter(prefix="/api/requests", tags=["Agent Requests"])
 
 
 class ResolveRequestReq(BaseModel):
-    approved: bool = False
-    feedback: str = ""
-    ignore: bool = False  # 标志是否静默忽略
+    approved: bool = Field(default=False, description="是否同意该请求")
+    feedback: str = Field(default="", description="给请求方的反馈文本")
+    ignore: bool = Field(default=False, description="是否静默忽略（不执行也不通知）")
 
 
 @router.get("")

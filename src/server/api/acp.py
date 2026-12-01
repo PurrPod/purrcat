@@ -17,7 +17,7 @@ import os
 import re
 import time
 
-from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
 from src.server.acp.bus import get_bus
@@ -116,7 +116,9 @@ def _sanitize_name(raw: str) -> str:
 
 @router.post("/file")
 async def acp_upload_file(
-    file: UploadFile, session: str = "", _: str = Depends(verify_token)
+    file: UploadFile = File(description="要上传的文件"),
+    session: str = "",
+    _: str = Depends(verify_token),
 ):
     """multipart 上传：落 agent_vm/sensor/files/acp/，返回 sandbox 路径供 prompt 引用"""
     if not get_registry().get(session):

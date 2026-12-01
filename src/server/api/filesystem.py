@@ -8,7 +8,7 @@ import tempfile
 import traceback
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.utils.path import convert_sandbox_path
 from src.tool.filesystem.history import (
@@ -24,13 +24,13 @@ router = APIRouter(prefix="/api/filesystem", tags=["UI Direct File Access"])
 
 
 class UIRollbackReq(BaseModel):
-    path: str
-    backup_id: str
+    path: str = Field(description="目标文件的绝对路径")
+    backup_id: str = Field(description="要恢复的备份 id")
 
 
 class UIWriteReq(BaseModel):
-    path: str
-    content: str
+    path: str = Field(description="目标文件的绝对路径")
+    content: str = Field(description="写入的完整文件内容")
 
 
 # ===== IDEPanel 文件操作（浏览器端降级用）=====

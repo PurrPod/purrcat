@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **API field semantics**: every request-body field in `src/server/api` now carries `Field(description=...)`, so `GET /openapi.json` and the generated docs explain each parameter; a new L3 contract test fails when a request field lacks a description.
 - **Unified executor dispatch**: `Task` dispatches by `executor` + `worker_kind` — a graph (`worker-team`, multi-agent) or an `enable: worker` agentloop (`worker`, single agent); agentloops are synthesized into a fixed single-node graph in memory (never written to `GRAPHS_DIR`) and listed together with graphs via `Task(action="list_workers")` and `GET /api/workers`.
 - **Worker agentloops**: AgentLoop YAML accepts `enable` (`main` / `worker`, single or list; default `main`) and `model`; only `main` loops appear in the chat paradigm list, and worker loops can be resumed from the `meta.json` graph snapshot without depending on graph files.
 - **`default_worker` agentloop**: the built-in `default` graph is replaced by the `enable: worker` agentloop `default_worker`, which keeps the spec-optional workflow; omitting `executor` dispatches to it.

@@ -2,7 +2,7 @@ import traceback
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.agent.project_store import ProjectStore
 
@@ -10,11 +10,11 @@ router = APIRouter(prefix="/api", tags=["Projects"])
 
 
 class ProjectCreateReq(BaseModel):
-    name: str
+    name: str = Field(description="项目名称")
 
 
 class ProjectUpdateReq(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(default=None, description="新的项目名称")
 
 
 def count_sessions_by_project(sessions: dict) -> dict:

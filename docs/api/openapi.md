@@ -45,7 +45,7 @@ multipart 上传：落 agent_vm/sensor/files/acp/，返回 sandbox 路径供 pro
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| file | string | 是 |  |
+| file | string | 是 | 要上传的文件 |
 
 #### 响应
 
@@ -160,9 +160,9 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| approved | boolean | 否 |  |
-| feedback | string | 否 |  |
-| ignore | boolean | 否 |  |
+| approved | boolean | 否 | 是否同意该请求 |
+| feedback | string | 否 | 给请求方的反馈文本 |
+| ignore | boolean | 否 | 是否静默忽略（不执行也不通知） |
 
 #### 响应
 
@@ -202,9 +202,9 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| session_id | string | 是 |  |
-| message | string | 是 |  |
-| source | string | 否 |  |
+| session_id | string | 是 | 目标会话 id |
+| message | string | 是 | 用户输入文本；超长内容由后端缓冲为文件引用 |
+| source | string | 否 | 发起方标识（如 ui:<plugin_id>），由宿主注入 |
 
 #### 响应
 
@@ -223,9 +223,9 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| session_id | string | 否 |  |
-| events | array[object] | 是 |  |
-| source | string | 否 |  |
+| session_id | string | 否 | 目标会话 id；为空时自动路由到当前活跃会话 |
+| events | array[object] | 是 | 按顺序投递的事件列表，每项含 type 与 content |
+| source | string | 否 | 发起方标识（如 ui:<plugin_id>），由宿主注入 |
 
 #### 响应
 
@@ -280,10 +280,10 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| alias | string | 否 |  |
-| paradigm | string | 否 |  |
-| project_id | string | 否 |  |
-| draft | boolean | 否 |  |
+| alias | string | 否 | 会话显示名称 |
+| paradigm | string | 否 | paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 PARADIGM.yaml |
+| project_id | string | 否 | 所属项目 id；非空时新建在项目内，并注入该项目的文档库位置与 git 交接约定 |
+| draft | boolean | 否 | 草稿会话：先落盘空会话，首条消息到达后再构建系统提示 |
 
 #### 响应
 
@@ -343,7 +343,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| alias | string | 否 |  |
+| alias | string | 否 | 子分支的显示名称 |
 
 #### 响应
 
@@ -443,7 +443,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| paradigm | string | 否 |  |
+| paradigm | string | 否 | 要切换到的 AgentLoop 名；为空恢复默认 PARADIGM |
 
 #### 响应
 
@@ -468,7 +468,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| alias | string | 是 |  |
+| alias | string | 是 | 新的会话显示名称 |
 
 #### 响应
 
@@ -1284,7 +1284,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| content | string | 是 |  |
+| content | string | 是 | 写入沙盒文件的完整内容 |
 
 #### 响应
 
@@ -1303,11 +1303,11 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 |  |
-| workplace_id | string | 是 |  |
-| name | string | 是 |  |
-| is_approved | boolean | 是 |  |
-| reject_reason | string \| null | 否 |  |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| workplace_id | string | 是 | 沙盒工作区 id |
+| name | string | 是 | 插件名称 |
+| is_approved | boolean | 是 | 是否通过本次加工结果 |
+| reject_reason | string \| null | 否 | 驳回原因；仅在 is_approved=false 时使用 |
 
 #### 响应
 
@@ -1326,12 +1326,12 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 |  |
-| name | string | 是 |  |
-| is_upgrade | boolean | 是 |  |
-| goal | string | 否 |  |
-| trace | boolean | 否 |  |
-| session_id | string | 否 |  |
+| type | string | 否 | 工厂类型：skill / mcp / graph / agentloop / sensor |
+| name | string | 是 | 插件名称，同时作为沙盒目录名 |
+| is_upgrade | boolean | 是 | 是否在已有插件上升级：true 时把现有产物复制进沙盒 |
+| goal | string | 否 | 本次构建目标，写入沙盒 GOAL.md |
+| trace | boolean | 否 | 是否把来源会话的 Token 快照写入 trace_meta.json（trace2skill 入口） |
+| session_id | string | 否 | 来源会话 id；为空时取当前活跃会话 |
 
 #### 响应
 
@@ -1398,7 +1398,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| data | object | 是 |  |
+| data | object | 是 | 结构化 AgentLoop 范式对象，序列化后写入沙盒 YAML |
 
 #### 响应
 
@@ -1419,8 +1419,8 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 |  |
-| workplace_id | string | 是 |  |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| workplace_id | string | 是 | 沙盒工作区 id |
 
 #### 响应
 
@@ -1439,8 +1439,8 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 |  |
-| name | string | 是 |  |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| name | string | 是 | 插件名称 |
 
 #### 响应
 
@@ -1520,10 +1520,10 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 |  |
-| workplace_id | string | 是 |  |
-| name | string | 是 |  |
-| session_id | string | 否 |  |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| workplace_id | string | 是 | 沙盒工作区 id |
+| name | string | 是 | 插件名称 |
+| session_id | string | 否 | 用于跑评测的会话 id |
 
 #### 响应
 
@@ -1572,8 +1572,8 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| tool | string | 是 |  |
-| arguments | object | 否 |  |
+| tool | string | 是 | 要调用的 App 工具名 |
+| arguments | object | 否 | 工具入参对象，键值由该工具 schema 决定 |
 
 #### 响应
 
@@ -1914,8 +1914,8 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| date | string | 是 |  |
-| content | string | 否 |  |
+| date | string | 是 | 笔记日期，格式 YYYY-MM-DD |
+| content | string | 否 | Markdown 正文；空串表示删除当天笔记 |
 
 #### 响应
 
@@ -2047,7 +2047,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 项目名称 |
 
 #### 响应
 
@@ -2074,7 +2074,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string \| null | 否 |  |
+| name | string \| null | 否 | 新的项目名称 |
 
 #### 响应
 
@@ -2127,7 +2127,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 名称 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| filename | query | string \| null | 否 |  |
+| filename | query | string \| null | 否 | 保存文件名；缺省用上传文件原名 |
 
 #### 请求体
 
@@ -2135,7 +2135,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| file | string | 是 |  |
+| file | string | 是 | 要上传的文件 |
 
 #### 响应
 
@@ -2184,7 +2184,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| engine | string | 否 |  |
+| engine | string | 否 | 容器引擎：docker 或 podman |
 
 #### 响应
 
@@ -2240,7 +2240,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| image_name | string | 是 |  |
+| image_name | string | 是 | 要拉取的容器镜像名，如 python:3.11-slim |
 
 #### 响应
 
@@ -2275,11 +2275,11 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| task_name | string | 是 |  |
-| executor | string | 否 |  |
-| worker_kind | string | 否 |  |
-| inputs | object | 否 |  |
-| plugin_id | string | 否 |  |
+| task_name | string | 是 | 任务显示名称 |
+| executor | string | 否 | 执行器名：graph 名，或声明 enable: worker 的 agentloop 名；省略用 default_worker |
+| worker_kind | string | 否 | worker 类型：worker 或 worker-team |
+| inputs | object | 否 | 执行器入参；agentloop 只接受 prompt，graph 按其节点 schema |
+| plugin_id | string | 否 | 派发方 UI 插件 id，任务来源记为 ui:<plugin_id> |
 
 #### 响应
 
@@ -2424,8 +2424,8 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| message | string | 是 |  |
-| node_id | string | 否 |  |
+| message | string | 是 | 推送给任务的补充消息 |
+| node_id | string | 否 | 目标节点 id；为空表示推给整个任务 |
 
 #### 响应
 
@@ -2490,8 +2490,8 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| node_id | string | 是 |  |
-| content | string | 是 |  |
+| node_id | string | 是 | 目标 DAG 节点 id |
+| content | string | 是 | 追加给该节点的指令内容 |
 
 #### 响应
 
@@ -2545,7 +2545,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要安装的 AgentLoop 名 |
 
 #### 响应
 
@@ -2578,7 +2578,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要删除的 AgentLoop 名 |
 
 #### 响应
 
@@ -2611,7 +2611,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要安装的 Graph 名 |
 
 #### 响应
 
@@ -2644,7 +2644,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要删除的 Graph 名；内置图不可删除 |
 
 #### 响应
 
@@ -2677,7 +2677,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| sensor | object | 是 |  |
+| sensor | object | 是 | registry 中的单条 sensor 对象（含 name / description / enabled / env 等） |
 
 #### 响应
 
@@ -2710,7 +2710,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要删除的 Sensor 名 |
 
 #### 响应
 
@@ -2743,7 +2743,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要安装的 UI 插件名 |
 
 #### 响应
 
@@ -2776,7 +2776,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要卸载的 UI 插件名 |
 
 #### 响应
 
@@ -2809,8 +2809,8 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| config_json | string | 是 |  |
-| repo | string | 否 |  |
+| config_json | string | 是 | MCP Server 配置 JSON 文本（mcpServers 结构） |
+| repo | string | 否 | 源码仓库地址；官方仓库（PurrPod/mcps）会额外下载源码 |
 
 #### 响应
 
@@ -2855,7 +2855,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要删除的 MCP Server 名 |
 
 #### 响应
 
@@ -2888,7 +2888,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| url | string | 是 |  |
+| url | string | 是 | GitHub 仓库或 Skill 目录的 URL |
 
 #### 响应
 
@@ -2909,7 +2909,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| urls | array[object] | 是 |  |
+| urls | array[object] | 是 | 待安装的多个 GitHub URL |
 
 #### 响应
 
@@ -2942,7 +2942,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| name | string | 是 |  |
+| name | string | 是 | 要删除的 Skill 名（目录名或 SKILL.md 的 name） |
 
 #### 响应
 
@@ -2965,8 +2965,8 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| path | string | 是 |  |
-| backup_id | string | 是 |  |
+| path | string | 是 | 目标文件的绝对路径 |
+| backup_id | string | 是 | 要恢复的备份 id |
 
 #### 响应
 
@@ -3184,8 +3184,8 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| path | string | 是 |  |
-| backup_id | string | 是 |  |
+| path | string | 是 | 目标文件的绝对路径 |
+| backup_id | string | 是 | 要恢复的备份 id |
 
 #### 响应
 
@@ -3206,8 +3206,8 @@ Dreaming 开关、上次执行时间与运行状态。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| path | string | 是 |  |
-| content | string | 是 |  |
+| path | string | 是 | 目标文件的绝对路径 |
+| content | string | 是 | 写入的完整文件内容 |
 
 #### 响应
 
