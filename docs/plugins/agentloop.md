@@ -54,6 +54,8 @@ hooks:
 
 `enable` 含 `main` 的 YAML 才出现在主聊天范式列表、可被会话热切换；含 `worker` 的可作为后台任务派发（`executor` + `worker_kind=worker`），但不出现在聊天范式选择里。内置 `default_worker` 即 `enable: worker`，省略 `executor` 时任务默认派发给它。
 
+进化工厂的 AgentLoop 编辑页右下角有一张设置卡片，可直接编辑 `model`、`enable`（多选）和 `description`；其余顶层字段保持原样。
+
 ---
 
 ## 3. 阶段（stage）清单（专有词汇表 · 阶段）

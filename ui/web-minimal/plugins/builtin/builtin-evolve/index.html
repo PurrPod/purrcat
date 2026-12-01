@@ -7,32 +7,32 @@
 <style>
   /* 插件运行在面板 iframe 内，宿主 CSS 变量不跨文档继承：自带 token 并 fallback */
   :root {
-    --ink: var(--wm-label, #16191d);
-    --ink-2: var(--wm-label-2nd, #4c5560);
-    --dim: var(--wm-label-dim, #8b96a3);
-    --field: var(--wm-bg-input, #f2f4f7);
-    --field-soft: #f7f8fa;
-    --hover: var(--wm-bg-hover, #e9edf1);
-    --line: rgba(15, 17, 21, 0.08);
-    --accent: var(--wm-accent, #16191d);
-    --ok: #3f7a4d;
-    --err: #bf616a;
-    --warn: #b7791f;
-    --mono: var(--wm-mono, ui-monospace, "Cascadia Code", Consolas, monospace);
+    /* Minimalist 视觉：单色、细边、无阴影；不跟随宿主彩色变量 */
+    --ink: #18181b;
+    --ink-2: #52525b;
+    --dim: #71717a;
+    --field: #f4f4f5;
+    --field-soft: #fafafa;
+    --hover: #f4f4f5;
+    --line: #e4e4e7;
+    --accent: #18181b;
+    --ok: #16a34a;
+    --err: #dc2626;
+    --warn: #d97706;
+    --mono: "Geist Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body {
-    font-family: var(--wm-font, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-family: "Geist", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     font-size: 13px; color: var(--ink); background: #fff;
     display: flex; flex-direction: column; overflow: hidden;
   }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #c6cdd5; border-radius: 999px; }
-  ::-webkit-scrollbar-thumb:hover { background: #adb6c0; }
-  /* 图标语言：与白条/浏览器插件统一（线性描边、1.5 线宽） */
-  svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   button { font: inherit; color: inherit; }
 
   /* ---------- 顶部标签栏 ---------- */
@@ -61,10 +61,10 @@
   .pane { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 
   /* 左列表 + 右详情 */
-  .side { width: 200px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); overflow: hidden; }
+  .side { width: 196px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--field-soft); overflow: hidden; }
   .side-head {
-    flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px 6px;
-    font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--dim); text-transform: uppercase;
+    flex: none; display: flex; align-items: center; gap: 6px; padding: 10px 12px 6px;
+    font-size: 11px; font-weight: 600; color: var(--dim);
   }
   .side-head .spacer { margin-left: auto; }
   .side-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
@@ -89,7 +89,7 @@
   .drawer > summary {
     display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer;
     padding: 7px 10px; border-radius: 8px; font-size: 11px; font-weight: 600;
-    letter-spacing: .06em; color: var(--dim); text-transform: uppercase; user-select: none;
+    color: var(--dim); user-select: none;
   }
   .drawer > summary::-webkit-details-marker { display: none; }
   .drawer > summary:hover { background: var(--hover); }
@@ -104,9 +104,9 @@
   .ref-k { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--ink); }
   .ref-d { font-size: 11px; line-height: 1.65; color: var(--dim); margin-top: 2px; word-break: break-all; }
 
-  .item { padding: 8px 10px; border-radius: 8px; cursor: pointer; position: relative; }
+  .item { padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; position: relative; }
   .item:hover { background: var(--hover); }
-  .item.on { background: var(--field); }
+  .item.on { background: #fff; border-color: var(--line); }
   .item-name { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
   .item-name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item-sub { margin-top: 3px; font-size: 10.5px; color: var(--dim); word-break: break-all; line-height: 1.5; }
@@ -184,22 +184,108 @@
   .inline-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
 
   /* ---------- 卡片 / 提示 ---------- */
-  .card { background: var(--field-soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
-  .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .card-title { font-size: 13px; font-weight: 700; word-break: break-all; }
-  .hint { padding: 14px; font-size: 12px; color: var(--dim); line-height: 1.8; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .card-title { font-size: 13px; font-weight: 600; word-break: break-all; }
+  .hint { padding: 12px; font-size: 12px; color: var(--dim); line-height: 1.7; }
   .hint.err { color: var(--err); word-break: break-all; white-space: pre-wrap; }
   .center {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 10px; padding: 28px; text-align: center; color: var(--dim);
   }
-  .center .big { font-size: 14px; font-weight: 700; color: var(--ink-2); }
-  .center .sub { font-size: 12px; line-height: 1.8; max-width: 460px; }
-  .center svg { width: 34px; height: 34px; opacity: .5; }
-  .chip { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 10px; background: rgba(63, 122, 77, .12); color: var(--ok); }
-  .chip.warn { background: rgba(183, 121, 31, .14); color: var(--warn); }
-  .chip.err { background: rgba(191, 97, 106, .14); color: var(--err); }
-  .chip.mute { background: rgba(15, 17, 21, .07); color: var(--ink-2); }
+  .center .big { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .center .sub { display: none; }
+  .center svg { width: 32px; height: 32px; opacity: .45; }
+  .chip { flex: none; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 500; background: var(--field); color: var(--ink-2); }
+  .chip.warn { background: #fffbeb; color: var(--warn); }
+  .chip.err { background: #fef2f2; color: var(--err); }
+  .chip.mute { background: var(--field); color: var(--dim); }
+
+  /* ---------- AgentLoop 编排 ---------- */
+  .flowchart {
+    position: relative; flex: 1; min-height: 0; overflow: hidden;
+    cursor: grab; user-select: none;
+  }
+  .flowchart.drag { cursor: grabbing; }
+  .viz-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .viz-bar {
+    position: absolute; left: 14px; bottom: 14px; z-index: 4;
+    display: flex; align-items: center; gap: 2px; padding: 3px;
+    background: #fff; border: 1px solid var(--line); border-radius: 9px;
+  }
+  .viz-bar .ibtn { width: 26px; height: 26px; }
+
+  .meta-card {
+    position: absolute; right: 14px; bottom: 14px; z-index: 5;
+    width: 300px; max-width: calc(100% - 28px);
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 12px; background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; cursor: default; user-select: text;
+  }
+  .meta-row { display: flex; flex-direction: column; gap: 5px; }
+  .meta-row > label { font-size: 10.5px; color: var(--dim); }
+  .meta-card .select, .meta-card .input { height: 30px; font-size: 12px; }
+  .meta-card .textarea { height: 52px; min-height: 52px; padding: 7px 9px; font-size: 12px; resize: none; }
+  .meta-field { position: relative; }
+  .meta-select {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; color: var(--ink); font-size: 12px; text-align: left; cursor: pointer;
+  }
+  .meta-select:hover { border-color: #d4d4d8; }
+  .meta-select .caret { color: var(--dim); font-size: 10px; }
+  .meta-pop {
+    display: none; position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 6;
+    padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 9px;
+  }
+  .meta-pop.open { display: flex; flex-direction: column; gap: 2px; }
+  .meta-opt {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    border-radius: 7px; font-size: 11.5px; color: var(--ink-2); cursor: pointer;
+  }
+  .meta-opt:hover { background: var(--field-soft); }
+  .meta-opt input { accent-color: var(--accent); }
+  .viz-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .viz-lbl {
+    font-size: 10.5px; fill: #71717a;
+    paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round;
+  }
+
+  .viz-card {
+    position: absolute; display: flex; flex-direction: column; background: #fff;
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  }
+  .viz-card.plain { align-items: center; justify-content: center; background: var(--field-soft); }
+  .viz-pt { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+  .viz-ch {
+    display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px;
+    border-bottom: 1px solid var(--line); flex: none;
+  }
+  .viz-dot { width: 8px; height: 8px; flex: none; border-radius: 999px; }
+  .viz-ct {
+    flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .viz-cn { flex: none; font-family: var(--mono); font-size: 10px; color: var(--dim); }
+  .viz-add {
+    flex: none; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink-2); cursor: pointer;
+  }
+  .viz-add:hover { border-color: #d4d4d8; color: var(--ink); }
+  .viz-cb { display: flex; flex-direction: column; gap: 2px; padding: 4px; }
+  .viz-row {
+    display: flex; align-items: center; gap: 6px; padding: 0 6px;
+    border-radius: 7px; cursor: pointer;
+  }
+  .viz-row:hover { background: var(--field-soft); }
+  .viz-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .viz-ri { flex: none; font-family: var(--mono); font-size: 10px; color: var(--dim); }
+  .viz-rl { flex: none; font-size: 11.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+  .viz-rt {
+    flex: 1; min-width: 0; font-size: 10.5px; color: var(--dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .viz-empty { height: 32px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--dim); }
   .pre {
     max-height: 260px; overflow: auto; padding: 9px 11px;
     font-family: var(--mono); font-size: 11.5px; line-height: 1.65; color: var(--ink-2);
@@ -278,93 +364,72 @@
   /* ---------- 类型总览 ---------- */
   #list { flex: 1; min-height: 0; display: flex; }
   .rail {
-    width: 190px; flex: none; display: flex; flex-direction: column;
-    padding: 8px; background: var(--field-soft); border-right: 1px solid var(--line); overflow: hidden;
+    width: 196px; flex: none; display: flex; flex-direction: column;
+    padding: 10px 8px; background: var(--field-soft); border-right: 1px solid var(--line); overflow: hidden;
   }
   .types { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
   .type {
-    width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 9px;
+    width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 9px;
     text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer;
   }
   .type:hover { background: var(--hover); }
-  .type.on { background: var(--field); border-color: var(--line); }
+  .type.on { background: #fff; border-color: var(--line); }
   .type-ico {
     width: 24px; height: 24px; flex: none; display: flex; align-items: center; justify-content: center;
     color: var(--ink-2); background: #fff; border: 1px solid var(--line); border-radius: 7px;
   }
-  .type.on .type-ico { color: var(--ink); }
+  .type.on .type-ico { color: var(--ink); border-color: var(--line); }
   .type-ico svg { width: 14px; height: 14px; }
-  .type-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .type-count { flex: none; font-size: 10.5px; color: var(--dim); }
+  .type-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .type.on .type-name { font-weight: 600; }
 
-  .list-top { padding: 14px 16px 10px; align-items: flex-end; }
-  .list-title h1 { font-size: 15px; font-weight: 700; }
-  .list-title p { margin-top: 2px; font-size: 11.5px; color: var(--dim); }
+  .list-top { padding: 20px 20px 12px; align-items: center; }
+  .list-top .topright { padding-bottom: 0; }
+  .list-title { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
 
-  .filter { position: relative; }
-  .filter-btn {
-    height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12px; color: var(--ink-2); background: #fff;
-    border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  .seg { display: inline-flex; padding: 2px; background: var(--field); border-radius: 9px; }
+  .seg button {
+    height: 26px; padding: 0 10px; border: none; border-radius: 7px; background: transparent;
+    font-size: 12px; color: var(--ink-2); cursor: pointer; white-space: nowrap;
   }
-  .filter-btn:hover { background: var(--hover); color: var(--ink); }
-  .filter-btn .lab { color: var(--dim); }
-  .filter-btn svg { width: 13px; height: 13px; color: var(--dim); transition: transform .15s ease; }
-  .filter.open .filter-btn svg { transform: rotate(180deg); }
-  .menu {
-    position: absolute; right: 0; top: 34px; z-index: 30; width: 168px; padding: 4px;
-    display: none; background: #fff; border: 1px solid var(--line); border-radius: 10px;
-    box-shadow: 0 12px 28px rgba(15, 17, 21, .16);
-  }
-  .filter.open .menu { display: block; }
-  .opt {
-    width: 100%; height: 30px; padding: 0 8px; display: flex; align-items: center; gap: 7px;
-    font-size: 12px; color: var(--ink-2); text-align: left;
-    background: transparent; border: none; border-radius: 7px; cursor: pointer;
-  }
-  .opt:hover { background: var(--hover); color: var(--ink); }
-  .opt .tick { width: 13px; height: 13px; color: var(--ok); opacity: 0; }
-  .opt.on { color: var(--ink); font-weight: 600; }
-  .opt.on .tick { opacity: 1; }
-  .opt .num { margin-left: auto; font-size: 10.5px; color: var(--dim); font-weight: 400; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; padding: 6px 16px 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 6px 20px 26px; }
   .pcard {
-    min-width: 0; padding: 12px; background: #fff; border: 1px solid var(--line);
-    border-radius: 10px; cursor: pointer; transition: background .12s ease, border-color .12s ease;
+    position: relative; min-width: 0; min-height: 92px; display: flex; flex-direction: column; align-items: stretch;
+    padding: 14px 16px; background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; cursor: pointer; transition: border-color .12s ease, background .12s ease;
   }
-  .pcard:hover { background: var(--field-soft); border-color: rgba(15, 17, 21, .17); }
+  .pcard:hover { background: var(--field-soft); border-color: #d4d4d8; }
   .pcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .pcard-top { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
-  .pcard-ico {
-    width: 30px; height: 30px; flex: none; display: flex; align-items: center; justify-content: center;
-    color: var(--ink-2); background: var(--field); border-radius: 8px;
-  }
-  .pcard-ico svg { width: 16px; height: 16px; }
-  .pcard-top .chip { margin-left: auto; }
-  .pname { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcard-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pname { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pdesc {
-    margin-top: 3px; font-size: 11.5px; line-height: 1.65; color: var(--dim);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--dim);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .pcard-foot {
-    display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px;
-    border-top: 1px solid var(--line); font-size: 10.5px; color: var(--dim);
+  .pcard-del {
+    position: absolute; top: 10px; right: 10px;
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    padding: 0; border: none; border-radius: 7px; background: transparent;
+    color: var(--dim); cursor: pointer; opacity: 0; pointer-events: none;
+    transition: opacity .12s ease, background .12s ease, color .12s ease;
   }
-  .pcard-foot .mono { font-size: 10.5px; line-height: 1.5; color: var(--dim); }
-  .pcard-foot .go { margin-left: auto; display: inline-flex; align-items: center; gap: 1px; font-weight: 600; color: var(--ink-2); }
-  .pcard-foot svg { width: 12px; height: 12px; }
-  .pcard-foot .dot { width: 5px; height: 5px; border-radius: 999px; background: var(--warn); }
-  .pcard-foot .dot.mute { background: #b4bcc6; }
+  .pcard:hover .pcard-del, .pcard:focus-within .pcard-del { opacity: 1; pointer-events: auto; }
+  .pcard-del:hover { background: #fef2f2; color: #dc2626; }
+  .pcard.has-del .pname { padding-right: 24px; }
+  .pcard.has-del:hover .pcard-head .chip, .pcard.has-del:focus-within .pcard-head .chip { opacity: 0; }
 
   /* ---------- 详情页（复用模块右侧主区） ---------- */
   #detail { flex: 1; min-height: 0; display: none; flex-direction: column; }
-  #detail .top { padding: 8px 10px 0; gap: 6px; }
+  #detail .top { padding: 12px 16px 10px; gap: 8px; border-bottom: 1px solid var(--line); }
+  #detail .top .topright { padding-bottom: 0; }
   /* 详情页只保留内容区，模块顶层的沙盒 / 图谱侧栏一律隐藏 */
   #detail .stage > .pane > .side { display: none !important; }
   .back {
-    flex: none; height: 26px; margin-bottom: 8px; padding: 0 8px 0 5px;
-    display: inline-flex; align-items: center; gap: 3px;
+    flex: none; height: 26px; padding: 0 8px 0 4px;
+    display: inline-flex; align-items: center; gap: 2px;
     font-size: 12px; color: var(--ink-2); background: transparent;
     border: none; border-radius: 7px; cursor: pointer;
   }
@@ -372,7 +437,7 @@
   .back svg { width: 14px; height: 14px; }
   .detail-title {
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px;
-    margin-bottom: 8px; font-size: 12.5px; font-weight: 600; overflow: hidden;
+    font-size: 14px; font-weight: 600; overflow: hidden;
   }
   .detail-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title-actions { flex: none; display: inline-flex; align-items: center; gap: 4px; }
@@ -380,7 +445,7 @@
 
   @media (max-width: 560px) {
     .rail { width: 52px; padding: 8px 6px; }
-    .type-name, .type-count { display: none; }
+    .type-name { display: none; }
     .type { justify-content: center; padding: 6px; }
     .list-top { padding-left: 10px; padding-right: 10px; }
     .grid { padding-left: 10px; padding-right: 10px; grid-template-columns: 1fr; }
@@ -394,19 +459,9 @@
     </aside>
     <main class="main">
       <div class="top list-top">
-        <div class="list-title">
-          <h1 id="wsTitle">技能</h1>
-          <p id="wsDesc"></p>
-        </div>
+        <h1 id="wsTitle" class="list-title">技能</h1>
         <div class="topright">
-          <div class="filter" id="filter">
-            <button type="button" class="filter-btn" id="filterBtn">
-              <span class="lab">来源</span>
-              <span id="filterLabel">全部</span>
-              <span id="filterChev"></span>
-            </button>
-            <div class="menu" id="filterMenu"></div>
-          </div>
+          <div class="seg" id="segFilter"></div>
         </div>
       </div>
       <div class="scroll" id="wsBody"></div>
@@ -821,13 +876,8 @@
     wrap.style.flexDirection = 'column';
     wrap.style.gap = '8px';
 
-    var head = el('div', 'row');
-    head.appendChild(el('span', 'chip mute', '沙盒 ' + wp.workplace_id));
-    head.appendChild(el('span', 'note', (kindLabel || type) + ' · 加工中'));
-    wrap.appendChild(head);
-
     if (!files.length) {
-      wrap.appendChild(el('div', 'hint', '未能列出沙盒文件（可能已被清理）。'));
+      wrap.appendChild(el('div', 'hint', '未找到沙盒文件'));
       modal({ title: '沙盒产物 · ' + wp.name, width: '640px', node: wrap });
       return;
     }
@@ -913,11 +963,11 @@
   'use strict';
 
   var TYPES = [
-    { id: 'skill', label: '技能', icon: 'flask', desc: '可复用的技能包与评测流程' },
-    { id: 'mcp', label: 'MCP', icon: 'server', desc: '工具服务器与语义测试' },
-    { id: 'graph', label: 'Graph', icon: 'graph', desc: '任务编排图与节点调试' },
-    { id: 'agentloop', label: 'Agent Loop', icon: 'loop', desc: '阶段式 Agent 流程编排' },
-    { id: 'sensor', label: '传感器', icon: 'zap', desc: '运行时事件监听与基准测试' }
+    { id: 'skill', label: '技能', icon: 'flask' },
+    { id: 'mcp', label: 'MCP', icon: 'server' },
+    { id: 'graph', label: 'Graph', icon: 'graph' },
+    { id: 'agentloop', label: 'Agent Loop', icon: 'loop' },
+    { id: 'sensor', label: '传感器', icon: 'zap' }
   ];
 
   var state = {
@@ -931,12 +981,8 @@
 
   var typesEl = document.getElementById('types');
   var wsTitleEl = document.getElementById('wsTitle');
-  var wsDescEl = document.getElementById('wsDesc');
   var wsBodyEl = document.getElementById('wsBody');
-  var filterEl = document.getElementById('filter');
-  var filterBtnEl = document.getElementById('filterBtn');
-  var filterMenuEl = document.getElementById('filterMenu');
-  var filterLabelEl = document.getElementById('filterLabel');
+  var segFilterEl = document.getElementById('segFilter');
   var listEl = document.getElementById('list');
   var detailEl = document.getElementById('detail');
   var stageEl = document.getElementById('stage');
@@ -975,23 +1021,28 @@
         });
       } else if (id === 'mcp') {
         var mcps = await EV.api.get('/api/tools/mcp/list');
+        var toolsByServer = {};
+        try { toolsByServer = (await EV.api.get('/api/tools/mcp')) || {}; } catch (e) { toolsByServer = {}; }
         out = (Array.isArray(mcps) ? mcps : []).map(function (m) {
-          return typeof m === 'string' ? { name: m, desc: '已配置的 MCP 服务器' } : { name: m.name || '', desc: m.description || '' };
+          var name = typeof m === 'string' ? m : (m.name || '');
+          var tools = Array.isArray(toolsByServer[name]) ? toolsByServer[name] : [];
+          var desc = (typeof m === 'object' && m && m.description) ? m.description : '';
+          return { name: name, desc: desc || (tools.length ? tools.length + ' 个工具' : '已配置的 MCP 服务器') };
         });
       } else if (id === 'graph') {
         var graphs = await EV.api.get('/api/graphs');
         out = (Array.isArray(graphs) ? graphs : []).map(function (g) {
-          return { name: g.name || '', desc: g.desc || '任务编排图' };
+          return { name: g.name || '', desc: g.description || g.desc || '' };
         });
       } else if (id === 'agentloop') {
         var para = await EV.api.get('/api/paradigms');
         out = ((para && para.files) || []).map(function (f) {
-          return { name: f.name || String(f), desc: f.is_default ? '默认 Agent Loop 范式' : 'Agent Loop 范式' };
+          return { name: f.name || String(f), desc: f.description || (f.is_default ? '默认 Agent Loop 范式' : ''), is_default: !!f.is_default };
         });
       } else if (id === 'sensor') {
         var sensors = await EV.api.get('/api/tools/market/sensors/installed');
         out = (Array.isArray(sensors) ? sensors : []).map(function (s) {
-          return { name: s.name || '', desc: s.enabled ? '已启用' : '已安装 · 未启用', enabled: !!s.enabled };
+          return { name: s.name || '', desc: s.description || (s.enabled ? '已启用' : '已安装 · 未启用'), enabled: !!s.enabled };
         });
       }
     } catch (e) { /* 正式库读取失败按空处理 */ }
@@ -1010,7 +1061,6 @@
       ico.innerHTML = EV.icon(t.icon, 14);
       b.appendChild(ico);
       b.appendChild(EV.el('span', 'type-name', t.label));
-      b.appendChild(EV.el('span', 'type-count', String(sandboxList(t.id).length)));
       b.onclick = function () {
         if (state.type === t.id) return;
         state.type = t.id;
@@ -1022,42 +1072,29 @@
     });
   }
 
-  function filterText(f) {
-    return f === 'sandbox' ? '沙盒内' : f === 'formal' ? '正式库' : '全部';
-  }
-
   function renderFilter() {
-    var s = sandboxList(state.type).length;
-    var f = formalLoaded(state.type) ? formalList(state.type).length : null;
-    filterLabelEl.textContent = filterText(state.filter);
     var opts = [
-      { id: 'all', label: '全部', num: f === null ? '…' : s + f },
-      { id: 'sandbox', label: '沙盒内', num: s },
-      { id: 'formal', label: '正式库', num: f === null ? '…' : f }
+      { id: 'all', label: '全部' },
+      { id: 'sandbox', label: '沙盒' },
+      { id: 'formal', label: '正式' }
     ];
-    filterMenuEl.innerHTML = '';
+    segFilterEl.innerHTML = '';
     opts.forEach(function (o) {
-      var b = EV.el('button', 'opt' + (state.filter === o.id ? ' on' : ''));
+      var b = EV.el('button', state.filter === o.id ? 'on' : '', o.label);
       b.type = 'button';
-      var tick = EV.el('span', 'tick');
-      tick.innerHTML = EV.icon('check', 13);
-      b.appendChild(tick);
-      b.appendChild(EV.el('span', null, o.label));
-      b.appendChild(EV.el('span', 'num', String(o.num)));
       b.onclick = function () {
         state.filter = o.id;
-        filterEl.classList.remove('open');
         if (o.id !== 'sandbox') loadFormal(state.type);
         renderList();
       };
-      filterMenuEl.appendChild(b);
+      segFilterEl.appendChild(b);
     });
   }
 
   function currentItems() {
     var t = state.type;
     var sandbox = sandboxList(t).map(function (w) {
-      return { kind: 'sandbox', type: t, name: w.name, workplace_id: w.workplace_id, status: w.status };
+      return { kind: 'sandbox', type: t, name: w.name, workplace_id: w.workplace_id, status: w.status, description: w.description };
     });
     var formal = formalList(t).map(function (w) {
       return { kind: 'formal', type: t, name: w.name, desc: w.desc, enabled: w.enabled };
@@ -1067,32 +1104,99 @@
     return sandbox.concat(formal);
   }
 
+  // 与 js/graph.js 的 BUILTIN_GRAPHS 保持一致：随包分发，不可删除
+  function isBuiltinGraphName(name) {
+    return name === 'default' || name === 'skill_eval';
+  }
+
+  function canDeleteItem(item) {
+    if (item.kind === 'sandbox') return true;
+    if (item.type === 'graph' && isBuiltinGraphName(item.name)) return false;
+    if (item.type === 'agentloop' && item.is_default) return false;
+    return true;
+  }
+
+  function deleteConfirmText(item) {
+    if (item.kind === 'sandbox') return '将彻底删除沙盒「' + item.name + '」的工作区文件，不可恢复。';
+    if (item.type === 'skill') return '将删除已安装技能「' + item.name + '」的整个目录。';
+    if (item.type === 'mcp') return '将删除 MCP「' + item.name + '」的配置，并清理本地源码（若有）。';
+    if (item.type === 'sensor') return '将删除 Sensor「' + item.name + '」的配置与代码文件。';
+    if (item.type === 'graph') return '将删除 Graph「' + item.name + '」的整个目录。';
+    if (item.type === 'agentloop') return '将删除 AgentLoop「' + item.name + '」的 YAML 文件。';
+    return '确定删除「' + item.name + '」？';
+  }
+
+  async function refreshAfterDelete(item) {
+    if (item.kind === 'sandbox') {
+      await loadSandboxes(item.type);
+    } else {
+      delete state.formal[item.type];
+      state.formalLoading[item.type] = false;
+      await loadFormal(item.type);
+    }
+    if (state.type === item.type) renderList();
+  }
+
+  async function deleteItem(item) {
+    var ok = await EV.confirm({
+      title: '删除「' + item.name + '」',
+      message: deleteConfirmText(item),
+      okLabel: '删除',
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      if (item.kind === 'sandbox') {
+        await EV.api.del(
+          '/api/evolve/workplace/' + encodeURIComponent(item.workplace_id) +
+          '?type=' + encodeURIComponent(item.type)
+        );
+      } else if (item.type === 'skill') {
+        await EV.api.post('/api/tools/skills/uninstall', { data: { name: item.name } });
+      } else if (item.type === 'mcp') {
+        await EV.api.post('/api/tools/mcp/uninstall', { data: { name: item.name } });
+      } else if (item.type === 'sensor') {
+        await EV.api.post('/api/tools/market/sensors/uninstall', { data: { name: item.name } });
+      } else if (item.type === 'graph') {
+        await EV.api.post('/api/tools/market/graphs/uninstall', { data: { name: item.name } });
+      } else if (item.type === 'agentloop') {
+        await EV.api.del('/api/paradigms/' + encodeURIComponent(item.name));
+      }
+      EV.toast('已删除「' + item.name + '」');
+      await refreshAfterDelete(item);
+    } catch (e) {
+      EV.toast('删除失败：' + e.message, true);
+    }
+  }
+
   function buildCard(item) {
-    var t = metaOf(state.type);
     var card = EV.el('div', 'pcard');
     card.tabIndex = 0;
-    var top = EV.el('div', 'pcard-top');
-    var ico = EV.el('span', 'pcard-ico');
-    ico.innerHTML = EV.icon(t.icon, 16);
-    top.appendChild(ico);
-    top.appendChild(EV.el('span', 'chip' + (item.kind === 'sandbox' ? ' warn' : ' mute'), item.kind === 'sandbox' ? '加工中' : '正式库'));
-    card.appendChild(top);
-    card.appendChild(EV.el('div', 'pname', item.name));
-    card.appendChild(EV.el('div', 'pdesc', item.kind === 'sandbox'
-      ? '沙盒工作区，完成评测后可合并回正式库。'
-      : (item.desc || (t.label + ' 正式库条目'))));
-    var foot = EV.el('div', 'pcard-foot');
-    foot.appendChild(EV.el('span', 'dot' + (item.kind === 'formal' ? ' mute' : '')));
-    foot.appendChild(item.kind === 'sandbox'
-      ? EV.el('span', 'mono', item.workplace_id || '')
-      : EV.el('span', null, item.enabled === false ? '已安装 · 未启用' : '已安装'));
-    var go = EV.el('span', 'go');
-    go.appendChild(document.createTextNode(item.kind === 'sandbox' ? '进入' : '查看'));
-    go.insertAdjacentHTML('beforeend', EV.icon('chevron', 12));
-    foot.appendChild(go);
-    card.appendChild(foot);
+    var head = EV.el('div', 'pcard-head');
+    head.appendChild(EV.el('span', 'pname', item.name));
+    if (item.kind === 'sandbox') {
+      head.appendChild(EV.el('span', 'chip warn', '加工中'));
+    } else if (item.enabled === false) {
+      head.appendChild(EV.el('span', 'chip mute', '未启用'));
+    }
+    card.appendChild(head);
+    var desc = item.kind === 'sandbox' ? (item.description || '') : (item.desc || '');
+    if (desc) card.appendChild(EV.el('div', 'pdesc', desc));
+    if (canDeleteItem(item)) {
+      card.classList.add('has-del');
+      var del = EV.el('button', 'pcard-del');
+      del.type = 'button';
+      del.title = '删除';
+      del.innerHTML = EV.icon('trash', 14);
+      del.onclick = function (e) {
+        e.stopPropagation();
+        deleteItem(item);
+      };
+      card.appendChild(del);
+    }
     card.onclick = function () { openDetail(item); };
     card.onkeydown = function (e) {
+      if (e.target !== card) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(item); }
     };
     return card;
@@ -1107,7 +1211,7 @@
       var li = EV.el('span');
       li.innerHTML = EV.icon(t.icon, 34);
       loading.appendChild(li);
-      loading.appendChild(EV.el('div', 'sub', '正在读取' + t.label + '…'));
+      loading.appendChild(EV.el('div', 'big', '读取中…'));
       loading.style.minHeight = '300px';
       wsBodyEl.appendChild(loading);
       return;
@@ -1117,11 +1221,9 @@
       var ei = EV.el('span');
       ei.innerHTML = EV.icon(t.icon, 34);
       empty.appendChild(ei);
-      empty.appendChild(EV.el('div', 'big', state.filter === 'formal' ? '正式库里还没有' + t.label
-        : state.filter === 'sandbox' ? '没有加工中的' + t.label + '沙盒' : '这里还没有内容'));
-      empty.appendChild(EV.el('div', 'sub', state.filter === 'formal'
-        ? '已安装的条目会出现在这里，也可以让 Agent 先在沙盒中构建。'
-        : '让 Agent 在进化工厂中启动一次构建，沙盒会出现在这里。'));
+      empty.appendChild(EV.el('div', 'big', state.filter === 'formal' ? '暂无' + t.label
+        : state.filter === 'sandbox' ? '暂无加工中的' + t.label
+          : '暂无' + t.label));
       empty.style.minHeight = '320px';
       wsBodyEl.appendChild(empty);
       return;
@@ -1134,7 +1236,6 @@
   function renderList() {
     var t = metaOf(state.type);
     wsTitleEl.textContent = t.label;
-    wsDescEl.textContent = t.desc;
     renderRail();
     renderFilter();
     renderGrid();
@@ -1145,24 +1246,17 @@
     var wrap = EV.el('div', 'scroll');
     var pad = EV.el('div', 'pad');
     var card = EV.el('div', 'card');
-    var head = EV.el('div', 'card-head');
-    head.appendChild(EV.el('div', 'card-title', '简介'));
-    head.appendChild(EV.el('span', 'chip mute', '正式库'));
-    card.appendChild(head);
-    var desc = EV.el('div', 'hint', item.desc || '该条目已安装，可直接被 Agent 调用。');
-    desc.style.padding = '0';
-    card.appendChild(desc);
-    pad.appendChild(card);
-
-    var src = EV.el('div', 'card');
-    var srcHead = EV.el('div', 'card-head');
-    srcHead.appendChild(EV.el('div', 'card-title', '来源'));
-    src.appendChild(srcHead);
+    if (item.desc) {
+      var desc = EV.el('div', 'hint', item.desc);
+      desc.style.padding = '0';
+      card.appendChild(desc);
+    }
     var row = EV.el('div', 'row');
-    row.appendChild(EV.el('span', 'chip mute', '已安装'));
+    row.style.marginTop = item.desc ? '10px' : '0';
     row.appendChild(EV.el('span', 'mono', item.name));
-    src.appendChild(row);
-    pad.appendChild(src);
+    if (item.enabled === false) row.appendChild(EV.el('span', 'chip mute', '未启用'));
+    card.appendChild(row);
+    pad.appendChild(card);
 
     wrap.appendChild(pad);
     stageEl.appendChild(wrap);
@@ -1223,8 +1317,8 @@
       if (item.type === 'skill' || item.type === 'mcp' || item.type === 'sensor') {
         titleActionsEl.appendChild(revealButton(item));
       }
-    } else {
-      detailMetaEl.appendChild(EV.el('span', 'chip mute', '正式库'));
+    } else if (item.enabled === false) {
+      detailMetaEl.appendChild(EV.el('span', 'chip mute', '未启用'));
     }
     stageEl.innerHTML = '';
 
@@ -1280,20 +1374,12 @@
   }
 
   /* ---------------- 交互 ---------------- */
-  filterBtnEl.onclick = function (e) {
-    e.stopPropagation();
-    var open = filterEl.classList.toggle('open');
-    if (open && !formalLoaded(state.type)) loadFormal(state.type);
-  };
-  document.addEventListener('click', function () { filterEl.classList.remove('open'); });
-  filterMenuEl.addEventListener('click', function (e) { e.stopPropagation(); });
   document.getElementById('detailBack').onclick = backToList;
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && state.detail) backToList();
   });
 
   /* ---------------- 启动 ---------------- */
-  document.getElementById('filterChev').innerHTML = EV.icon('chevronDown', 13);
   document.getElementById('detailBack').innerHTML = EV.icon('back', 14) + '返回';
   renderList();
   Promise.all(TYPES.map(function (t) { return loadSandboxes(t.id); })).then(function () {

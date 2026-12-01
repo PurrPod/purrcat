@@ -8,26 +8,28 @@
   var EV = window.EV;
 
   var HOOK_META = [
-    { key: 'on_build_system_prompt', color: '#FFD27D', label: '构建系统提示词时' },
-    { key: 'on_input_received', color: '#F0A868', label: '收到输入时' },
-    { key: 'on_loop_start', color: '#7FB8E6', label: '循环开始时' },
-    { key: 'on_loop_epoch', color: '#8CC98F', label: '每轮循环迭代时' },
-    { key: 'on_loop_end', color: '#E8909A', label: '循环结束时' },
-    { key: 'on_tool_calling', color: '#B597E0', label: '工具调用时' }
+    { key: 'on_build_system_prompt', color: '#FFD27D', label: '构建系统提示词时', desc: '系统提示词生成后，可注入内容、文件或技能。' },
+    { key: 'on_input_received', color: '#F0A868', label: '收到输入时', desc: '用户消息进入时，检查关键词或补充上下文。' },
+    { key: 'on_loop_start', color: '#7FB8E6', label: '循环开始时', desc: '单次任务循环开始时执行一次。' },
+    { key: 'on_loop_epoch', color: '#8CC98F', label: '每轮循环迭代时', desc: '每轮模型迭代前执行，可按轮次延迟或间隔触发。' },
+    { key: 'on_loop_end', color: '#E8909A', label: '循环结束时', desc: '判断本轮能否结束，或把失败原因打回循环。' },
+    { key: 'on_tool_calling', color: '#B597E0', label: '工具调用时', desc: '模型请求工具时检查调用或注入提示。' }
   ];
   var HOOK_KEYS = HOOK_META.map(function (h) { return h.key; });
   var HOOK_KEY_SET = {};
   HOOK_KEYS.forEach(function (k) { HOOK_KEY_SET[k] = true; });
 
+
+
   var ACTION_TYPES = [
-    { type: 'injection', label: '提示注入' },
-    { type: 'search', label: '搜索' },
-    { type: 'file_operation', label: '文件操作' },
-    { type: 'skill_info', label: '技能注入' },
-    { type: 'tool_use_check', label: '工具使用检查' },
-    { type: 'keyword_check', label: 'in检查（关键词检查）', onlyHook: 'on_input_received' },
-    { type: 'command_run', label: '命令执行' },
-    { type: 'command_on', label: '命令执行（旧版 command_on）' }
+    { type: 'injection', label: '提示注入', hint: '把一段文本注入上下文' },
+    { type: 'search', label: '搜索', hint: '检索技能、记忆或网络，把结果注入上下文' },
+    { type: 'file_operation', label: '文件操作', hint: '读取、写入、追加或删除文件' },
+    { type: 'skill_info', label: '技能注入', hint: '把选中的技能说明注入上下文' },
+    { type: 'tool_use_check', label: '工具使用检查', hint: '检查本轮是否按约定调用了工具' },
+    { type: 'keyword_check', label: '关键词检查', hint: '输入命中关键词时注入提示', onlyHook: 'on_input_received' },
+    { type: 'command_run', label: '命令执行', hint: '执行 shell 命令，可回传输出' },
+    { type: 'command_on', label: '命令执行（旧版）', hint: '旧版字段，仅用于编辑既有配置', legacy: true }
   ];
   function actionLabel(type) {
     for (var i = 0; i < ACTION_TYPES.length; i++) if (ACTION_TYPES[i].type === type) return ACTION_TYPES[i].label;
@@ -40,36 +42,36 @@
     ],
     // 搜索：用 query 调 Search 工具检索能力/记忆/网络，把结果注入给 Agent
     search: [
-      { key: 'query', label: '搜索内容 query', kind: 'text', ph: '可用 @USERQUERY 等 @引用 拼进搜索内容' },
-      { key: 'route', label: '搜索路由 route（留空=local）', kind: 'select', options: ['local', 'skill', 'mcp', 'memory', 'web', 'all'] },
-      { key: 'limit', label: '每条路由返回条数 limit（默认 5）', kind: 'number', ph: '1–15' },
-      { key: 'min_score', label: '置信度阈值 min_score（默认 0.30）', kind: 'number', ph: '0–1；所有路由生效' }
+      { key: 'query', label: '搜索内容', kind: 'text', ph: '可用 @USERQUERY 等 @引用 拼进搜索内容' },
+      { key: 'route', label: '搜索路由', kind: 'select', options: ['local', 'skill', 'mcp', 'memory', 'web', 'all'] },
+      { key: 'limit', label: '返回条数', kind: 'number', ph: '默认 5（1–15）' },
+      { key: 'min_score', label: '置信度阈值', kind: 'number', ph: '默认 0.30（0–1）' }
     ],
     file_operation: [
       { key: 'action', label: '操作', kind: 'select', options: ['read', 'exist_check', 'write_in', 'add_in', 'delete'] },
       { key: 'path', label: '路径', kind: 'text', ph: '例如 @RULES / @SYS（系统信息）/ agent_vm/xxx.txt（此处不展开，按路径读取）' },
       { key: 'content', label: '写入内容', kind: 'textarea', ph: 'write_in / add_in 时写入的内容', when: { key: 'action', in: ['write_in', 'add_in'] } },
-      { key: 'failed_prompt', label: '失败提示 failed_prompt', kind: 'text' }
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
     ],
     skill_info: [
-      { key: 'failed_prompt', label: '失败提示 failed_prompt', kind: 'text' }
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
     ],
     tool_use_check: [
-      { key: 'name', label: '工具名 name', kind: 'text', ph: '例如 Memo' },
-      { key: 'successed_prompt', label: '成功提示 successed_prompt', kind: 'text' },
-      { key: 'failed_prompt', label: '失败提示 failed_prompt', kind: 'text' }
+      { key: 'name', label: '工具名', kind: 'text', ph: '例如 Memo' },
+      { key: 'successed_prompt', label: '成功提示', kind: 'text' },
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
     ],
     command_run: [
       { key: 'command', label: '命令', kind: 'text', ph: '要执行的 shell 命令' },
-      { key: 'return_log', label: '回传输出 return_log', kind: 'bool' },
-      { key: 'failed_prompt', label: '失败提示 failed_prompt', kind: 'text' }
+      { key: 'return_log', label: '回传输出', kind: 'bool' },
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
     ],
     // in检查：仅「收到输入时」可用（此时送入钩子的消息恒为 type=user）
     keyword_check: [
       { key: 'keyword', label: '关键词', kind: 'text', ph: '要检查的关键词' },
-      { key: 'type', label: '消息类型 type', kind: 'text', ph: '只检查该类型；本钩子收到的恒为 user，留空即不限' },
-      { key: 'successed_prompt', label: '成功提示 successed_prompt', kind: 'text', ph: '命中时注入（可有可无，但建议写清该怎么做）' },
-      { key: 'failed_prompt', label: '失败提示 failed_prompt', kind: 'text', ph: '未命中时注入；本 Hook 上的检查不拦不挡，提示词就是它唯一的产出，不写等于白写' }
+      { key: 'type', label: '消息类型', kind: 'text', ph: '本钩子收到的恒为 user，留空即不限' },
+      { key: 'successed_prompt', label: '成功提示', kind: 'text', ph: '命中时注入' },
+      { key: 'failed_prompt', label: '失败提示', kind: 'text', ph: '未命中时注入；不写则没有产出' }
     ]
   };
   FIELD_SCHEMA.command_on = FIELD_SCHEMA.command_run;
@@ -91,6 +93,9 @@
     rootMeta: {},
     hooks: emptyHooks(),
     extraHooks: {},
+    loading: false,
+    view: null,
+    modelNames: null,
     baseline: '',
     dirty: false,
     workplaces: [],                                // 沙盒内（AgentLoop 工厂加工中的产物）
@@ -109,6 +114,7 @@
   ];
 
   var sideBodyEl, toolbarEl, bodyEl;
+  var activeEditorRefresh = null;   // 动作编辑弹窗打开时，用于重建弹窗内表单
 
   function emptyHooks() {
     var h = {};
@@ -152,6 +158,7 @@
     state.rootMeta = {};
     state.extraHooks = {};
     state.hooks = emptyHooks();
+    state.view = null;
     Object.keys(data).forEach(function (k) {
       if (k === 'hooks') return;
       state.rootMeta[k] = data[k];
@@ -195,6 +202,8 @@
       });
       if (!ok) return;
     }
+    state.loading = true;
+    renderMain();
     try {
       var data = await EV.api.get('/api/paradigms/' + encodeURIComponent(name));
       applyDoc(data && data.data);
@@ -202,11 +211,12 @@
       state.sandboxCtx = null;
       state.baseline = JSON.stringify(buildDoc());
       state.dirty = false;
-      renderSide();
-      renderMain();
     } catch (e) {
       EV.toast('加载失败：' + e.message, true);
     }
+    state.loading = false;
+    renderSide();
+    renderMain();
   }
 
   // 打开沙盒内 AgentLoop 产物：载入范式编辑器（可编辑，保存回写沙盒 <name>.yaml）
@@ -219,6 +229,8 @@
       });
       if (!ok) return;
     }
+    state.loading = true;
+    renderMain();
     try {
       var q = EV.qs({ workplace_id: wp.workplace_id, name: wp.name });
       var data = await EV.api.get('/api/evolve/paradigm' + q);
@@ -227,12 +239,13 @@
       state.sandboxCtx = { workplace_id: wp.workplace_id, name: wp.name };
       state.baseline = JSON.stringify(buildDoc());
       state.dirty = false;
-      renderSide();
-      renderMain();
       EV.toast('已载入沙盒产物 ' + wp.name + '.yaml');
     } catch (e) {
       EV.toast('载入沙盒产物失败：' + e.message, true);
     }
+    state.loading = false;
+    renderSide();
+    renderMain();
   }
 
   async function save() {
@@ -358,7 +371,7 @@
 
   function renderSandboxList(body) {
     if (!state.workplaces.length) {
-      body.appendChild(EV.el('div', 'hint', '沙盒内暂无正在加工的 AgentLoop 产物。'));
+      body.appendChild(EV.el('div', 'hint', '暂无 AgentLoop 沙盒'));
       return;
     }
     state.workplaces.forEach(function (wp) {
@@ -368,7 +381,6 @@
       nm.innerHTML = EV.icon('loop', 14);
       nm.appendChild(EV.el('span', 'nm', wp.name));
       item.appendChild(nm);
-      item.appendChild(EV.el('div', 'item-sub', '沙盒 ' + wp.workplace_id));
       var x = EV.el('button', 'item-x');
       x.title = '清理沙盒';
       x.innerHTML = EV.icon('trash', 14);
@@ -404,7 +416,6 @@
       nm.appendChild(EV.el('span', 'nm', f.name));
       if (f.is_default) nm.appendChild(EV.el('span', 'chip', '默认'));
       item.appendChild(nm);
-      item.appendChild(EV.el('div', 'item-sub', '~/.purrcat/paradigms/' + f.name + '.yaml'));
       if (!f.is_default) {
         var x = EV.el('button', 'item-x');
         x.title = '删除 ' + f.name;
@@ -428,14 +439,6 @@
     refsBtn.title = '特殊引用说明：查看 @RULES / @SOUL / @MEMORY / @SYS / @USERQUERY 等特殊引用的展开状况';
     refsBtn.onclick = showRefsModal;
     toolbarEl.appendChild(refsBtn);
-
-    var vizBtn = EV.el('button', 'btn');
-    vizBtn.innerHTML = EV.icon('graph', 14);
-    vizBtn.appendChild(EV.el('span', null, '可视化'));
-    vizBtn.title = '查看当前编排的循环信息流转图';
-    vizBtn.disabled = !state.activeName;
-    vizBtn.onclick = openVisualize;
-    toolbarEl.appendChild(vizBtn);
 
     // 恢复默认：仅默认 PARADIGM.yaml 页面可见
     if (!state.sandboxCtx && state.activeName && state.activeName === state.defaultName) {
@@ -488,7 +491,7 @@
         });
       }
       sel.value = val === undefined || val === null ? '' : String(val);
-      sel.onchange = function () { commitField(action, def.key, sel.value); renderBody(); };
+      sel.onchange = function () { commitField(action, def.key, sel.value); refreshEditor(); };
       return sel;
     }
     if (def.kind === 'textarea') {
@@ -536,7 +539,7 @@
       var key = timingOn ? 'delay' : 'interval';
       if (cur !== undefined && cur !== null && cur !== '') cfg[key] = cur;
       touch();
-      renderBody();
+      refreshEditor();
     };
     row.appendChild(toggle);
     var num = EV.el('input', 'input');
@@ -588,7 +591,7 @@
     box.style.margin = '6px 0 0';
     box.style.background = 'transparent';
     box.style.borderStyle = 'dashed';
-    box.appendChild(EV.el('label', null, '参数约束 parameter_check'));
+    box.appendChild(EV.el('label', null, '参数约束'));
     box.appendChild(EV.el('div', 'desc', '任一项匹配即算使用该工具；一项内多个条件需同时满足。'));
 
     var items = Array.isArray(cfg.parameter_check) ? cfg.parameter_check.map(function (it) {
@@ -611,7 +614,7 @@
       var del = EV.el('button', 'ibtn danger');
       del.innerHTML = EV.icon('trash', 13);
       del.title = '删除该检查项';
-      del.onclick = function () { items.splice(idx, 1); commit(); renderBody(); };
+      del.onclick = function () { items.splice(idx, 1); commit(); refreshEditor(); };
       gh.appendChild(del);
       group.appendChild(gh);
 
@@ -638,7 +641,7 @@
         var rm = EV.el('button', 'ibtn danger');
         rm.innerHTML = EV.icon('x', 13);
         rm.title = '移除该条件';
-        rm.onclick = function () { delete item[k]; commit(); renderBody(); };
+        rm.onclick = function () { delete item[k]; commit(); refreshEditor(); };
         row.appendChild(ki); row.appendChild(vi); row.appendChild(rm);
         group.appendChild(row);
       });
@@ -651,7 +654,7 @@
         while (Object.prototype.hasOwnProperty.call(item, 'param' + n)) n++;
         item['param' + n] = '';
         commit();
-        renderBody();
+        refreshEditor();
       };
       group.appendChild(addCond);
       box.appendChild(group);
@@ -663,7 +666,7 @@
     addItem.onclick = function () {
       items.push({ param: '' });
       commit();
-      renderBody();
+      refreshEditor();
     };
     box.appendChild(addItem);
     return box;
@@ -675,7 +678,7 @@
     box.style.margin = '6px 0 0';
     box.style.background = 'transparent';
     box.style.borderStyle = 'dashed';
-    box.appendChild(EV.el('label', null, '技能选择 skills'));
+    box.appendChild(EV.el('label', null, '技能选择'));
 
     var selected = Array.isArray(cfg.skills) ? cfg.skills.map(String) : [];
     if (selected.length) {
@@ -691,7 +694,7 @@
           var next = selected.filter(function (s) { return s !== name; });
           if (next.length) cfg.skills = next; else delete cfg.skills;
           touch();
-          renderBody();
+          refreshEditor();
         };
         chips.appendChild(chip);
       });
@@ -774,7 +777,7 @@
             if (next.length) action.config.skills = next;
             else delete action.config.skills;
             touch();
-            renderBody();
+            refreshEditor();
             m.close();
           }
         }
@@ -798,6 +801,7 @@
       extra[k] = cfg[k];
     });
     var keys = Object.keys(extra);
+    if (!keys.length) return null;
     var details = EV.el('details');
     details.style.marginTop = '6px';
     var summary = EV.el('summary');
@@ -810,7 +814,7 @@
     var ta = EV.el('textarea', 'textarea mono');
     ta.rows = 4;
     ta.placeholder = 'JSON 文本（留空则清除这些字段）';
-    ta.value = keys.length ? JSON.stringify(extra, null, 2) : '';
+    ta.value = JSON.stringify(extra, null, 2);
     ta.onchange = function () {
       var parsed = null;
       if (ta.value.trim()) {
@@ -824,128 +828,98 @@
       });
       Object.keys(parsed || {}).forEach(function (k) { cfg[k] = parsed[k]; });
       touch();
-      renderBody();
     };
     details.appendChild(ta);
     return details;
   }
 
-  function renderActionCard(hookKey, action, index) {
-    var schema = FIELD_SCHEMA[action.type] || [];
-    var schemaKeys = {};
-    schema.forEach(function (f) { schemaKeys[f.key] = true; });
-    var allowTiming = hookKey === 'on_loop_epoch';
-    var allowExpect = hookKey === 'on_loop_end';
-    var isParamCheck = action.type === 'tool_use_check';
-    var isSkills = action.type === 'skill_info';
-    var special = {};
-    if (allowTiming) { special.delay = true; special.interval = true; }
-    if (allowExpect) special.expect = true;
-    if (isParamCheck) special.parameter_check = true;
-    if (isSkills) special.skills = true;
-
-    var card = EV.el('div', 'card');
-    var head = EV.el('div', 'card-head');
-    var dot = EV.el('span', 'chip');
-    dot.style.background = 'rgba(15,17,21,.08)';
-    dot.style.color = 'var(--ink-2)';
-    dot.textContent = '#' + (index + 1);
-    head.appendChild(dot);
-    head.appendChild(EV.el('span', 'card-title', actionLabel(action.type)));
-    var fill = EV.el('span');
-    fill.style.flex = '1';
-    head.appendChild(fill);
-    var del = EV.el('button', 'ibtn danger');
-    del.innerHTML = EV.icon('trash', 13);
-    del.title = '删除该动作';
-    del.onclick = function () {
-      var arr = state.hooks[hookKey];
-      var i = arr.indexOf(action);
-      if (i >= 0) arr.splice(i, 1);
-      touch();
-      renderBody();
-    };
-    head.appendChild(del);
-    card.appendChild(head);
-
-    if (allowTiming) card.appendChild(timingEditor(hookKey, action));
-
-    schema.filter(function (f) { return isVisible(f, action.config); }).forEach(function (f) {
-      card.appendChild(fieldRow(f.label, fieldControl(action, f)));
-    });
-
-    if (isSkills) card.appendChild(skillsEditor(action));
-    if (isParamCheck) card.appendChild(paramCheckEditor(action));
-    if (allowExpect) card.appendChild(expectEditor(action));
-
-    card.appendChild(extraFieldsEditor(action, schemaKeys, special));
-    return card;
+  // 动作行只展示「类型 + 关键参数摘要」，完整配置收进点击后的小弹窗
+  function actionSummary(action) {
+    var c = action.config || {};
+    function one(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+    if (action.type === 'injection') return one(c.content);
+    if (action.type === 'search') return [one(c.query), one(c.route)].filter(Boolean).join(' · ');
+    if (action.type === 'file_operation') return [one(c.action), one(c.path)].filter(Boolean).join(' · ');
+    if (action.type === 'skill_info') return Array.isArray(c.skills) ? c.skills.join('、') : one(c.failed_prompt);
+    if (action.type === 'tool_use_check') return one(c.name);
+    if (action.type === 'keyword_check') return one(c.keyword);
+    if (action.type === 'command_run' || action.type === 'command_on') return one(c.command);
+    return '';
   }
 
-  function renderHookCard(meta, hooks, loose) {
-    var card = EV.el('div', 'card');
-    var head = EV.el('div', 'card-head');
-    var dot = EV.el('span');
-    dot.style.width = '9px';
-    dot.style.height = '9px';
-    dot.style.borderRadius = '999px';
-    dot.style.background = meta.color;
-    dot.style.flex = 'none';
-    head.appendChild(dot);
-    head.appendChild(EV.el('span', 'card-title', meta.label));
-    head.appendChild(EV.el('span', 'chip mute', meta.key));
-    var fill = EV.el('span');
-    fill.style.flex = '1';
-    head.appendChild(fill);
+  function refreshEditor() {
+    renderBody();
+    if (activeEditorRefresh) activeEditorRefresh();
+  }
 
-    if (!loose) {
-      var add = EV.el('button', 'btn sm');
-      add.innerHTML = EV.icon('plus', 13);
-      add.appendChild(EV.el('span', null, '添加动作'));
-      add.onclick = function () { openAddAction(meta.key); };
-      head.appendChild(add);
-    }
-    card.appendChild(head);
+  function openActionEditor(hookKey, action, index) {
+    var wrap = EV.el('div');
 
-    if (!loose && meta.key === 'on_input_received') {
-      card.appendChild(EV.el('div', 'hint',
-        '本 Hook 只在收到 type=user 的输入时触发；用 @USERQUERY 引用本次收到的那批 type=user 输入（多条按换行拼接）。'
-        + '钩子自身的注入（workflow_hint）、循环打回提示等系统消息不会触发它。'
-        + '注意：本 Hook 上的检查不拦不挡、不影响循环能否结束，只把提示词注入给模型——两个提示词都留空就等于什么都没做。'));
+    function paint() {
+      wrap.innerHTML = '';
+      var schema = FIELD_SCHEMA[action.type] || [];
+      var schemaKeys = {};
+      schema.forEach(function (f) { schemaKeys[f.key] = true; });
+      var special = {};
+      if (hookKey === 'on_loop_epoch') { special.delay = true; special.interval = true; }
+      if (hookKey === 'on_loop_end') special.expect = true;
+      if (action.type === 'tool_use_check') special.parameter_check = true;
+      if (action.type === 'skill_info') special.skills = true;
+
+      if (hookKey === 'on_loop_epoch') wrap.appendChild(timingEditor(hookKey, action));
+      schema.filter(function (f) { return isVisible(f, action.config); }).forEach(function (f) {
+        wrap.appendChild(fieldRow(f.label, fieldControl(action, f)));
+      });
+      if (action.type === 'skill_info') wrap.appendChild(skillsEditor(action));
+      if (action.type === 'tool_use_check') wrap.appendChild(paramCheckEditor(action));
+      if (hookKey === 'on_loop_end') wrap.appendChild(expectEditor(action));
+      var extra = extraFieldsEditor(action, schemaKeys, special);
+      if (extra) wrap.appendChild(extra);
     }
 
-    if (hooks.length === 0) {
-      card.appendChild(EV.el('div', 'hint', loose ? '（无）' : '暂无动作，点击右上角「添加动作」。'));
-      return card;
-    }
-    hooks.forEach(function (a, i) {
-      if (loose) {
-        var row = EV.el('div', 'item-sub');
-        row.style.marginTop = '4px';
-        row.textContent = '• ' + actionLabel(a.type);
-        card.appendChild(row);
-      } else {
-        card.appendChild(renderActionCard(meta.key, a, i));
+    activeEditorRefresh = paint;
+    paint();
+    return EV.modal({
+      title: actionLabel(action.type) + ' · 第 ' + (index + 1) + ' 个动作',
+      width: '580px',
+      node: wrap,
+      actions: [
+        {
+          label: '删除', kind: 'danger',
+          onClick: function (m) {
+            var arr = state.hooks[hookKey] || [];
+            var i = arr.indexOf(action);
+            if (i >= 0) arr.splice(i, 1);
+            touch();
+            m.close();
+          }
+        },
+        { label: '完成', kind: 'primary', onClick: function (m) { m.close(); } }
+      ],
+      onClose: function () {
+        activeEditorRefresh = null;
+        renderBody();
       }
     });
-    return card;
   }
 
   function openAddAction(hookKey) {
     var wrap = EV.el('div');
     ACTION_TYPES.filter(function (at) {
-      // onlyHook：专属动作只在指定钩子下可选
+      // legacy 仅用于编辑既有配置，不再作为新增入口；onlyHook 限定专属动作
+      if (at.legacy) return false;
       return !at.onlyHook || at.onlyHook === hookKey;
     }).forEach(function (at) {
       var row = EV.el('div', 'item');
-      var nm = EV.el('div', 'item-name', at.label);
-      row.appendChild(nm);
-      row.appendChild(EV.el('div', 'item-sub', at.type));
+      row.appendChild(EV.el('div', 'item-name', at.label));
+      if (at.hint) row.appendChild(EV.el('div', 'item-sub', at.hint));
       row.onclick = function () {
-        state.hooks[hookKey].push({ id: makeActionId(hookKey), type: at.type, config: {} });
+        var action = { id: makeActionId(hookKey), type: at.type, config: {} };
+        state.hooks[hookKey].push(action);
         touch();
         renderBody();
         h.close();
+        openActionEditor(hookKey, action, state.hooks[hookKey].length - 1);
       };
       wrap.appendChild(row);
     });
@@ -956,30 +930,283 @@
     return key;
   }
 
+  /* ---------------- 渲染：循环设置卡片 ---------------- */
+  function metaEnableList() {
+    var raw = state.rootMeta.enable;
+    var list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+    var out = [];
+    ['main', 'worker'].forEach(function (v) {
+      if (list.indexOf(v) >= 0) out.push(v);
+    });
+    return out.length ? out : ['main'];
+  }
+
+  function ensureModelNames() {
+    if (state.modelNames) return Promise.resolve(state.modelNames);
+    return EV.api.get('/api/config/model').then(function (cfg) {
+      var names = Object.keys((cfg && cfg.task) || {});
+      if (!names.length) names = Object.keys((cfg && cfg.main) || {});
+      state.modelNames = names;
+      return names;
+    }).catch(function () {
+      state.modelNames = [];
+      return [];
+    });
+  }
+
+  function renderMetaCard() {
+    var card = EV.el('div', 'meta-card');
+
+    // 模型：model.json 的 task 段（为空时退回 main 段）
+    var modelRow = EV.el('div', 'meta-row');
+    modelRow.appendChild(EV.el('label', null, '模型'));
+    var modelSel = EV.el('select', 'select');
+    function fillModels() {
+      var current = String(state.rootMeta.model || '');
+      var names = state.modelNames || [];
+      modelSel.innerHTML = '';
+      var def = EV.el('option', null, '默认模型');
+      def.value = '';
+      modelSel.appendChild(def);
+      names.forEach(function (n) {
+        var o = EV.el('option', null, n);
+        o.value = n;
+        modelSel.appendChild(o);
+      });
+      if (current && names.indexOf(current) < 0) {
+        var cur = EV.el('option', null, current + '（当前）');
+        cur.value = current;
+        modelSel.appendChild(cur);
+      }
+      modelSel.value = current;
+    }
+    fillModels();
+    if (state.modelNames === null) {
+      ensureModelNames().then(function () { if (modelSel.isConnected) fillModels(); });
+    }
+    modelSel.onchange = function () {
+      if (modelSel.value) state.rootMeta.model = modelSel.value;
+      else delete state.rootMeta.model;
+      touch();
+    };
+    modelRow.appendChild(modelSel);
+    card.appendChild(modelRow);
+
+    // 启用：main / worker 多选，至少保留一项
+    var enableRow = EV.el('div', 'meta-row meta-field');
+    enableRow.appendChild(EV.el('label', null, '启用'));
+    var selected = metaEnableList();
+    var trigger = EV.el('button', 'meta-select');
+    var labelSpan = EV.el('span', null, '');
+    trigger.appendChild(labelSpan);
+    trigger.appendChild(EV.el('span', 'caret', '▾'));
+    var pop = EV.el('div', 'meta-pop');
+    var boxes = [];
+    function syncEnableUi() {
+      labelSpan.textContent = selected.join(' · ');
+      boxes.forEach(function (cb) {
+        cb.checked = selected.indexOf(cb.getAttribute('data-mode')) >= 0;
+      });
+    }
+    function commitEnable() {
+      state.rootMeta.enable = selected.slice();
+      touch();
+      syncEnableUi();
+    }
+    ['main', 'worker'].forEach(function (mode) {
+      var opt = EV.el('label', 'meta-opt');
+      var cb = EV.el('input');
+      cb.type = 'checkbox';
+      cb.setAttribute('data-mode', mode);
+      cb.onchange = function () {
+        if (cb.checked) {
+          if (selected.indexOf(mode) < 0) selected.push(mode);
+        } else {
+          if (selected.length === 1) { cb.checked = true; return; }
+          selected = selected.filter(function (v) { return v !== mode; });
+        }
+        commitEnable();
+      };
+      opt.appendChild(cb);
+      opt.appendChild(EV.el('span', null, mode === 'main' ? 'main · 聊天' : 'worker · 后台'));
+      pop.appendChild(opt);
+      boxes.push(cb);
+    });
+    syncEnableUi();
+    function closePop() {
+      pop.classList.remove('open');
+      document.removeEventListener('mousedown', onDoc, true);
+    }
+    function onDoc(e) {
+      if (!pop.contains(e.target) && !trigger.contains(e.target)) closePop();
+    }
+    trigger.onclick = function (e) {
+      e.stopPropagation();
+      if (pop.classList.contains('open')) { closePop(); return; }
+      pop.classList.add('open');
+      document.addEventListener('mousedown', onDoc, true);
+    };
+    enableRow.appendChild(trigger);
+    enableRow.appendChild(pop);
+    card.appendChild(enableRow);
+
+    // 描述：卡片与列表共用同一个顶层 description
+    var descRow = EV.el('div', 'meta-row');
+    descRow.appendChild(EV.el('label', null, '描述'));
+    var desc = EV.el('textarea', 'textarea');
+    desc.value = state.rootMeta.description || '';
+    desc.placeholder = '一句话说明这个循环做什么';
+    desc.onchange = function () {
+      var text = desc.value.trim();
+      if (text) state.rootMeta.description = text;
+      else delete state.rootMeta.description;
+      touch();
+    };
+    descRow.appendChild(desc);
+    card.appendChild(descRow);
+
+    return card;
+  }
+
   /* ---------------- 渲染：主体 ---------------- */
   function renderBody() {
     bodyEl.innerHTML = '';
+    if (state.loading) {
+      var loading = EV.el('div', 'center');
+      loading.innerHTML = EV.icon('loop', 36);
+      loading.appendChild(EV.el('div', 'big', '读取中…'));
+      bodyEl.appendChild(loading);
+      return;
+    }
     if (!state.activeName) {
       var c = EV.el('div', 'center');
       c.innerHTML = EV.icon('loop', 36);
-      c.appendChild(EV.el('div', 'big', '请从列表选择一个 paradigm'));
-      c.appendChild(EV.el('div', 'sub', 'paradigm 定义了 Agent 主循环在各 Hook 上的动作编排（提示注入、文件操作、技能注入、记忆注入、工具检查、命令执行）。'));
+      c.appendChild(EV.el('div', 'big', '选择一个 AgentLoop'));
       bodyEl.appendChild(c);
       return;
     }
-    var sc = EV.el('div', 'scroll pad');
+    var box = EV.el('div', 'flowchart');
+    var canvas = EV.el('div', 'viz-world');
+    var svg = sEl('svg', { 'class': 'viz-edges' });
+    canvas.appendChild(svg);
+    box.appendChild(canvas);
+    bodyEl.appendChild(box);
 
-    // 五个标准 Hook
-    HOOK_KEYS.forEach(function (k) {
-      var meta = null;
-      HOOK_META.forEach(function (m) { if (m.key === k) meta = m; });
-      sc.appendChild(renderHookCard(meta, state.hooks[k] || [], false));
+    // 卡片先进入 DOM 再量高度，连线锚点才能与实际渲染一致
+    var model = buildVizModel(function (n) {
+      var el = vizCardEl(n);
+      canvas.appendChild(el);
+      var fallback = n.kind === 'station' ? vizStationH(n.items.length) : VIZ.PLAIN_H;
+      var m = el.offsetHeight || 0;
+      n.h = m >= fallback * 0.6 ? m : fallback;
+      el.style.height = n.h + 'px';
+      return n.h;
     });
+    canvas.style.width = model.w + 'px';
+    canvas.style.height = model.h + 'px';
+    svg.setAttribute('width', model.w);
+    svg.setAttribute('height', model.h);
+    svg.setAttribute('viewBox', '0 0 ' + model.w + ' ' + model.h);
+    vizDrawEdges(svg, model);
+
+    // 可拖拽画布：平移/缩放状态跨重绘保留
+    var view = state.view || (state.view = { x: null, y: null, s: 1 });
+    var pct = EV.el('button', 'ibtn');
+    pct.style.width = 'auto';
+    pct.style.padding = '0 7px';
+    pct.style.fontSize = '11px';
+    pct.title = '恢复 100%';
+    pct.onclick = function () { setScale(1); };
+
+    function applyView() {
+      canvas.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')';
+      pct.textContent = Math.round(view.s * 100) + '%';
+    }
+    function centerView() {
+      var vw = box.clientWidth || 800;
+      view.x = Math.max(24, Math.round((vw - model.w * view.s) / 2));
+      view.y = 24;
+      applyView();
+    }
+    function setScale(s) {
+      view.s = Math.max(0.35, Math.min(1.6, s));
+      centerView();
+    }
+    function fitView() {
+      var vw = box.clientWidth || 800, vh = box.clientHeight || 600;
+      view.s = Math.max(0.35, Math.min(1, (vw - 48) / model.w, (vh - 48) / model.h));
+      view.x = Math.max(24, Math.round((vw - model.w * view.s) / 2));
+      view.y = Math.max(24, Math.round((vh - model.h * view.s) / 2));
+      applyView();
+    }
+    if (view.x === null || view.y === null) centerView(); else applyView();
+
+    var bar = EV.el('div', 'viz-bar');
+    var minus = EV.el('button', 'ibtn');
+    minus.innerHTML = EV.icon('zoomOut', 14);
+    minus.title = '缩小';
+    minus.onclick = function () { setScale(view.s / 1.2); };
+    var plus = EV.el('button', 'ibtn');
+    plus.innerHTML = EV.icon('zoomIn', 14);
+    plus.title = '放大';
+    plus.onclick = function () { setScale(view.s * 1.2); };
+    var fitBtn = EV.el('button', 'ibtn');
+    fitBtn.innerHTML = EV.icon('fit', 14);
+    fitBtn.title = '适应窗口';
+    fitBtn.onclick = fitView;
+    bar.appendChild(minus);
+    bar.appendChild(pct);
+    bar.appendChild(plus);
+    bar.appendChild(fitBtn);
+    box.appendChild(bar);
+    box.appendChild(renderMetaCard());
+
+    // 空白处、卡片空白处都可拖拽；动作行、按钮与设置卡片保留交互
+    var drag = null;
+    box.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      if (e.target.closest && e.target.closest('.viz-row, .viz-add, .viz-bar, .meta-card')) return;
+      drag = { sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
+      box.classList.add('drag');
+      try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      view.x = drag.ox + (e.clientX - drag.sx);
+      view.y = drag.oy + (e.clientY - drag.sy);
+      applyView();
+    });
+    function endDrag(e) {
+      if (!drag) return;
+      drag = null;
+      box.classList.remove('drag');
+      try { box.releasePointerCapture(e.pointerId); } catch (err) {}
+    }
+    box.addEventListener('pointerup', endDrag);
+    box.addEventListener('pointercancel', endDrag);
+    // 滚轮以指针位置为锚点缩放
+    box.addEventListener('wheel', function (e) {
+      if (e.target.closest && e.target.closest('.meta-card')) return;
+      e.preventDefault();
+      var r = box.getBoundingClientRect();
+      var mx = e.clientX - r.left, my = e.clientY - r.top;
+      var wx = (mx - view.x) / view.s, wy = (my - view.y) / view.s;
+      view.s = Math.max(0.35, Math.min(1.6, view.s * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      view.x = mx - wx * view.s;
+      view.y = my - wy * view.s;
+      applyView();
+    }, { passive: false });
 
     // 附加 Hook（原样保留）
     var extraKeys = Object.keys(state.extraHooks);
     if (extraKeys.length) {
       var ex = EV.el('div', 'card');
+      ex.style.position = 'absolute';
+      ex.style.left = '50%';
+      ex.style.top = (model.h + 16) + 'px';
+      ex.style.transform = 'translateX(-50%)';
+      ex.style.width = '560px';
+      ex.style.margin = '0';
       var exHead = EV.el('div', 'card-head');
       exHead.innerHTML = EV.icon('file', 15);
       exHead.appendChild(EV.el('span', 'card-title', '附加 Hook（非标准键，原样保留）'));
@@ -987,10 +1214,8 @@
       extraKeys.forEach(function (k) {
         ex.appendChild(EV.el('div', 'item-sub', k));
       });
-      sc.appendChild(ex);
+      canvas.appendChild(ex);
     }
-
-    bodyEl.appendChild(sc);
   }
 
   function renderMain() {
@@ -999,69 +1224,29 @@
   }
 
   /* ============================================================================
-   * 可视化：当前 paradigm 的「循环信息流转图」
-   *   对齐完整模式 AgentLoopEditor 的骨架图语义（无 ReactFlow / mermaid，全部手绘 SVG）：
+   * 循环编排图：paradigm 的信息流转骨架，直接作为 AgentLoop 编辑页主体。
    *     构建系统提示词 → 用户输入 → 收到输入时 → 循环开始 → 每轮循环迭代 ─┬─(有工具调用)→ 工具调用检查 ─┐
    *                                                                    └─(无工具调用)───────────────┴→ 循环结束检查
    *     循环结束检查 ─(失败)→ 回到「每轮循环迭代」；─(成功)→ 结束 → 回到「用户输入」
+   *   节点用 DOM 渲染（文字清晰、可点击），SVG 只画细灰连线。
    * ========================================================================== */
   var VIZ = {
-    CW: 268, HEAD_H: 32, ROW_H: 24, PLAIN_H: 52, GAP_V: 54, PAD: 26, X_LEFT: 210
+    CW: 280, HEAD_H: 34, ROW_H: 26, ROW_GAP: 2, BODY_PAD: 4,
+    EMPTY_H: 40, PLAIN_H: 48, GAP_V: 40, PAD: 32, X_LEFT: 168
   };
-  VIZ.X_RIGHT = VIZ.X_LEFT + 400;
-  VIZ.RAIL1 = VIZ.X_LEFT - 62;    // 内轨：结束检查(失败) → 每轮循环迭代
-  VIZ.RAIL2 = VIZ.X_LEFT - 124;   // 外轨：结束 → 用户输入
-  var VIZ_INK = '#1A1A1A';
-  var VIZ_HAND = '"Comic Sans MS", cursive';
+  VIZ.X_RIGHT = VIZ.X_LEFT + VIZ.CW + 44;
+  VIZ.RAIL1 = VIZ.X_LEFT - 44;    // 内轨：结束检查(失败) → 每轮循环迭代
+  VIZ.RAIL2 = VIZ.X_LEFT - 88;    // 外轨：结束 → 用户输入
+  var VIZ_INK = '#d4d4d8';
+  var VIZ_ARROW = '#a1a1aa';
+  var VIZ_LABEL = '#71717a';
 
   // 卡片高度兜底（DOM 已布局时以实测 offsetHeight 为准）
   function vizStationH(count) {
-    return count > 0 ? (VIZ.HEAD_H + count * VIZ.ROW_H + 26) : (VIZ.HEAD_H + 50);
+    if (!count) return VIZ.HEAD_H + VIZ.EMPTY_H;
+    return VIZ.HEAD_H + VIZ.BODY_PAD * 2 + count * VIZ.ROW_H + (count - 1) * VIZ.ROW_GAP;
   }
 
-  // 卡片用 DOM 渲染（文字始终原生清晰），画布只让 SVG 承担连线
-  var VIZ_CSS = ''
-    + '.viz-canvas{position:relative;overflow:hidden;cursor:grab;'
-    + 'background:radial-gradient(circle at 1px 1px, rgba(26,26,26,.13) 1px, transparent 0) 0 0/20px 20px, #FDFAF5}'
-    + '.viz-canvas.drag{cursor:grabbing}'
-    + '.viz-world{position:absolute;left:0;top:0;transform-origin:0 0}'
-    + '.viz-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}'
-    + '.viz-lbl{font-family:"Comic Sans MS",cursive;font-size:12px;font-weight:700;fill:#1A1A1A;'
-    + 'paint-order:stroke;stroke:#FDFAF5;stroke-width:4px;stroke-linejoin:round}'
-    + '.viz-card{position:absolute;display:flex;flex-direction:column;background:#fff;'
-    + 'border:2px solid #1A1A1A;border-radius:12px;box-shadow:4px 4px 0 rgba(26,26,26,1);overflow:hidden}'
-    + '.viz-card.plain{align-items:center;justify-content:center}'
-    + '.viz-pt{font-family:"Comic Sans MS",cursive;font-size:15px;font-weight:800;color:#1A1A1A}'
-    + '.viz-ch{display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:2px solid rgba(26,26,26,.16);flex:none}'
-    + '.viz-dot{width:12px;height:12px;flex:none;border:2px solid #1A1A1A;border-radius:3px}'
-    + '.viz-ct{flex:1;min-width:0;font-family:"Comic Sans MS",cursive;font-size:13px;font-weight:800;color:#1A1A1A;'
-    + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.viz-cn{flex:none;font-size:11px;font-weight:800;line-height:16px;padding:0 6px;color:#1A1A1A;'
-    + 'background:#F7F3EA;border:2px solid #1A1A1A;border-radius:6px}'
-    + '.viz-cb{display:flex;flex-direction:column;gap:4px;padding:5px 10px 6px}'
-    + '.viz-row{display:flex;align-items:center;gap:6px;padding:0 6px;background:#F7F3EA;'
-    + 'border:1.5px solid rgba(26,26,26,.78);border-radius:6px}'
-    + '.viz-ri{flex:none;font-size:10.5px;font-weight:800;color:rgba(26,26,26,.45)}'
-    + '.viz-rl{flex:1;min-width:0;font-family:"Comic Sans MS",cursive;font-size:12px;font-weight:800;color:#1A1A1A;'
-    + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.viz-rt{flex:none;font-size:10.5px;color:rgba(26,26,26,.45)}'
-    + '.viz-empty{height:20px;display:flex;align-items:center;justify-content:center;'
-    + 'border:2px dashed rgba(26,26,26,.28);border-radius:6px;'
-    + 'font-family:"Comic Sans MS",cursive;font-size:11px;color:rgba(26,26,26,.42)}'
-    + '.viz-ck{padding:0 10px 5px;font-size:10px;color:rgba(26,26,26,.35)}'
-    // 画布右下角缩放条
-    + '.viz-bar{position:absolute;right:12px;bottom:12px;z-index:6;display:flex;align-items:center;'
-    + 'padding:3px;background:#fff;border:1px solid rgba(15,17,21,.10);border-radius:9px;'
-    + 'box-shadow:0 2px 8px rgba(15,17,21,.07)}'
-    + '.viz-bar .ibtn{width:26px;height:26px}';
-
-  function vizInjectStyle() {
-    if (document.getElementById('viz-style')) return;
-    var st = document.createElement('style');
-    st.id = 'viz-style';
-    st.textContent = VIZ_CSS;
-    document.head.appendChild(st);
-  }
   function sEl(tag, attrs) {
     var n = document.createElementNS('http://www.w3.org/2000/svg', tag);
     if (attrs) Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
@@ -1071,19 +1256,12 @@
     o = o || {};
     var t = sEl('text', {
       x: x, y: y,
-      fill: o.fill || VIZ_INK,
-      'font-size': o.size || 12,
-      'font-weight': o.weight || 700,
-      'text-anchor': o.anchor || 'start'
+      fill: o.fill || VIZ_LABEL,
+      'font-size': o.size || 10.5,
+      'text-anchor': o.anchor || 'start',
+      'class': 'viz-lbl'
     });
-    if (o.hand) t.setAttribute('font-family', VIZ_HAND);
     t.textContent = str;
-    if (o.bg) {   // 文字压在连线上时用描边留白（等于给文字加白底）
-      t.setAttribute('paint-order', 'stroke');
-      t.setAttribute('stroke', o.bg);
-      t.setAttribute('stroke-width', '4');
-      t.setAttribute('stroke-linejoin', 'round');
-    }
     return t;
   }
 
@@ -1094,10 +1272,10 @@
     if (where === 'bottom') return [n.x + n.w / 2, n.y + n.h];
     if (where === 'left') return [n.x, sideY];
     if (where === 'right') return [n.x + n.w, sideY];
-    if (where === 'leftTop') return [n.x, n.y + 20];
-    if (where === 'rightTop') return [n.x + n.w, n.y + 20];
-    if (where === 'leftLow') return [n.x, n.y + n.h - 11];
-    return [n.x + n.w, n.y + n.h - 11];   // rightLow
+    if (where === 'leftTop') return [n.x, n.y + VIZ.HEAD_H / 2];
+    if (where === 'rightTop') return [n.x + n.w, n.y + VIZ.HEAD_H / 2];
+    if (where === 'leftLow') return [n.x, n.y + n.h - 13];
+    return [n.x + n.w, n.y + n.h - 13];   // rightLow
   }
 
   // measure(n) 由调用方提供：先建卡片再量高度，保证连线锚点与 DOM 实际高度一致
@@ -1176,14 +1354,14 @@
     };
   }
 
-  // Hook 站卡片 / 普通节点卡片：全部用 DOM，文字不参与缩放栅格化
+  // Hook 节点：头部右上角新建动作，动作行点开编辑弹窗
   function vizCardEl(n) {
     var card = EV.el('div', 'viz-card' + (n.kind === 'plain' ? ' plain' : ''));
     card.style.left = n.x + 'px';
     card.style.top = n.y + 'px';
     card.style.width = n.w + 'px';
     if (n.kind === 'plain') {
-      // 高度由调用方量完再回写：此处 n.h 还是 0，写死会把卡片压成一条黑线
+      // 高度由调用方量完再回写：此处 n.h 还是 0，写死会把卡片压成一条线
       if (n.h > 0) card.style.height = n.h + 'px';
       card.appendChild(EV.el('div', 'viz-pt', n.label));
       return card;
@@ -1195,23 +1373,35 @@
     head.appendChild(dot);
     head.appendChild(EV.el('span', 'viz-ct', n.label));
     head.appendChild(EV.el('span', 'viz-cn', String(n.items.length)));
+    var add = EV.el('button', 'viz-add');
+    add.type = 'button';
+    add.innerHTML = EV.icon('plus', 12);
+    add.title = '新建动作';
+    add.onclick = function (e) { e.stopPropagation(); openAddAction(n.key); };
+    head.appendChild(add);
     card.appendChild(head);
 
     var body = EV.el('div', 'viz-cb');
     if (!n.items.length) {
-      body.appendChild(EV.el('div', 'viz-empty', '（无动作）'));
+      body.appendChild(EV.el('div', 'viz-empty', '无动作'));
     } else {
       n.items.forEach(function (a, i) {
         var row = EV.el('div', 'viz-row');
-        row.style.height = (VIZ.ROW_H - 4) + 'px';
-        row.appendChild(EV.el('span', 'viz-ri', String(i + 1)));
+        row.tabIndex = 0;
+        row.style.height = VIZ.ROW_H + 'px';
+        row.appendChild(EV.el('span', 'viz-ri', '#' + (i + 1)));
         row.appendChild(EV.el('span', 'viz-rl', actionLabel(a.type)));
-        row.appendChild(EV.el('span', 'viz-rt', a.type));
+        var summary = actionSummary(a);
+        if (summary) row.appendChild(EV.el('span', 'viz-rt', summary));
+        function open() { openActionEditor(n.key, a, i); }
+        row.onclick = open;
+        row.onkeydown = function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+        };
         body.appendChild(row);
       });
     }
     card.appendChild(body);
-    card.appendChild(EV.el('div', 'viz-ck', n.key));
     return card;
   }
 
@@ -1221,7 +1411,7 @@
       id: 'viz-arrow', viewBox: '0 0 10 10', refX: '9', refY: '5',
       markerWidth: '5', markerHeight: '5', orient: 'auto-start-reverse'
     });
-    marker.appendChild(sEl('path', { d: 'M0 0 L10 5 L0 10 z', fill: VIZ_INK }));
+    marker.appendChild(sEl('path', { d: 'M0 0 L10 5 L0 10 z', fill: VIZ_ARROW }));
     defs.appendChild(marker);
     svg.appendChild(defs);
 
@@ -1229,139 +1419,12 @@
     model.edges.forEach(function (e) {
       var d = e.pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0] + ' ' + p[1]; }).join(' ');
       svg.appendChild(sEl('path', {
-        d: d, fill: 'none', stroke: VIZ_INK, 'stroke-width': 2,
+        d: d, fill: 'none', stroke: VIZ_INK, 'stroke-width': 1.25,
         'stroke-linejoin': 'round', 'marker-end': 'url(#viz-arrow)'
       }));
       if (e.label) {
-        var t = sText(e.labelAt[0], e.labelAt[1], e.label,
-          { size: 12, hand: true, anchor: e.anchor || 'start' });
-        t.setAttribute('class', 'viz-lbl');
-        svg.appendChild(t);
-      }
-    });
-  }
-
-  function openVisualize() {
-    if (!state.activeName) { EV.toast('请先打开一个 paradigm', true); return; }
-    vizInjectStyle();
-
-    var svg = sEl('svg', { 'class': 'viz-edges' });
-    var world = EV.el('div', 'viz-world');
-    world.appendChild(svg);
-    var canvas = EV.el('div', 'viz-canvas');
-    // 画布子元素全是绝对定位，必须给一个确定高度，否则弹层会被压塌
-    canvas.style.flex = 'none';
-    canvas.style.height = 'calc(88vh - 126px)';
-    canvas.style.minHeight = '320px';
-    canvas.appendChild(world);
-
-    var inner = EV.el('div');
-    inner.style.display = 'flex';
-    inner.style.flexDirection = 'column';
-    inner.style.flex = '1';
-    inner.style.minHeight = '0';
-    inner.appendChild(canvas);
-
-    var model = null;
-    var view = { x: 20, y: 20, s: 1 };
-
-    var pct = EV.el('button', 'ibtn');
-    pct.style.width = 'auto';
-    pct.style.padding = '0 7px';
-    pct.style.fontSize = '11.5px';
-    pct.style.fontWeight = '800';
-    pct.title = '恢复 100%（1:1 原尺寸，文字最清晰）';
-    pct.onclick = function () { setScale(1); };
-
-    function applyView() {
-      world.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')';
-      pct.textContent = Math.round(view.s * 100) + '%';
-    }
-    function setScale(s) {
-      view.s = Math.max(0.3, Math.min(2, s));
-      var cw = canvas.clientWidth || 900;
-      view.x = Math.max(20, Math.round((cw - model.w * view.s) / 2));
-      view.y = 20;
-      applyView();
-    }
-    function fit() {
-      var cw = canvas.clientWidth || 900, ch = canvas.clientHeight || 600;
-      view.s = Math.max(0.3, Math.min(1.2, (cw - 40) / model.w, (ch - 40) / model.h));
-      view.x = Math.max(20, Math.round((cw - model.w * view.s) / 2));
-      view.y = Math.max(20, Math.round((ch - model.h * view.s) / 2));
-      applyView();
-    }
-
-    var bar = EV.el('div', 'viz-bar');
-    bar.style.gap = '2px';
-    var minus = EV.el('button', 'ibtn');
-    minus.innerHTML = EV.icon('zoomOut', 14);
-    minus.title = '缩小';
-    minus.onclick = function () { setScale(view.s / 1.2); };
-    var plus = EV.el('button', 'ibtn');
-    plus.innerHTML = EV.icon('zoomIn', 14);
-    plus.title = '放大';
-    plus.onclick = function () { setScale(view.s * 1.2); };
-    var fitBtn = EV.el('button', 'ibtn');
-    fitBtn.innerHTML = EV.icon('fit', 14);
-    fitBtn.title = '适应窗口';
-    fitBtn.onclick = fit;
-    bar.appendChild(minus); bar.appendChild(pct); bar.appendChild(plus); bar.appendChild(fitBtn);
-    canvas.appendChild(bar);
-
-    // 空白处按下拖拽平移
-    canvas.addEventListener('pointerdown', function (e) {
-      if (e.target !== canvas && e.target !== world && e.target !== svg) return;
-      canvas.classList.add('drag');
-      var sx = e.clientX, sy = e.clientY, ox = view.x, oy = view.y;
-      function move(ev) {
-        view.x = ox + (ev.clientX - sx);
-        view.y = oy + (ev.clientY - sy);
-        applyView();
-      }
-      function up() {
-        document.removeEventListener('pointermove', move);
-        document.removeEventListener('pointerup', up);
-        canvas.classList.remove('drag');
-      }
-      document.addEventListener('pointermove', move);
-      document.addEventListener('pointerup', up);
-    });
-    // 滚轮以指针位置为锚点缩放
-    canvas.addEventListener('wheel', function (e) {
-      e.preventDefault();
-      var r = canvas.getBoundingClientRect();
-      var mx = e.clientX - r.left, my = e.clientY - r.top;
-      var wx = (mx - view.x) / view.s, wy = (my - view.y) / view.s;
-      view.s = Math.max(0.3, Math.min(2, view.s * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
-      view.x = mx - wx * view.s;
-      view.y = my - wy * view.s;
-      applyView();
-    }, { passive: false });
-
-    EV.modal({
-      title: '循环可视化',
-      width: '1180px',
-      flush: true,
-      node: inner,
-      onOpen: function () {
-        // 卡片先进 DOM 再量高度，坐标与连线锚点才能和实际渲染一致。
-        // 量到的值明显偏小时（卡片自带 overflow:hidden，高度一旦被压小就只剩两条
-        // 边框，视觉上就是一条粗黑线）一律用公式兜底，并回写显式高度钉死。
-        model = buildVizModel(function (n) {
-          var el = vizCardEl(n);
-          world.appendChild(el);
-          var fallback = n.kind === 'station' ? vizStationH(n.items.length) : VIZ.PLAIN_H;
-          var m = el.offsetHeight || 0;
-          n.h = m >= fallback * 0.6 ? m : fallback;
-          el.style.height = n.h + 'px';
-          return n.h;
-        });
-        svg.setAttribute('width', model.w);
-        svg.setAttribute('height', model.h);
-        svg.setAttribute('viewBox', '0 0 ' + model.w + ' ' + model.h);
-        vizDrawEdges(svg, model);
-        setScale(1);   // 默认 1:1（文字原生清晰），需要总览时再点「适应窗口」
+        svg.appendChild(sText(e.labelAt[0], e.labelAt[1], e.label,
+          { anchor: e.anchor || 'start' }));
       }
     });
   }
