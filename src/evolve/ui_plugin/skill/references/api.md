@@ -25,6 +25,15 @@
 3. 路径参数与关联 ID 不要省略：`/api/chat` 的 `session_id` 必填，任务接口必须带 `task_id`，进化工厂必须带 `workplace_id`。
 4. 非 2xx 读取 `{detail}` 并给用户可见提示，不要静默当作成功。
 
+## 网络位置：插件前端 vs 沙盒终端
+
+- **插件代码**运行在宿主 iframe 内，与后端同源：直接 `fetch('/api/...')`，不要写 `localhost`、端口或 `host.docker.internal`。
+- **Agent 的 Bash** 在 Docker 沙盒里，`localhost` 是容器自己，访问不到宿主。宿主后端监听 `0.0.0.0`，沙盒容器通过 `extra_hosts` 配好了 `host.docker.internal`（指向宿主网关）：
+  - `http://host.docker.internal:8000/api/...`
+  - `http://host.docker.internal:8000/openapi.json`
+- 端口默认 8000；若 8000 被占用，宿主会回退到 8001、8002…。以宿主数据目录的 `runtime.json`（默认 `~/.purrcat/runtime.json`，字段 `api_port`）为准；用宿主文件工具读取，或让用户确认。
+- `host.docker.internal` 只用于沙盒里的 curl / 测试脚本，不要写进插件代码。
+
 ## API 分类
 
 | 模块 | 前缀 | 用途 | 常用端点 |

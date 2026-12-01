@@ -134,6 +134,10 @@ window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get'
 `chat.send` / `chat.sendBatch` 只表示消息已受理，不会回「Agent 处理完了」；`panel` 槽也收不到
 `conversation.*`。要判断完成，必须记录发出时间，轮询产物 `mtime` 或 `state.get` 中的字段，并加超时兜底。
 
+网络位置：插件代码运行在宿主 iframe，直接用相对 `/api/*`；在沙盒里用 Bash 测试时用
+`http://host.docker.internal:<port>`，`localhost` 是容器自己。端口默认 8000，回退时读宿主数据目录的
+`runtime.json`（默认 `~/.purrcat/runtime.json`）的 `api_port`。
+
 ## 前端硬约束
 
 - 宿主 CSS 变量不跨 iframe 继承，插件样式必须带 fallback，如 `color: var(--wm-label, #16191d)`；token 见 `ui/web-minimal/assets/theme.css`。
@@ -181,6 +185,7 @@ window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get'
 - [ ] 所有 `var(--wm-*)` 都带 fallback。
 - [ ] `panel` 插件没有依赖 `conversation.*`，完成判定有超时兜底。
 - [ ] 配置读写只用自己的 `plugin_id`。
+- [ ] 插件代码没有写死 `localhost` / 端口；沙盒测试用 `host.docker.internal`。
 - [ ] 有后端时 `ready` 已打印，stdout 无调试输出。
 - [ ] 逻辑较多的 JS 抽成独立文件并 `node --check` 过语法。
 - [ ] 刷新 `/minimal` 后 from-scratch 可用；改后端代码后重开面板或调 restart 生效。

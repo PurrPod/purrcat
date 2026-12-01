@@ -2,6 +2,29 @@
 
 `*` = 必填；路径参数一律必填。未列出的端点或字段，先 `GET /openapi.json` 查 `parameters` / `requestBody`，不要猜。
 
+OpenAPI 的字段 `description` 很多为空，业务语义以本表为准；仍不确定就问用户，不要按字段名硬猜。
+
+## 关键字段含义
+
+| 字段 | 含义 |
+| --- | --- |
+| `session_id` | 会话 id；`/api/chat` 必填。当前会话从 `state.get` 或 `GET /api/sessions` 取。 |
+| `branch_id` | 会话分支，默认 `main`。 |
+| `draft` | 未发送的草稿会话；首条消息后转正。 |
+| `paradigm` | AgentLoop 名称；空串表示默认范式。 |
+| `executor` | 派发单元：graph 名（`worker-team`）或 `enable: worker` 的 agentloop 名（`worker`）；省略时用 `default_worker`。 |
+| `worker_kind` | `worker`（单 Agent）或 `worker-team`（多 Agent graph）；同名同时存在于两类时必填。 |
+| `inputs` | worker 初始输入；agentloop worker 只接受 `prompt`，graph 按其输入 schema。 |
+| `plugin_id` | UI 插件 id；任务 `source` 记为 `ui:<plugin_id>`。 |
+| `source` | 任务/消息来源；插件不要伪造，经宿主 action 会自动填。 |
+| `type`（evolve） | `skill` / `mcp` / `sensor` / `agentloop` / `graph`，默认 `skill`。 |
+| `workplace_id` / `name` | 进化工厂沙盒 id 与产物名；`workplace_id` 由 `GET /api/evolve/list` 返回。 |
+| `date`（Note） | `YYYY-MM-DD`，非法日期返回 400。 |
+| `q`（memory search） | 检索词；空串返回空。 |
+| `uri` / `mime`（task artifact） | 产物路径与 MIME；`uri` 必填。 |
+| `approved` / `ignore` / `feedback` | 审批结论；`approved` 默认 false，`ignore` 表示静默忽略。 |
+| `is_approved` / `reject_reason` | 进化工厂采纳/驳回；驳回时写原因。 |
+
 ## 会话 / 聊天 / 项目 / 请求
 
 | 方法 | 路径 | 必填参数 / body |

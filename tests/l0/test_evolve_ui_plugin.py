@@ -26,6 +26,7 @@ def test_create_ships_guide_into_plugin_dir(tmp_path, monkeypatch):
     assert "references/session.md" in skill_md
     assert "references/api.md" in skill_md
     assert "references/api-params.md" in skill_md
+    assert "host.docker.internal" in skill_md
     assert "guide/" in skill_md
     assert "guide" in note and "SKILL.md" in note
     assert "做一个面板" in note and "panel" in note

@@ -130,6 +130,8 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 
 **纯数据读写直接调用同源 `/api/*`，不要新增透传 action**。`callAction` 只用于宿主能力（窗口/面板、原生对话框、内置浏览器、设置中心、插件生命周期、预览路由）和需要协调宿主状态的操作（会话切换、草稿、忙碌判断、事件广播）。业务数据、任务、记忆、工具市场等直接 `fetch('/api/...')`，模块分类见 [../api/README.md](../api/README.md)。
 
+注意运行位置：插件代码在宿主 iframe 内，直接使用相对 `/api/*`；Agent 在 Docker 沙盒里用 Bash 测试时，`localhost` 是容器自己，应使用 `http://host.docker.internal:<api_port>`，端口默认 8000，回退时读宿主数据目录的 `runtime.json`（默认 `~/.purrcat/runtime.json`）的 `api_port`。
+
 以下 action 已移除，继续调用会得到 `null`：
 
 | 已移除 | 替代 |
