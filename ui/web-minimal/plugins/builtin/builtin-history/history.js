@@ -2346,7 +2346,11 @@
     pause.innerHTML = ICON_PAUSE;
     pause.addEventListener('click', function () {
       pause.disabled = true;
-      callAction('chat.interrupt').catch(function () {}).finally(function () { pause.disabled = false; });
+      fetch('/api/chat/interrupt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      }).catch(function () {}).finally(function () { pause.disabled = false; });
     });
     head.appendChild(ico); head.appendChild(title); head.appendChild(pause);
     if (live.text) {
@@ -3396,7 +3400,8 @@
   }
 
   function loadReqPeek() {
-    return callAction('requests.list')
+    return fetch('/api/requests')
+      .then(function (r) { return r.json(); })
       .then(function (list) {
         var next = Array.isArray(list) ? list : [];
         var sig = next.map(function (r) {

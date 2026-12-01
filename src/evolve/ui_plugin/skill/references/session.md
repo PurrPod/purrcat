@@ -2,6 +2,8 @@
 
 先读根目录 `SKILL.md` 的通信信封；本文只列 `actionId` 的 payload 与返回值。
 
+纯数据读取与中断直接调用同源 API：`GET /api/projects`、`GET /api/requests`、`POST /api/chat/interrupt`；下面只保留需要宿主协调状态的 action。
+
 ## 消息
 
 | actionId | payload | data |
@@ -9,7 +11,6 @@
 | `state.get` | 无 | 宿主群状态副本 `{activeSessionId, sessions, draft, draftParadigm, activeBranchId, ...}`（`plugins` 为 `undefined`） |
 | `chat.send` | `{session_id?, message}` | 后端 `/api/chat` 的 JSON body（含 `processed_message`）；草稿会话首条消息触发系统提示词构建，并把前 10 个字作为会话名 |
 | `chat.sendBatch` | `{session_id?, events: [...]}` | 后端 `/api/chat/batch` 的 JSON body（含 `processed_events`）；草稿会话按批次首条用户文本命名 |
-| `chat.interrupt` | `{session_id?}` | 后端 `/api/chat/interrupt` 的 JSON body |
 | `chat.traceToSkill` | `{session_id?, name, goal, is_upgrade?}` | `{status:"ok"}`（`name` / `goal` 为空会抛错） |
 
 > 插件发起的 `chat.send` / `chat.sendBatch` 会由宿主自动附加 `source: "ui:<plugin_id>"`（取自调用方 iframe，插件无需也不能自报）。
@@ -32,7 +33,6 @@
 
 | actionId | payload | data |
 | --- | --- | --- |
-| `projects.list` | 无 | 项目数组（含 `session_count`、`repo_path`） |
 | `projects.create` | `{name}` | 后端创建的项目对象 |
 | `projects.update` | `{project_id, name?}` | 后端返回的项目对象 |
 | `projects.delete` | `{project_id, delete_sessions?}` | `{status:"ok", deleted_sessions}` |
@@ -41,5 +41,4 @@
 
 | actionId | payload | data |
 | --- | --- | --- |
-| `requests.list` | 无 | 待审批请求数组 |
 | `requests.resolve` | `{request_id, approved, feedback?, ignore?, duration?}` | 后端请求 JSON |

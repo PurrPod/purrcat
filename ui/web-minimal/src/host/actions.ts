@@ -221,10 +221,6 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         return { status: 'ok' };
       }
       // ---- 项目（会话分类器）：对齐后端 /api/projects* ----
-      case 'projects.list': {
-        const list = await (await fetch('/api/projects')).json();
-        return Array.isArray(list) ? list : [];
-      }
       case 'projects.create': {
         const name = String(payload.name || '').trim();
         if (!name) throw new Error('项目名称不能为空');
@@ -280,11 +276,6 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         broadcastSessions('conversation.updated', { session_id: groupState.activeSessionId });
         return data;
       }
-      // 待审批队列：对齐后端 GET /api/requests（主进程会在轮询时顺带 kick skill/sensor 免审测试）
-      case 'requests.list': {
-        const list = await (await fetch('/api/requests')).json();
-        return Array.isArray(list) ? list : [];
-      }
       // 审批裁决：对齐后端 POST /api/requests/{id}/resolve
       case 'requests.resolve': {
         const rid = String(payload.request_id || '');
@@ -304,8 +295,6 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         broadcastAll('requests.updated', { request_id: rid });
         return data;
       }
-      case 'chat.interrupt':
-        return (await fetch('/api/chat/interrupt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })).json();
       // 会话分支：基于当前会话新建分支并切换过去（对齐后端 POST /api/sessions/{id}/branch）
       case 'session.branch': {
         // Agent 忙碌时禁止拉取分支（原 UI 同样拦截），避免新分支会话与进行中任务相互干扰
@@ -464,10 +453,6 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         if (!p) throw new Error('插件不存在');
         activateSlotPlugin(p);
         return { status: 'ok' };
-      }
-      case 'ref.graphs': {
-        const graphs = await (await fetch('/api/graphs')).json();
-        return (graphs || []).map((g: string | { name?: string }) => (typeof g === 'string' ? g : g.name));
       }
       // ---- 插件自带后端 RPC ----
       case 'plugin.rpc': {

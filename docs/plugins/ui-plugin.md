@@ -5,7 +5,7 @@
 > Agent 侧执行手册：`KernelUpgrade(action="create"|"upgrade", type="ui-plugin")` 会把开发手册整体拷到
 > 插件目录的 `guide/`（`SKILL.md` + 按模块拆分的 `references/` 契约 + `templates/` 骨架）；本文仍是权威参考。
 
-UI Plugin 以 **iframe** 入驻极简模式（`web-minimal`）宿主的 `slot.area` 区域，通过 **postMessage 的 `callAction` 动作总线**与纯静态宿主通信。
+UI Plugin 以 **iframe** 入驻极简模式（`web-minimal`）宿主的 `slot.area` 区域，通过 **postMessage 的 `callAction` 动作总线**与纯静态宿主通信。业务数据读写直接调用同源 `/api/*`；`callAction` 只用于宿主能力与宿主状态协调，见 5.3 前的边界说明。
 
 ---
 
@@ -128,6 +128,17 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 > `ok: true` → 结果在 `data`（各 action 见 5.3）；`ok: false` → 失败原因在 `error`（字符串，务必据此做降级提示）；
 > 未列出的 `actionId` 不会报错，但 `data` 为 `null`。
 
+**纯数据读写直接调用同源 `/api/*`，不要新增透传 action**。`callAction` 只用于宿主能力（窗口/面板、原生对话框、内置浏览器、设置中心、插件生命周期、预览路由）和需要协调宿主状态的操作（会话切换、草稿、忙碌判断、事件广播）。业务数据、任务、记忆、工具市场等直接 `fetch('/api/...')`。
+
+以下 action 已移除，继续调用会得到 `null`：
+
+| 已移除 | 替代 |
+| --- | --- |
+| `chat.interrupt` | `POST /api/chat/interrupt` |
+| `projects.list` | `GET /api/projects` |
+| `requests.list` | `GET /api/requests` |
+| `ref.graphs` | `GET /api/graphs` |
+
 ### 5.3 `actionId` 契约（payload → data）
 
 **会话 / 对话**
@@ -137,7 +148,6 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `state.get` | 无 | 宿主群状态副本 `{activeSessionId, sessions, draft, draftParadigm, activeBranchId, ...}`（其中 `plugins` 为 `undefined`） |
 | `chat.send` | `{session_id?, message}` | 后端 `/api/chat` 的 JSON body（含 `processed_message`）；草稿会话的首条消息会触发后端构建系统提示词，并把消息截断为前 10 个字作为会话名 |
 | `chat.sendBatch` | `{session_id?, events: [...]}` | 后端 `/api/chat/batch` 的 JSON body（含 `processed_events`）；草稿会话按批次里的首条用户文本命名 |
-| `chat.interrupt` | `{session_id?}` | 后端 `/api/chat/interrupt` 的 JSON body |
 | `chat.traceToSkill` | `{session_id?, name, goal, is_upgrade?}` | `{status:"ok"}`（`name` / `goal` 为空会抛错） |
 
 > 插件发起的 `chat.send` / `chat.sendBatch` 会由宿主自动附加 `source: "ui:<plugin_id>"`（取自调用方 iframe，插件无需也不能自报）。
@@ -149,13 +159,11 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `session.rename` | `{session_id, alias}` | `{status:"ok", alias}` |
 | `session.delete` | `{session_id}` | `{status:"ok"}` |
 | `session.branch` | `{session_id?, alias?}` | 后端返回的会话对象（含 `id`）；忙碌时 `{status:"busy"}` |
-| `projects.list` | 无 | 项目数组（含 `session_count`、`repo_path`） |
 | `projects.create` | `{name}` | 后端创建的项目对象 |
 | `projects.update` | `{project_id, name?}` | 后端返回的项目对象 |
 | `projects.delete` | `{project_id, delete_sessions?}` | `{status:"ok", deleted_sessions}` |
 | `session.setDraftParadigm` | `{paradigm}` | `{status:"ok", paradigm}`；非草稿态 `{status:"noop"}`。草稿已是真实会话，会同步写入其后端绑定 |
 | `branch.select` | `{branch_id?}`（默认 `main`） | `{status:"ok"}` |
-| `requests.list` | 无 | 待审批请求数组 |
 | `requests.resolve` | `{request_id, approved, feedback?, ignore?, duration?}` | 后端请求 JSON |
 
 **配置 / 设置**
@@ -176,7 +184,6 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `dialog.resolveFiles` | `{files: [File]}`（`<input type=file>` 选好的 File） | `{paths: [...]}` |
 | `dialog.pickWallpaper` | 无 | 上传后的后端 JSON；取消 → `null` |
 | `dialog.message` | `{title, description?, options?: [{id, label, kind?}], dismissible?}` | `{option: string \| null}`：应用级弹窗，返回用户选中的 `id`；取消/关闭 → `null` |
-| `ref.graphs` | 无 | 名称字符串数组 |
 
 **容器（float 插件用；宿主只操作调用方自己的实例）**
 

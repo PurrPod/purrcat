@@ -10,6 +10,8 @@
 
 ## 动作
 
+图名称列表直接调用 `GET /api/graphs`；下表只保留需要宿主能力的 action。
+
 | actionId | payload | data |
 | --- | --- | --- |
 | `dialog.files` | 无 | 绝对路径字符串数组；取消 → `[]`（Electron 外调用抛错） |
@@ -17,7 +19,6 @@
 | `dialog.resolveFiles` | `{files: [File]}`（`<input type=file>` 选好的 File） | `{paths: [...]}` |
 | `dialog.pickWallpaper` | 无 | 上传后的后端 JSON；取消 → `null` |
 | `dialog.message` | `{title, description?, options?: [{id, label, kind?}], dismissible?}` | `{option: string \| null}`，返回选中项 `id`；取消/关闭 → `null` |
-| `ref.graphs` | 无 | 图名称字符串数组 |
 | `preview.openFile` | `{path}` | `{status:"ok"}`（目录 → `preview.openFolder`；文件 → 声明 `filePreview` 的面板插件） |
 | `preview.takePendingFile` | `{}` | `{path}`（取走并清空待预览文件） |
 | `preview.takePendingFolder` | `{}` | `{path}`（取走并清空待打开文件夹） |

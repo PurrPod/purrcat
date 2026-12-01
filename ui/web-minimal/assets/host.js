@@ -6470,10 +6470,6 @@
         return { status: "ok" };
       }
       // ---- 项目（会话分类器）：对齐后端 /api/projects* ----
-      case "projects.list": {
-        const list = await (await fetch("/api/projects")).json();
-        return Array.isArray(list) ? list : [];
-      }
       case "projects.create": {
         const name = String(payload.name || "").trim();
         if (!name) throw new Error("\u9879\u76EE\u540D\u79F0\u4E0D\u80FD\u4E3A\u7A7A");
@@ -6528,11 +6524,6 @@
         broadcastSessions("conversation.updated", { session_id: groupState.activeSessionId });
         return data;
       }
-      // 待审批队列：对齐后端 GET /api/requests（主进程会在轮询时顺带 kick skill/sensor 免审测试）
-      case "requests.list": {
-        const list = await (await fetch("/api/requests")).json();
-        return Array.isArray(list) ? list : [];
-      }
       // 审批裁决：对齐后端 POST /api/requests/{id}/resolve
       case "requests.resolve": {
         const rid = String(payload.request_id || "");
@@ -6552,8 +6543,6 @@
         broadcastAll("requests.updated", { request_id: rid });
         return data;
       }
-      case "chat.interrupt":
-        return (await fetch("/api/chat/interrupt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })).json();
       // 会话分支：基于当前会话新建分支并切换过去（对齐后端 POST /api/sessions/{id}/branch）
       case "session.branch": {
         if (await activeSessionBusy()) return { status: "busy" };
@@ -6710,10 +6699,6 @@
         if (!p) throw new Error("\u63D2\u4EF6\u4E0D\u5B58\u5728");
         activateSlotPlugin(p);
         return { status: "ok" };
-      }
-      case "ref.graphs": {
-        const graphs = await (await fetch("/api/graphs")).json();
-        return (graphs || []).map((g) => typeof g === "string" ? g : g.name);
       }
       // ---- 插件自带后端 RPC ----
       case "plugin.rpc": {

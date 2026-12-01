@@ -373,15 +373,17 @@ window.parent.postMessage(
 
 | 分类 | actionId |
 | --- | --- |
-| 会话／对话 | `chat.send`、`chat.sendBatch`、`chat.interrupt`、`chat.traceToSkill`、`sessions.list`、`sessions.new`、`session.switch`、`session.rename`、`session.delete`、`session.branch`、`requests.list`、`requests.resolve` |
-| 项目（会话分类器） | `projects.list`、`projects.create`（`{name}`）、`projects.update`（`{project_id, name?}`）、`projects.delete`（`{project_id, delete_sessions?}`） |
+| 会话／对话 | `chat.send`、`chat.sendBatch`、`chat.traceToSkill`、`sessions.list`、`sessions.new`、`session.switch`、`session.rename`、`session.delete`、`session.branch`、`requests.resolve` |
+| 项目（会话分类器） | `projects.create`（`{name}`）、`projects.update`（`{project_id, name?}`）、`projects.delete`（`{project_id, delete_sessions?}`） |
 | 配置 | `config.get`（payload `{plugin_id}`）、`config.set`、`settings.meta`、`settings.open`、`settings.close` |
-| 文件／数据 | `dialog.files`、`dialog.folder`、`dialog.resolveFiles`、`dialog.pickWallpaper`、`ref.graphs` |
+| 文件／数据 | `dialog.files`、`dialog.folder`、`dialog.resolveFiles`、`dialog.pickWallpaper` |
 | 容器（float／modal 插件） | `slot.move`、`slot.close`、`slot.hide` |
 | 插件自身 | `plugin.delete`、`plugin.rpc`（`{plugin_id, handler, payload}`） |
 | 内置浏览器（仅 Electron 主窗口） | `browser.available`、`browser.newTab`、`browser.closeTab`、`browser.closeAll`、`browser.navigate`、`browser.reload`、`browser.goBack`、`browser.goForward`、`browser.bounds`、`browser.hide`、`browser.locate`、`browser.pickStart`、`browser.pickEnd`、`browser.pickElement`、`browser.openExternal`、`browser.openUrl` |
 | 文件打开 | `preview.openFile`（`{path}`，先经 `/api/filesystem/stat` 完成沙盒映射并判定目录/文件：目录在面板插件里展开文件夹，文件只在右侧预览） |
 | 其它 | `state.get`、`session.setDraftParadigm`、`branch.select` |
+
+> 纯数据读写直接调用对应 `/api/*`，不要再包成交付 action。`chat.interrupt`、`projects.list`、`requests.list`、`ref.graphs` 已移除，分别改用 `POST /api/chat/interrupt`、`GET /api/projects`、`GET /api/requests`、`GET /api/graphs`。
 
 ### 约束
 

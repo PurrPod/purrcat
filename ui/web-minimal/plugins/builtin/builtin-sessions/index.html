@@ -1079,7 +1079,8 @@
   }
 
   function loadRequests() {
-    return callAction('requests.list')
+    return fetch('/api/requests')
+      .then(function (r) { return r.json(); })
       .then(function (list) {
         var prev = requests.length;
         requests = Array.isArray(list) ? list : [];
@@ -1103,7 +1104,7 @@
     var seq = ++loadSeq;
     // 三个请求互不依赖，并行发出；任一失败用空值兜底，避免整表不渲染
     return Promise.all([
-      callAction('projects.list').catch(function () { return []; }),
+      fetch('/api/projects').then(function (r) { return r.json(); }).catch(function () { return []; }),
       callAction('sessions.list').catch(function () { return []; }),
       callAction('state.get').catch(function () { return null; }),
     ]).then(function (res) {

@@ -58,6 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
+- **Pure passthrough UI actions**: removed `chat.interrupt`, `projects.list`, `requests.list` and `ref.graphs` from the host action bus; plugins now call `POST /api/chat/interrupt`, `GET /api/projects`, `GET /api/requests` and `GET /api/graphs` directly.
 - **Built-in `default` graph**: removed `graph_templates/default` and its seeding; `BUILTIN_GRAPH_NAMES` now only contains `skill_eval`, and its template seeding / read-only guard are unchanged.
 - **Project `MEMORY.md`**: project memory files, their legacy `PROJECT.md` migration and the filesystem permission special-case are removed in favor of the per-project git doc repository.
 - **Timer service**: removed `src/timer/`, the `/api/timer` routes, its startup lifecycle hook and the `timer` task source; background tasks no longer support scheduled dispatch.
