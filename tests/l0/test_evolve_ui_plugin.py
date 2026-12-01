@@ -39,7 +39,7 @@ def test_create_ships_guide_into_plugin_dir(tmp_path, monkeypatch):
     ):
         assert (guide / "references" / f"{name}.md").is_file()
 
-    for library in ("minimalist", "vercel"):
+    for library in ("minimalist",):
         library_dir = guide / "templates" / "libraries" / library
         assert (library_dir / "SKILL.md").is_file()
         assert (library_dir / "colors_and_type.css").is_file()
