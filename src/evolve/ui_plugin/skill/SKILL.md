@@ -76,6 +76,7 @@ agent_vm/ui-plugin/<id>/
 | 要实现 | 读 |
 | --- | --- |
 | 任务、记忆、工具、文件、Graph、AgentLoop、配置等后端业务；何时用 API / `callAction` | `references/api.md` |
+| 各 API 的必填参数速查 | `references/api-params.md` |
 | 发消息、会话 / 分支 / 项目 / 待审批请求（中断直接调 API） | `references/session.md` |
 | 读写插件配置、打开设置中心 | `references/config.md` |
 | 选文件 / 文件夹、文件预览、把文件交给 Agent | `references/files.md` |

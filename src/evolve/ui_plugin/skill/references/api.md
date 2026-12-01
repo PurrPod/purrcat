@@ -1,6 +1,6 @@
 # 后端 API：分类与调用时机
 
-插件与宿主同源，`/api/*` 直接 `fetch` 即可，不需要经过 `callAction`。字段细节以 `GET /openapi.json` 为准（仓库内见 `docs/api/openapi.md`）。
+插件与宿主同源，`/api/*` 直接 `fetch` 即可，不需要经过 `callAction`。每个端点的必填参数见 `api-params.md`；未列出的端点先查 `GET /openapi.json`，不要猜参数。
 
 ## 什么时候用 API，什么时候用 callAction
 
@@ -17,6 +17,13 @@
 | 读宿主 UI 状态 | `callAction` | `state.get`、`branch.select` |
 
 判断标准：**后端已有的数据与执行能力走 API；需要宿主窗口、原生能力、插件生命周期或共享 UI 状态走 `callAction`。** 纯透传 action（`chat.interrupt`、`projects.list`、`requests.list`、`ref.graphs`）已移除，不要再新增同类包装。
+
+## 调用前确认参数
+
+1. 先查 `api-params.md` 的速查表；`*` 表示必填。
+2. 未列出的端点：`GET /openapi.json`，按 `paths[<path>][<method>]` 找 `parameters` 与 `requestBody`；必填字段看 `required`，`$ref` 到 `components.schemas`。
+3. 路径参数与关联 ID 不要省略：`/api/chat` 的 `session_id` 必填，任务接口必须带 `task_id`，进化工厂必须带 `workplace_id`。
+4. 非 2xx 读取 `{detail}` 并给用户可见提示，不要静默当作成功。
 
 ## API 分类
 
