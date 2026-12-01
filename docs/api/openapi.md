@@ -204,6 +204,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 | --- | --- | --- | --- |
 | session_id | string | 是 |  |
 | message | string | 是 |  |
+| source | string | 否 |  |
 
 #### 响应
 
@@ -224,6 +225,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 | --- | --- | --- | --- |
 | session_id | string | 否 |  |
 | events | array[object] | 是 |  |
+| source | string | 否 |  |
 
 #### 响应
 
