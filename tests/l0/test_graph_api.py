@@ -18,6 +18,22 @@ def test_upgrade_required_inputs_moves_to_global_schema():
     }
 
 
+def test_list_graphs_includes_description(tmp_path):
+    demo = tmp_path / "demo"
+    demo.mkdir()
+    (demo / "graph.json").write_text(
+        json.dumps({"description": "演示图"}), encoding="utf-8"
+    )
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "graph.json").write_text("{", encoding="utf-8")
+
+    items = {g["name"]: g for g in graph_api.list_graphs(str(tmp_path))}
+
+    assert items["demo"]["description"] == "演示图"
+    assert items["raw"]["description"] == ""
+
+
 def test_migrate_graphs_moves_file_and_keeps_backup(tmp_path):
     legacy = tmp_path / "demo.json"
     legacy.write_text(

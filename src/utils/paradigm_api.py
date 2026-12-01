@@ -151,8 +151,9 @@ def _is_chat_paradigm(base: str) -> bool:
 
 
 def list_paradigms(include_workers: bool = False) -> list:
-    """返回 {name, is_default} 列表，默认文件排在首位。
+    """返回 {name, is_default, description} 列表，默认文件排在首位。
 
+    description 取 YAML 顶层字段，供列表卡片展示用途；读不到时为空串。
     `include_workers=False` 时只列出 enable 含 main 的 YAML，
     `enable: worker` 的 agentloop 不出现在聊天范式选择里。
     """
@@ -164,13 +165,24 @@ def list_paradigms(include_workers: bool = False) -> list:
         base = f[: -len(".yaml")]
         if not include_workers and not _is_chat_paradigm(base):
             continue
-        if base == DEFAULT_FILE_BASE:
-            files.insert(0, {"name": base, "is_default": True})
+        try:
+            description = str(
+                (load_paradigm(base) or {}).get("description") or ""
+            ).strip()
+        except (OSError, ValueError):
+            description = ""
+        item = {
+            "name": base,
+            "is_default": base == DEFAULT_FILE_BASE,
+            "description": description,
+        }
+        if item["is_default"]:
+            files.insert(0, item)
         else:
-            files.append({"name": base, "is_default": False})
+            files.append(item)
     if not files:
         ensure_default_paradigm()
-        files = [{"name": DEFAULT_FILE_BASE, "is_default": True}]
+        files = [{"name": DEFAULT_FILE_BASE, "is_default": True, "description": ""}]
     return files
 
 

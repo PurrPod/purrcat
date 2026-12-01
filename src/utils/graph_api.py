@@ -46,9 +46,25 @@ def list_graphs(root: Optional[str] = None) -> List[Dict[str, str]]:
     graphs = []
     for entry in os.listdir(_root(root)):
         if os.path.isdir(graph_dir(entry, root)):
-            if os.path.exists(graph_file(entry, root)):
-                graphs.append({"name": entry, "path": graph_file(entry, root)})
+            path = graph_file(entry, root)
+            if os.path.exists(path):
+                graphs.append(
+                    {
+                        "name": entry,
+                        "path": path,
+                        "description": _graph_description(path),
+                    }
+                )
     return graphs
+
+
+def _graph_description(path: str) -> str:
+    """读取 graph.json 顶层 description，供列表卡片展示；失败时为空串。"""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return str((json.load(f) or {}).get("description") or "").strip()
+    except (OSError, ValueError):
+        return ""
 
 
 def get_all_nodes() -> List[Dict[str, Any]]:

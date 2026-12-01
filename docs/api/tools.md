@@ -306,7 +306,7 @@ curl 'http://127.0.0.1:8000/api/tools/market/sensors'
 
 ```json
 [
-  { "name": "feishu-bot", "enabled": true, "has_code": true }
+  { "name": "feishu-bot", "enabled": true, "has_code": true, "description": "飞书机器人消息桥" }
 ]
 ```
 

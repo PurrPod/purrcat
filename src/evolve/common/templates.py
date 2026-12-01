@@ -5,6 +5,15 @@ import os
 from .report import write_text
 
 
+def goal_summary(goal: str, fallback: str = "") -> str:
+    """取构建目标的第一行有效文本，作为插件的初始 description。"""
+    for line in (goal or "").splitlines():
+        text = line.strip()
+        if text:
+            return text[:200]
+    return fallback
+
+
 def write_goal(workplace_root: str, goal: str) -> None:
     if goal:
         write_text(

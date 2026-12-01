@@ -33,6 +33,19 @@ def test_ensure_builtin_worker_seeds_once(tmp_path, monkeypatch):
     assert first == str(path)
 
 
+def test_list_paradigms_exposes_yaml_description(tmp_path, monkeypatch):
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    (tmp_path / "PARADIGM.yaml").write_text(
+        'name: main\ndescription: "默认循环"\n', encoding="utf-8"
+    )
+    (tmp_path / "coding.yaml").write_text("name: coding\n", encoding="utf-8")
+
+    files = {item["name"]: item for item in paradigm_api.list_paradigms()}
+
+    assert files["PARADIGM"]["description"] == "默认循环"
+    assert files["coding"]["description"] == ""
+
+
 def test_worker_agentloop_is_hidden_from_chat_paradigm_list(tmp_path, monkeypatch):
     monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
     (tmp_path / "PARADIGM.yaml").write_text("name: main\n", encoding="utf-8")

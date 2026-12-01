@@ -366,7 +366,7 @@ def test_get_tools_readonly_lists(monkeypatch, tmp_path):
 
     assert client.get("/api/tools/mcp/list").json() == ["a"]
     assert client.get("/api/tools/market/sensors/installed").json() == [
-        {"name": "demo", "enabled": True, "has_code": True}
+        {"name": "demo", "enabled": True, "has_code": True, "description": ""}
     ]
     assert client.get("/api/tools/market/graphs/installed").json() == ["g1", "g2"]
     assert client.get("/api/tools/market/ui-plugins/installed").json() == ["ui-b"]

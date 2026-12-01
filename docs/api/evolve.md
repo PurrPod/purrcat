@@ -24,11 +24,16 @@
 
 ```json
 [
-  { "workplace_id": "wp-001", "name": "my-skill", "status": "processing" }
+  {
+    "workplace_id": "wp-001",
+    "name": "my-skill",
+    "status": "processing",
+    "description": "把会议录音整理成结构化纪要"
+  }
 ]
 ```
 
-返回沙盒数组；无有效本体（未知名称）的沙盒会被跳过。
+返回沙盒数组；`description` 取本体自己的描述（SKILL.md frontmatter / graph.json / agentloop YAML），缺失时回落 `GOAL.md` 的首个有效行（跳过模板标题）。无有效本体（未知名称）的沙盒会被跳过。
 
 **示例**
 
