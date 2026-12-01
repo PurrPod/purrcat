@@ -1,0 +1,76 @@
+# 后端 API：分类与调用时机
+
+插件与宿主同源，`/api/*` 直接 `fetch` 即可，不需要经过 `callAction`。字段细节以 `GET /openapi.json` 为准（仓库内见 `docs/api/openapi.md`）。
+
+## 什么时候用 API，什么时候用 callAction
+
+| 要做的事 | 用什么 | 典型 |
+| --- | --- | --- |
+| 业务数据读写 | `fetch('/api/...')` | 任务、记忆、工具/市场、文件、Graph、AgentLoop、配置、项目、请求、Note、Evolve、系统 |
+| 宿主窗口 / 面板 / 浮窗 | `callAction` | `slot.move`、`slot.close`、`slot.hide` |
+| 原生对话框 / 文件选择 / 壁纸 | `callAction` | `dialog.files`、`dialog.folder`、`dialog.message`、`dialog.pickWallpaper` |
+| 内置浏览器 / 网页拾取 | `callAction` | `browser.*` |
+| 设置中心 | `callAction` | `settings.open`、`settings.close` |
+| 插件自身配置 / 删除 / 自带后端 | `callAction` | `config.get/set`、`plugin.delete`、`plugin.rpc` |
+| 需要宿主状态协调 | `callAction` | `chat.send`、`chat.sendBatch`、`sessions.*`、`session.*`、`requests.resolve` |
+| 文件预览路由 | `callAction` | `preview.openFile`、`preview.takePendingFile` |
+| 读宿主 UI 状态 | `callAction` | `state.get`、`branch.select` |
+
+判断标准：**后端已有的数据与执行能力走 API；需要宿主窗口、原生能力、插件生命周期或共享 UI 状态走 `callAction`。** 纯透传 action（`chat.interrupt`、`projects.list`、`requests.list`、`ref.graphs`）已移除，不要再新增同类包装。
+
+## API 分类
+
+| 模块 | 前缀 | 用途 | 常用端点 |
+| --- | --- | --- | --- |
+| 会话与对话 | `/api` | 发消息、中断、压缩记忆、会话 CRUD / 分支 / 状态 / 范式 / 令牌 | `POST /api/chat`、`POST /api/chat/batch`、`POST /api/chat/interrupt`、`GET /api/sessions`、`GET /api/sessions/{id}/status` |
+| 项目 | `/api/projects` | 会话分类器 | `GET/POST /api/projects`、`PUT/DELETE /api/projects/{id}` |
+| 待审批请求 | `/api/requests` | 审批队列 | `GET /api/requests`、`POST /api/requests/{id}/resolve` |
+| 任务 | `/api/tasks` | 后台任务生命周期 | `POST /api/tasks/run`、`GET /api/tasks`、`GET /api/tasks/{id}/state`、`GET /api/tasks/{id}/log` |
+| Worker | `/api/workers` | 可派发单元（graph 与 `enable: worker` 的 agentloop） | `GET /api/workers` |
+| 工具 | `/api/tools` | Skill / MCP / 市场安装与卸载 | `GET /api/tools/skills`、`GET /api/tools/mcp`、`POST /api/tools/market/.../install` |
+| 记忆 | `/api/memory` | 事件、画像、梦境、经验、图谱、搜索 | `GET /api/memory/search`、`GET /api/memory/events` |
+| 文件系统 | `/api/filesystem` | 目录树、读写、预览、历史、diff | `GET /api/filesystem/roots`、`GET /api/filesystem/list`、`GET /api/filesystem/read` |
+| Graph | `/api/graphs` | 图列表 / 详情 / 节点 / 保存 | `GET /api/graphs`、`GET /api/graphs/{name}` |
+| 范式（AgentLoop） | `/api/paradigms` | 列表 / 读取 / 保存 / 删除 / 重置 | `GET /api/paradigms`、`GET /api/paradigms/{name}` |
+| 配置 | `/api/config` | 模型、传感器、MCP、记忆、文件、挂载、ACP、部署 | `GET /api/config/model`、`GET /api/config/sensor`、`GET /api/config/memory` |
+| Note | `/api/note` | 日归档 | `GET /api/note` |
+| MCP Apps | `/api/mcp/apps` | 应用 HTML / payload / 调用 | `GET /api/mcp/apps/{id}/payload`、`POST /api/mcp/apps/{id}/call` |
+| 进化工厂 | `/api/evolve` | 沙盒、评测、报告 | `GET /api/evolve/list`、`POST /api/evolve/init` |
+| 系统 | `/api/system` | 环境、Agent 统计、镜像、容器 | `GET /api/system/env/status` |
+| 极简模式 | `/api/webmin` | manifest、插件静态资源、插件后端、RPC、壁纸 | `GET /api/webmin/manifest`、`POST /api/webmin/plugin-rpc/{id}/{handler}` |
+| ACP / 终端 | `/acp`、`/api/terminal` | 网关与 WebSocket；插件通常不用 | — |
+
+## 常用写法
+
+派发后台任务：
+
+```js
+const res = await fetch('/api/tasks/run', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    task_name: 'weekly-report',
+    executor: 'default_worker',   // 或 GET /api/workers 里的 name
+    worker_kind: 'worker',        // graph 用 worker-team
+    inputs: { prompt: '整理本周事项' },
+    plugin_id: 'my-plugin'        // 任务来源记为 ui:my-plugin
+  })
+});
+if (!res.ok) throw new Error((await res.json()).detail || '派发失败');
+```
+
+查询、停止与产物：
+
+- `GET /api/tasks/{id}/state`、`GET /api/tasks/{id}/log`、`GET /api/tasks/{id}/elapsed`
+- `POST /api/tasks/{id}/stop`、`DELETE /api/tasks/{id}`
+- `GET /api/tasks/{id}/artifact`
+
+文件与目录：
+
+- 先 `GET /api/filesystem/roots` 取挂载根，再用 `/list`、`/read`、`/write`、`/stat`。
+- 本地路径用 `callAction('dialog.files')` 选择，然后交给 `/api/filesystem/stat` 做沙盒映射。
+
+错误与认证：
+
+- 非 2xx 时读取 `{ detail }` 并给用户可见提示。
+- 除 `/acp/*` 需要 `X-PurrCat-Token` 外，本地 API 无鉴权；插件不要携带 token。

@@ -128,7 +128,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 > `ok: true` → 结果在 `data`（各 action 见 5.3）；`ok: false` → 失败原因在 `error`（字符串，务必据此做降级提示）；
 > 未列出的 `actionId` 不会报错，但 `data` 为 `null`。
 
-**纯数据读写直接调用同源 `/api/*`，不要新增透传 action**。`callAction` 只用于宿主能力（窗口/面板、原生对话框、内置浏览器、设置中心、插件生命周期、预览路由）和需要协调宿主状态的操作（会话切换、草稿、忙碌判断、事件广播）。业务数据、任务、记忆、工具市场等直接 `fetch('/api/...')`。
+**纯数据读写直接调用同源 `/api/*`，不要新增透传 action**。`callAction` 只用于宿主能力（窗口/面板、原生对话框、内置浏览器、设置中心、插件生命周期、预览路由）和需要协调宿主状态的操作（会话切换、草稿、忙碌判断、事件广播）。业务数据、任务、记忆、工具市场等直接 `fetch('/api/...')`，模块分类见 [../api/README.md](../api/README.md)。
 
 以下 action 已移除，继续调用会得到 `null`：
 

@@ -13,8 +13,8 @@ version: 2.0.0
 
 ## 你负责什么
 
-为极简模式（`web-minimal`）写 iframe 插件：声明 `plugin.json`、写入口 HTML、按需挂一个后端子进程，
-通过 `callAction` 动作总线与纯静态宿主通信。
+为极简模式（`web-minimal`）写 iframe 插件：声明 `plugin.json`、写入口 HTML、按需挂一个后端子进程。
+业务数据直接调同源 `/api/*`，宿主能力与共享 UI 状态通过 `callAction` 动作总线；判断规则见 `references/api.md`。
 
 不适用：
 
@@ -43,7 +43,7 @@ agent_vm/ui-plugin/<id>/
 插件根目录必须有 `README.md`，写给后续接手的人类和其他 Agent，不是宣传文案。至少写清：
 
 1. **结构**：插件做什么、占用哪个槽、入口文件与各 `.js` / `.css` / `server/` 的分工。
-2. **接口**：用到的宿主 `callAction`、事件、后端 RPC handler，以及数据从哪来、写到哪去。
+2. **接口**：用到的 `/api/*`、宿主 `callAction`、事件、后端 RPC handler，以及数据从哪来、写到哪去。
 3. **配置**：`configSchema` 每项的含义、默认值与生效方式。
 4. **维护**：本地怎么启动/调试、改完怎么验证、哪些文件或契约不能随意动、已知限制。
 5. **验证**：一条能复现主流程的最短操作路径，方便下一位 Agent 改完后自测。
@@ -53,7 +53,7 @@ agent_vm/ui-plugin/<id>/
 ## 先定三件事
 
 1. **入驻区域**：只声明 `slot.area`，窗口形态（单例 / 面板 / 浮窗 / 模态）由宿主决定。
-2. **是否需要后端**：纯前端优先；只有要访问本地进程、文件或长连接时才加 `backend`。
+2. **是否需要后端**：纯前端优先；业务数据与文件读写直接调 `/api/*`，只有要自定义本地进程、私有依赖或长连接时才加 `backend`。
 3. **是否需要配置**：需要用户可调参数就写 `configSchema`，插件侧监听 `configApply` 或主动 `config.get`。
 
 ### `slot.area` 速查
@@ -75,7 +75,8 @@ agent_vm/ui-plugin/<id>/
 
 | 要实现 | 读 |
 | --- | --- |
-| 发消息、中断、会话 / 分支 / 项目 / 待审批请求 | `references/session.md` |
+| 任务、记忆、工具、文件、Graph、AgentLoop、配置等后端业务；何时用 API / `callAction` | `references/api.md` |
+| 发消息、会话 / 分支 / 项目 / 待审批请求（中断直接调 API） | `references/session.md` |
 | 读写插件配置、打开设置中心 | `references/config.md` |
 | 选文件 / 文件夹、文件预览、把文件交给 Agent | `references/files.md` |
 | 浮窗拖动、关闭、隐藏 | `references/container.md` |
@@ -113,7 +114,7 @@ agent_vm/ui-plugin/<id>/
 
 ## 通信协议
 
-纯数据读写直接 `fetch('/api/*')`（任务、记忆、工具、项目/请求列表等）；`callAction` 只用于宿主能力（窗口、原生对话框、浏览器、设置、插件生命周期、预览）和需要协调宿主状态的操作（会话切换、草稿、忙碌判断、事件广播）。
+纯数据读写直接 `fetch('/api/*')`（任务、记忆、工具、项目/请求列表等），分类与选择规则见 `references/api.md`；`callAction` 只用于宿主能力（窗口、原生对话框、浏览器、设置、插件生命周期、预览）和需要协调宿主状态的操作（会话切换、草稿、忙碌判断、事件广播）。
 
 请求：
 
