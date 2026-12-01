@@ -266,7 +266,8 @@ async def _run_single_eval_case(
                 "prompt": prompt,
                 "expected_output": qa_expected,
             },
-            graph_name="skill_eval",
+            executor="skill_eval",
+            worker_kind="worker-team",
             # 💡 核心修复：注入 iteration_idx 确保每次迭代生成独立的 Task 存档
             task_id=f"eval_{workplace_id}_iter{iteration_idx}_{case_id}",
             source=TaskSource.EVOLVE,

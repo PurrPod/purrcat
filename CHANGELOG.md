@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Unified executor dispatch**: `Task` dispatches by `executor` + `worker_kind` — a graph (`worker-team`, multi-agent) or an `enable: worker` agentloop (`worker`, single agent); agentloops are synthesized into a fixed single-node graph in memory (never written to `GRAPHS_DIR`) and listed together with graphs via `Task(action="list_workers")` and `GET /api/workers`.
+- **Worker agentloops**: AgentLoop YAML accepts `enable` (`main` / `worker`, single or list; default `main`) and `model`; only `main` loops appear in the chat paradigm list, and worker loops can be resumed from the `meta.json` graph snapshot without depending on graph files.
+- **`default_worker` agentloop**: the built-in `default` graph is replaced by the `enable: worker` agentloop `default_worker`, which keeps the spec-optional workflow; omitting `executor` dispatches to it.
 - **Compaction history archive**: every memory compaction moves the full window into `<session>/archives/`, and the history API concatenates archives, a `context.compacted` marker and the current window so the chat keeps showing pre-compaction messages while the model only sees the compacted window.
 - **Context budget alias**: `@BUDGET` expands to the current context usage (`38% of 500k`) and the default paradigm injects it every 10 loop rounds.
 - **Memo context actions**: `Memo(action="compact")` enters the existing summary loop to rebuild the system prompt and keep only the handoff summary; `Memo(action="get_budget")` returns the `@BUDGET` text.
@@ -55,6 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
+- **Built-in `default` graph**: removed `graph_templates/default` and its seeding; `BUILTIN_GRAPH_NAMES` now only contains `skill_eval`, and its template seeding / read-only guard are unchanged.
 - **Project `MEMORY.md`**: project memory files, their legacy `PROJECT.md` migration and the filesystem permission special-case are removed in favor of the per-project git doc repository.
 - **Timer service**: removed `src/timer/`, the `/api/timer` routes, its startup lifecycle hook and the `timer` task source; background tasks no longer support scheduled dispatch.
 - **Heartbeat**: removed `src/agent/heartbeat.py`, the `/api/tools/heartbeat` endpoints, `heartbeat.json` seeding, the `GOAL.md` file and the self-host panel in the chat reference picker; the note plugin now schedules its own reminders in the page and stops when the panel is closed.

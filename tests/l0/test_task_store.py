@@ -24,7 +24,8 @@ def test_build_disk_task_falls_back_to_file_time():
     assert summary == {
         "id": "t1",
         "name": "demo",
-        "graph_name": "default",
+        "executor": "default_worker",
+        "worker_kind": "worker-team",
         "state": "idle",
         "step": 0,
         "expert_type": "Task",
@@ -90,7 +91,8 @@ def test_scan_disk_tasks_reads_new_format_meta_and_state(tmp_path):
 
     assert set(tasks) == {"t1"}
     assert tasks["t1"]["name"] == "one"
-    assert tasks["t1"]["graph_name"] == "demo"
+    assert tasks["t1"]["executor"] == "demo"
+    assert tasks["t1"]["worker_kind"] == "worker-team"
     assert tasks["t1"]["state"] == "completed"
     assert tasks["t1"]["token_usage"] == 321
     assert tasks["t1"]["create_time"] == "2026-02-01 10:00:00"

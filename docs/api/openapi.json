@@ -650,8 +650,9 @@
       },
       "RunTaskRequest": {
         "properties": {
-          "graph_name": {
-            "title": "Graph Name",
+          "executor": {
+            "default": "",
+            "title": "Executor",
             "type": "string"
           },
           "inputs": {
@@ -668,11 +669,15 @@
           "task_name": {
             "title": "Task Name",
             "type": "string"
+          },
+          "worker_kind": {
+            "default": "",
+            "title": "Worker Kind",
+            "type": "string"
           }
         },
         "required": [
-          "task_name",
-          "graph_name"
+          "task_name"
         ],
         "title": "RunTaskRequest",
         "type": "object"
@@ -6249,7 +6254,7 @@
     },
     "/api/tasks/run": {
       "post": {
-        "description": "创建并启动新任务：接收工作流名称和初始输入参数，抛入后台异步执行",
+        "description": "创建并启动新任务：接收 executor（worker / worker-team）与初始输入参数，抛入后台异步执行",
         "operationId": "run_task_api_api_tasks_run_post",
         "requestBody": {
           "content": {
@@ -7987,6 +7992,33 @@
         "summary": "Api Webmin Serve Wallpaper",
         "tags": [
           "WebMinimal"
+        ]
+      }
+    },
+    "/api/workers": {
+      "get": {
+        "description": "返回可用派发单元：{kind, name, description, model, schema}。",
+        "operationId": "list_workers_api_api_workers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Workers Api Api Workers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Workers Api",
+        "tags": [
+          "Workers"
         ]
       }
     }

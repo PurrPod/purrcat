@@ -14,8 +14,8 @@
     可选后端、自检清单，以及「要实现什么功能 → 读哪个 API 参考」的索引。
   - `references/`：按模块拆分为 `session.md` / `config.md` / `files.md` / `container.md` /
     `plugin.md` / `browser.md` / `events.md`，各自只放对应 `actionId` 与事件。
-  - `templates/`：`libraries/minimalist/` 与 `libraries/vercel/` 两套内置组件库（含各自的 `SKILL.md`、
-    token CSS、`components/` 与 `preview/`），以及 `backend/server/server.js` 后端骨架参考。
+  - `templates/`：`libraries/minimalist/` 内置组件库（含 `SKILL.md`、token CSS、`components/` 与
+    `preview/`），以及 `backend/server/server.js` 后端骨架参考。
 - `KernelUpgrade(action="create", type="ui-plugin")`：生成 `agent_vm/ui-plugin/<id>/` 的
   `plugin.json` 与 `index.html` 后，把手册整体拷到 `<plugin_dir>/guide/`，返回文本只给路径与本次目标，
   不再内联整篇指南。
@@ -31,8 +31,8 @@
 - [ ] AC-1：create 后插件目录含 `plugin.json`、`index.html` 与 `guide/SKILL.md`；
       返回文本包含 `guide/SKILL.md`、当前区域与本次目标。
 - [ ] AC-2：`SKILL.md` 含 API 索引，覆盖 7 个模块的 `references/*.md`，且每个参考文件存在。
-- [ ] AC-3：`templates/libraries/minimalist` 与 `templates/libraries/vercel` 均含 `SKILL.md`、
-      `colors_and_type.css` 与 `components/index.json`；`templates/backend/server/server.js` 保留 `ready` 握手。
+- [ ] AC-3：`templates/libraries/minimalist` 含 `SKILL.md`、`colors_and_type.css` 与
+      `components/index.json`；`templates/backend/server/server.js` 保留 `ready` 握手。
 - [ ] AC-4：upgrade 会把插件拷到沙盒根，并补齐/刷新 `guide/`；源已在沙盒时也能补手册。
 - [ ] AC-5：`src/utils/builtin_skills/` 不再包含该手册；`sync_builtin_skills()` 行为不变。
 - [ ] AC-6：`docs/plugins/ui-plugin.md` 与 `CHANGELOG.md` 同步说明新分发方式。

@@ -143,7 +143,7 @@ window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get'
 
 ## 设计与排版
 
-- 风格优先按用户要求和用户偏好来选；两者都没有时，到 `templates/libraries/` 参考两套内置组件库（`minimalist/` 与 `vercel/`），先读各自的 `SKILL.md` / `README.md`，再按需取 `colors_and_type.css`、`components/` 与 `preview/`。
+- 风格统一使用内置 `minimalist/` 组件库：先读 `templates/libraries/minimalist/SKILL.md` / `README.md`，再按需取 `colors_and_type.css`、`components/` 与 `preview/`。
 - 砍掉标语、提示文字和次要标签。如果一个页面非得靠这些东西才看得懂，那就去改布局。每个决定都要同时提升用户体验（UX）、开发者体验（DX）和智能体体验（AX），而且不能弄坏任何东西。
 - 插件是宿主容器里的一小块：分栏最多一层，宽度不够优先上下堆叠；组件之间留呼吸空间，别靠缩小字号硬塞。
 - 不要在插件里再造一套会话列表 / 历史记录（已由 `sidebar` / `session` 槽负责）；需要数据调 `sessions.list` / `state.get`。

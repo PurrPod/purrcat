@@ -24,6 +24,7 @@ from . import (
     task_state,
 )
 from .enums import NodeState, TaskSource, TaskState
+from .executor import DEFAULT_WORKER_NAME, ExecutorError, resolve_executor
 
 TASK_INSTANCES = {}
 
@@ -111,15 +112,18 @@ class Task:
         self,
         task_name: str,
         inputs: dict,
-        graph_name: str = "default",
+        executor: str = None,
+        worker_kind: str = None,
         task_id: str = None,
         source: str = TaskSource.SYSTEM.value,
+        graph_snapshot: dict = None,
     ):
         self.task_id = task_id or uuid.uuid4().hex
         self.task_name = task_name
         self.inputs = inputs
         self.outputs = {}
-        self.graph_name = graph_name
+        self.executor = executor or DEFAULT_WORKER_NAME
+        self.worker_kind = worker_kind or None
         self.source = normalize_task_source(source)
 
         self.node_state = {}  # 节点状态 {node_id: NodeState}
@@ -158,8 +162,8 @@ class Task:
         if self.task_id not in TASK_INSTANCES:
             TASK_INSTANCES[self.task_id] = self
 
-        self.load_graph()
-        self.core = self.graph.get("core", "openai:deepseek-v4-flash")
+        self.load_graph(graph_snapshot=graph_snapshot)
+        self.core = self.graph.get("core") or "openai:deepseek-v4-flash"
         self.model = Model(self.core)
 
         self.reload()
@@ -167,16 +171,22 @@ class Task:
         # 🌟 只在创建时保存一次元数据，后续不再修改
         self.save_meta()
 
-    def load_graph(self):
-        from src.utils.config import GRAPHS_DIR
-
-        graph = graph_spec.load_graph_file(GRAPHS_DIR, self.graph_name)
-        if graph is None:
-            message = f"找不到图表定义文件: {self.graph_name}"
-            self.state = TaskState.ERROR
-            self.init_error = message
-            return {"status": "error", "message": message}
-        self.graph = graph
+    def load_graph(self, graph_snapshot: dict = None):
+        """解析 executor；传入快照时直接复用（worker 不依赖 GRAPHS_DIR）。"""
+        if graph_snapshot is not None:
+            self.graph = graph_snapshot
+            self.worker_kind = self.worker_kind or "worker-team"
+        else:
+            try:
+                resolved = resolve_executor(self.executor, self.worker_kind)
+            except ExecutorError as e:
+                message = str(e)
+                self.state = TaskState.ERROR
+                self.init_error = message
+                return {"status": "error", "message": message}
+            self.executor = resolved["name"]
+            self.worker_kind = resolved["kind"]
+            self.graph = resolved["graph"]
 
         error_msg = graph_spec.validate_global_inputs(
             self.inputs, self.graph.get("global_schema", {})
@@ -216,6 +226,17 @@ class Task:
         if self.node_list:
             return ""
         return self._build_node_instances()
+
+    def _rebuild_nodes_keep_state(self) -> str:
+        """按当前 graph 重建节点实例，保留已恢复的节点状态（用于续跑）。"""
+        saved = dict(self.node_state)
+        err = self._build_node_instances()
+        if err:
+            return err
+        self.node_state = {
+            node_id: saved.get(node_id, NodeState.READY) for node_id in self.node_list
+        }
+        return ""
 
     async def run(self, max_concurrency: int = 5):
         if self.state == TaskState.ERROR and self.init_error:
@@ -532,15 +553,19 @@ class Task:
 
         task_id = data.get("task_id")
         task_name = data.get("name", data.get("task_name", "unnamed_task"))
-        graph_name = data.get("graph_name", "default")
+        executor = data.get("executor") or data.get("graph_name") or DEFAULT_WORKER_NAME
+        worker_kind = data.get("worker_kind") or "worker-team"
         inputs = data.get("inputs", {})
         saved_core = data.get("core", "")
+        graph_snapshot = data.get("graph") or None
 
         task = Task(
             task_name=task_name,
             inputs=inputs,
-            graph_name=graph_name,
+            executor=executor,
+            worker_kind=worker_kind,
             task_id=task_id,
+            graph_snapshot=graph_snapshot,
         )
         task.checkpoint_dir = checkpoint_dir
 
@@ -548,11 +573,11 @@ class Task:
             "create_time", datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         )
 
-        if saved_core:
+        if saved_core and saved_core != task.core:
             task.core = saved_core
-            from src.model.facade import Model
+            from src.model.facade import Model as FacadeModel
 
-            task.model = Model(task.core)
+            task.model = FacadeModel(task.core)
 
         return task
 

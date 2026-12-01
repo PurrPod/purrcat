@@ -2,13 +2,14 @@
 Skill 进化工厂核心逻辑 (evolve/skill/factory.py)
 """
 
+import json
 import os
 import shutil
 import uuid
 import subprocess
 from datetime import datetime
 
-from src.evolve.common.templates import write_goal_and_guide
+from src.evolve.common.templates import goal_summary, write_goal_and_guide
 from src.utils.config import SKILL_DIR, AGENT_VM_DIR
 
 # 引入新的生成器
@@ -43,7 +44,11 @@ def skill_improve_init(
         for sub_dir in ["scripts", "references", "assets", "evals", "evals/files"]:
             os.makedirs(os.path.join(workplace_skill_dir, sub_dir), exist_ok=True)
 
-        skill_md_content = f"---\nname: {skill_name}\ndescription: 请在此处填写对 {skill_name} 的描述信息（1-1024个字符）。必须使用祈使句（如：Use this skill when...）。\n---\n\n## 步骤说明\n\n在此处编写具体的任务执行指令...\n"
+        desc_text = goal_summary(
+            goal, f"Use this skill when the user needs {skill_name}."
+        )
+        desc_meta = json.dumps(desc_text, ensure_ascii=False)
+        skill_md_content = f"---\nname: {skill_name}\ndescription: {desc_meta}\n---\n\n## 步骤说明\n\n在此处编写具体的任务执行指令...\n"
         with open(
             os.path.join(workplace_skill_dir, "SKILL.md"),
             "w",

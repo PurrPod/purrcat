@@ -87,7 +87,8 @@ class TaskPushReq(BaseModel):
 
 class RunTaskRequest(BaseModel):
     task_name: str
-    graph_name: str
+    executor: str = ""
+    worker_kind: str = ""
     inputs: dict = {}
     # UI 插件派发时传入自己的插件 id，任务来源记为 ui:<plugin_id>
     plugin_id: str = ""
@@ -105,11 +106,12 @@ def list_tasks_api():
 
 @router.post("/run")
 async def run_task_api(req: RunTaskRequest, background_tasks: BackgroundTasks):
-    """创建并启动新任务：接收工作流名称和初始输入参数，抛入后台异步执行"""
+    """创建并启动新任务：接收 executor（worker / worker-team）与初始输入参数，抛入后台异步执行"""
     try:
         task = Task(
             task_name=req.task_name,
-            graph_name=req.graph_name,
+            executor=req.executor or None,
+            worker_kind=req.worker_kind or None,
             inputs=req.inputs,
             source=task_source_for_ui(req.plugin_id),
         )

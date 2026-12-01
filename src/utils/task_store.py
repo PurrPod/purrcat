@@ -8,6 +8,8 @@ from src.utils._fs import find_child_dir_by_token, read_jsonl
 from src.utils.config import DATA_DIR
 
 DEFAULT_CREATE_TIME = "2025-01-01 00:00:00"
+DEFAULT_WORKER_NAME = "default_worker"
+DEFAULT_WORKER_KIND = "worker-team"
 
 # 进程重启后不可能还有任务在跑；磁盘上残留的运行态统一视为中断。
 STALE_TASK_STATES = ("running", "starting")
@@ -85,7 +87,10 @@ def build_disk_task(data: dict, fallback_create_time: str) -> dict | None:
     return {
         "id": tid,
         "name": data.get("name", "Unknown"),
-        "graph_name": data.get("graph_name", "default"),
+        "executor": data.get("executor")
+        or data.get("graph_name")
+        or DEFAULT_WORKER_NAME,
+        "worker_kind": data.get("worker_kind") or DEFAULT_WORKER_KIND,
         "state": normalize_task_state(data.get("state", "idle")),
         "step": data.get("step", 0),
         "expert_type": "Task",
@@ -108,7 +113,10 @@ def build_new_format_task(directory: str) -> dict | None:
     return {
         "id": tid,
         "name": meta.get("name", "Unknown"),
-        "graph_name": meta.get("graph_name", "default"),
+        "executor": meta.get("executor")
+        or meta.get("graph_name")
+        or DEFAULT_WORKER_NAME,
+        "worker_kind": meta.get("worker_kind") or DEFAULT_WORKER_KIND,
         "state": normalize_task_state(state.get("state", "idle")),
         "step": 0,
         "expert_type": "Task",
@@ -125,7 +133,8 @@ def build_active_task(task) -> dict:
     return {
         "id": task.task_id,
         "name": task.task_name,
-        "graph_name": getattr(task, "graph_name", "default"),
+        "executor": getattr(task, "executor", DEFAULT_WORKER_NAME),
+        "worker_kind": getattr(task, "worker_kind", "") or DEFAULT_WORKER_KIND,
         "state": getattr(task.state, "value", task.state),  # 防御 Enum 类型
         "step": getattr(task, "step", 0),
         "expert_type": task.__class__.__name__,
@@ -229,7 +238,10 @@ def load_task_checkpoint(task_id: str) -> dict | None:
     return {
         "task_id": meta.get("task_id") or state.get("task_id") or task_id,
         "name": meta.get("name", "Unknown"),
-        "graph_name": meta.get("graph_name", "default"),
+        "executor": meta.get("executor")
+        or meta.get("graph_name")
+        or DEFAULT_WORKER_NAME,
+        "worker_kind": meta.get("worker_kind") or DEFAULT_WORKER_KIND,
         "create_time": meta.get("create_time", ""),
         "graph": meta.get("graph", {}),
         "state": normalize_task_state(state.get("state", "idle")),

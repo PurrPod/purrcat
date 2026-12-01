@@ -176,7 +176,7 @@
   function renderSide() {
     sideBodyEl.innerHTML = '';
     if (!state.workplaces.length) {
-      sideBodyEl.appendChild(EV.el('div', 'hint', '暂无加工中的 MCP 沙盒。\n让 Agent 在进化工厂中启动一次 MCP 构建后，沙盒会出现在这里。'));
+      sideBodyEl.appendChild(EV.el('div', 'hint', '暂无 MCP 沙盒'));
       return;
     }
     state.workplaces.forEach(function (wp) {
@@ -185,7 +185,6 @@
       var nm = EV.el('div', 'item-name');
       nm.appendChild(EV.el('span', 'nm', wp.name));
       item.appendChild(nm);
-      item.appendChild(EV.el('div', 'item-sub', wp.workplace_id));
       var x = EV.el('button', 'item-x');
       x.title = '清理沙盒';
       x.innerHTML = EV.icon('trash', 14);
@@ -201,8 +200,8 @@
     if (!state.activeWp) {
       var c = EV.el('div', 'center');
       c.innerHTML = EV.icon('server', 36);
-      c.appendChild(EV.el('div', 'big', '从左侧选择一个加工中的 MCP 沙盒'));
-      c.appendChild(EV.el('div', 'sub', '沙盒由 Agent 在进化工厂中生成。选中后可直接运行测试、在顶栏打开文件目录并批准合并。'));
+      c.appendChild(EV.el('div', 'big', '选择一个 MCP 沙盒'));
+      return c;
       bodyEl.appendChild(c);
       return;
     }
@@ -235,7 +234,7 @@
     left.appendChild(head);
 
     var lb = EV.el('div', 'side-body');
-    if (!state.iterations.length) lb.appendChild(EV.el('div', 'hint', '暂无测试存档。\n点击上方播放按钮启动流水线。'));
+    if (!state.iterations.length) lb.appendChild(EV.el('div', 'hint', '暂无测试'));
     state.iterations.forEach(function (iter) {
       var it = EV.el('div', 'item' + (state.activeIteration === iter ? ' on' : ''));
       it.appendChild(EV.el('div', 'item-name', 'Iteration ' + iter));
@@ -246,7 +245,7 @@
 
     var right = EV.el('div', 'main');
     if (!state.reportHtml) {
-      right.appendChild(EV.el('div', 'hint', '此轮次尚未生成测试报告。\n点击上方播放按钮启动流水线。'));
+      right.appendChild(EV.el('div', 'hint', '未生成报告'));
     } else {
       var frame = EV.el('iframe', 'report-frame');
       frame.setAttribute('sandbox', '');

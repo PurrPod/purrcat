@@ -133,5 +133,5 @@ def test_task_param_validation_reports_missing_and_extra():
     assert extra == ["unknown"]
     assert "缺少必填参数" in text
     assert "'unknown'" in text
-    assert "action='list_graphs'" in text
+    assert "action='list_workers'" in text
     assert task_shared.build_param_error_text([], [], "report") == ""

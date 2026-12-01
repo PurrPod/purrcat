@@ -46,7 +46,7 @@ def test_generated_scaffolds_are_byte_identical():
         "b8d6b119452ac10b21e0cf30de5201d153c3c74f2941a1f414dc61f1d451c5b1"
     )
     assert _sha(agentloop_factory._skeleton("demo")) == (
-        "0dda0ffc7e0dea436f965f2a8bd135b7b649da06a6e7b031372914324ad0a4c2"
+        "eaae832bd43fb91254ef86218fd22b3aaceeb0cfa9d506e7cb3c36e6aea37ad6"
     )
     # graph 骨架是 dict，逐字锁用序列化文本。
     assert _sha(str(graph_factory._skeleton("demo"))) == (

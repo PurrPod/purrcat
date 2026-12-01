@@ -61,12 +61,15 @@ def read_node_approvals(checkpoint_dir: str) -> dict:
 
 
 def save_meta(task) -> None:
-    """保存任务创建时不变的静态数据（graph、inputs、task_id 等）。"""
+    """保存任务创建时不变的静态数据（executor、graph、inputs、task_id 等）。"""
+    from .executor import DEFAULT_WORKER_NAME
+
     os.makedirs(task.checkpoint_dir, exist_ok=True)
     meta_data = {
         "task_id": task.task_id,
         "name": getattr(task, "task_name", "unnamed_task"),
-        "graph_name": getattr(task, "graph_name", "default"),
+        "executor": getattr(task, "executor", DEFAULT_WORKER_NAME),
+        "worker_kind": getattr(task, "worker_kind", "") or "worker-team",
         "create_time": getattr(task, "create_time", "2025-01-01 00:00:00"),
         "core": getattr(task, "core", ""),
         "source": getattr(task, "source", "system"),
@@ -111,6 +114,7 @@ def reload(task) -> None:
     old_checkpoint_path = os.path.join(task.checkpoint_dir, "checkpoint.json")
 
     try:
+        restored = False
         # 最新格式：state.json + meta.json
         if os.path.exists(state_path) and os.path.exists(meta_path):
             with open(state_path, "r", encoding="utf-8") as f:
@@ -126,7 +130,20 @@ def reload(task) -> None:
             task.create_time = meta_data.get("create_time", "2025-01-01 00:00:00")
             task.source = meta_data.get("source", getattr(task, "source", "system"))
             task.inputs = meta_data.get("inputs", {})
+            task.executor = (
+                meta_data.get("executor")
+                or meta_data.get("graph_name")
+                or getattr(task, "executor", "")
+            )
+            if meta_data.get("worker_kind"):
+                task.worker_kind = meta_data["worker_kind"]
+            elif meta_data.get("graph_name") and not meta_data.get("executor"):
+                # 旧任务只有 graph_name，按 worker-team 处理
+                task.worker_kind = "worker-team"
+            else:
+                task.worker_kind = getattr(task, "worker_kind", "") or "worker-team"
             task.graph = meta_data.get("graph", task.graph)
+            restored = True
 
             saved_states = state_data.get("node_state", state_data.get("dag_state", {}))
             task.node_state = checkpoint_io.restore_node_states(saved_states)
@@ -163,6 +180,7 @@ def reload(task) -> None:
             )
 
             task.graph = graph_data
+            restored = True
 
             if os.path.exists(mailboxes_path):
                 with open(mailboxes_path, "r", encoding="utf-8") as f:
@@ -180,6 +198,17 @@ def reload(task) -> None:
             task.inputs = data.get("inputs", {})
             task.outputs = data.get("outputs", {})
             task.graph = data.get("graph", task.graph)
+            task.executor = (
+                data.get("executor")
+                or data.get("graph_name")
+                or getattr(task, "executor", "")
+            )
+            task.worker_kind = (
+                data.get("worker_kind")
+                or getattr(task, "worker_kind", "")
+                or "worker-team"
+            )
+            restored = True
             task.create_time = data.get("create_time", "2025-01-01 00:00:00")
 
             saved_states = data.get("node_state", data.get("dag_state", {}))
@@ -194,6 +223,12 @@ def reload(task) -> None:
         # 无论从哪里加载，强行剔除内存里的 messages，防止污染新架构
         for _node_id, mem in task.node_memory.items():
             mem.pop("messages", None)
+
+        # 快照恢复后必须重建节点实例，否则续跑会因「有图无节点」被判为完成
+        if restored and (task.graph or {}).get("nodes"):
+            err = task._rebuild_nodes_keep_state()
+            if err:
+                task.init_error = err
 
     except Exception as e:
         print(f"❌ 读取 Checkpoint 失败: {e}")

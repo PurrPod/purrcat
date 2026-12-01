@@ -191,6 +191,64 @@ def unified_rollback(name: str, module_type: str) -> str:
 # ==========================================
 # 🚀 编排入口（供路由薄委托）
 # ==========================================
+_GOAL_HEADER_LINES = {"🎯 Build Goal", "Build Goal"}
+
+
+def _read_goal_line(workplace_dir: str) -> str:
+    """取 GOAL.md 的第一行有效文本（跳过模板标题），作为沙盒缺省说明。"""
+    try:
+        with open(os.path.join(workplace_dir, "GOAL.md"), "r", encoding="utf-8") as f:
+            text = f.read(4096)
+    except OSError:
+        return ""
+    for line in text.splitlines():
+        line = line.strip().lstrip("#").strip()
+        if line and line not in _GOAL_HEADER_LINES:
+            return line[:200]
+    return ""
+
+
+def _workplace_description(module_type: str, workplace_dir: str, name: str) -> str:
+    """从沙盒本体读取一行 description，读不到时回落 GOAL.md。"""
+    try:
+        if module_type == "skill":
+            from pathlib import Path
+
+            from src.utils.skill_helper import _parse_skill_md
+
+            skill_md = os.path.join(workplace_dir, name, "SKILL.md")
+            if os.path.isfile(skill_md):
+                meta = _parse_skill_md(Path(skill_md)).get("metadata", {})
+                desc = str(meta.get("description") or meta.get("desc") or "").strip()
+                # 骨架里的占位说明不算描述；带引号的 frontmatter 值去掉外层引号
+                if len(desc) >= 2 and desc[0] == desc[-1] and desc[0] in "\"'":
+                    desc = desc[1:-1].strip()
+                if desc and not desc.startswith("请在此处填写"):
+                    return desc
+        elif module_type == "graph":
+            graph_file = os.path.join(workplace_dir, name, "graph.json")
+            if os.path.isfile(graph_file):
+                with open(graph_file, "r", encoding="utf-8") as f:
+                    desc = (json.load(f) or {}).get("description") or ""
+                if desc:
+                    return str(desc).strip()
+        elif module_type == "agentloop":
+            for item in sorted(os.listdir(workplace_dir)):
+                if not item.endswith((".yaml", ".yml")):
+                    continue
+                path = os.path.join(workplace_dir, item)
+                if not os.path.isfile(path):
+                    continue
+                with open(path, "r", encoding="utf-8") as f:
+                    desc = (yaml.safe_load(f) or {}).get("description") or ""
+                if desc:
+                    return str(desc).strip()
+                break
+    except Exception:  # noqa: BLE001 - 描述缺失不应影响沙盒列表
+        pass
+    return _read_goal_line(workplace_dir)
+
+
 def scan_workplaces(module_type: str) -> list:
     """扫描指定加工厂的沙盒列表。"""
     workplaces = []
@@ -213,7 +271,14 @@ def scan_workplaces(module_type: str) -> list:
                         break
                 if item_name != "unknown":
                     workplaces.append(
-                        {"workplace_id": wid, "name": item_name, "status": "processing"}
+                        {
+                            "workplace_id": wid,
+                            "name": item_name,
+                            "status": "processing",
+                            "description": _workplace_description(
+                                module_type, w_path, item_name
+                            ),
+                        }
                     )
                 continue
 
@@ -228,7 +293,14 @@ def scan_workplaces(module_type: str) -> list:
                         break
                 if item_name != "unknown":
                     workplaces.append(
-                        {"workplace_id": wid, "name": item_name, "status": "processing"}
+                        {
+                            "workplace_id": wid,
+                            "name": item_name,
+                            "status": "processing",
+                            "description": _workplace_description(
+                                module_type, w_path, item_name
+                            ),
+                        }
                     )
                 continue
 
@@ -253,7 +325,14 @@ def scan_workplaces(module_type: str) -> list:
                 break
             if item_name != "unknown":
                 workplaces.append(
-                    {"workplace_id": wid, "name": item_name, "status": "processing"}
+                    {
+                        "workplace_id": wid,
+                        "name": item_name,
+                        "status": "processing",
+                        "description": _workplace_description(
+                            module_type, w_path, item_name
+                        ),
+                    }
                 )
     return workplaces
 

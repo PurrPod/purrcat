@@ -1,4 +1,4 @@
-"""Task 工具的纯校验逻辑：任务名与图参数，不触碰磁盘。"""
+"""Task 工具的纯校验逻辑：任务名与 executor 参数，不触碰磁盘。"""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def collect_extra_keys(param_schema: dict, inputs: dict) -> list[str]:
 
 
 def build_param_error_text(
-    missing_required: list[dict], extra_keys: list[str], graph_name: str
+    missing_required: list[dict], extra_keys: list[str], executor: str
 ) -> str:
     """返回参数错误提示；无错误时返回空串。"""
     validation_errors = []
@@ -56,7 +56,7 @@ def build_param_error_text(
 
     help_text = "\n".join(validation_errors)
     help_text += (
-        f"\n\n引导建议：你不确定参数时，请先调用 action='list_graphs' "
-        f"仔细查看 '{graph_name}' 需要的 inputs 参数格式后再试！"
+        f"\n\n引导建议：你不确定参数时，请先调用 action='list_workers' "
+        f"仔细查看 '{executor}' 需要的 inputs 参数格式后再试！"
     )
     return help_text

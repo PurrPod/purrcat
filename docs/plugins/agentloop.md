@@ -23,6 +23,8 @@ AgentLoop（范式 / PARADIGM）用一份 YAML 声明**每轮循环在各阶段�
 ```yaml
 name: my-paradigm
 description: 中文一句话描述
+enable: main                   # main（聊天范式）/ worker（后台 Worker），可为数组
+model: openai:deepseek-v4-flash  # 可选：Worker 派发时使用的 task 段模型
 path: agent_vm                # 执行环境标识（保持默认即可）
 loop_end_max_retry: 3         # on_loop_end 检查未通过时的最大重试轮数
 hooks:
@@ -44,9 +46,15 @@ hooks:
 | --- | --- | --- |
 | `name` | 是 | 安装标识，与文件名一致 |
 | `description` | 建议 | 一句话描述 |
+| `enable` | 否 | `main` / `worker`，可为数组（如 `[main, worker]`），缺省 `main` |
+| `model` | 否 | Worker 派发时使用的模型名，须存在于 `model.json` 的 task 段；缺省用 task 段默认模型 |
 | `path` | 是 | 执行环境，保持 `agent_vm` |
 | `loop_end_max_retry` | 否 | `on_loop_end` 检查未通过时的最大重试轮数 |
 | `hooks` | 是 | 阶段 → hook 列表的映射 |
+
+`enable` 含 `main` 的 YAML 才出现在主聊天范式列表、可被会话热切换；含 `worker` 的可作为后台任务派发（`executor` + `worker_kind=worker`），但不出现在聊天范式选择里。内置 `default_worker` 即 `enable: worker`，省略 `executor` 时任务默认派发给它。
+
+进化工厂的 AgentLoop 编辑页右下角有一张设置卡片，可直接编辑 `model`、`enable`（多选）和 `description`；其余顶层字段保持原样。
 
 ---
 

@@ -114,6 +114,9 @@ def installed_sensor_entries(config, extension_dir: str) -> list:
                 if isinstance(entry, dict)
                 else False,
                 "has_code": os.path.exists(os.path.join(extension_dir, f"{name}.py")),
+                "description": str(entry.get("description") or "")
+                if isinstance(entry, dict)
+                else "",
             }
         )
     return installed

@@ -448,7 +448,7 @@
       function (open) { state.drawers.files = open; },
       function (body) {
         if (!state.files.length) {
-          body.appendChild(EV.el('div', 'hint', '暂无已保存的图谱。'));
+          body.appendChild(EV.el('div', 'hint', '暂无图谱'));
           return;
         }
         state.files.forEach(function (f) {
@@ -537,7 +537,7 @@
   // 沙盒内：列出 Graph 工厂加工中的产物（点击直接载入可视化画布编辑）
   function renderSandboxList(body) {
     if (!state.workplaces.length) {
-      body.appendChild(EV.el('div', 'hint', '沙盒内暂无正在加工的 Graph 产物。'));
+      body.appendChild(EV.el('div', 'hint', '暂无 Graph 沙盒'));
       return;
     }
     state.workplaces.forEach(function (wp) {
@@ -547,7 +547,6 @@
       nm.innerHTML = EV.icon('graph', 14);
       nm.appendChild(EV.el('span', 'nm', wp.name));
       item.appendChild(nm);
-      item.appendChild(EV.el('div', 'item-sub', '沙盒 ' + wp.workplace_id));
       var x = EV.el('button', 'item-x');
       x.title = '清理沙盒';
       x.innerHTML = EV.icon('trash', 14);

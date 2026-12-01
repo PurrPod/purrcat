@@ -58,12 +58,13 @@ curl 'http://127.0.0.1:8000/api/graphs/nodes'
 [
   {
     "name": "trading",
-    "path": "/abs/path/graphs/trading/graph.json"
+    "path": "/abs/path/graphs/trading/graph.json",
+    "description": "股票交易操作分析"
   }
 ]
 ```
 
-返回数组，元素为 `{ name, path }`；仅包含目录下存在 `graph.json` 的 Graph。
+返回数组，元素为 `{ name, path, description }`；仅包含目录下存在 `graph.json` 的 Graph，`description` 取 `graph.json` 顶层字段，缺省为空串。
 
 **示例**
 

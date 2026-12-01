@@ -1,4 +1,4 @@
-"""内置图集合（default / skill_eval）的播种、修复与模板契约（SPEC-040）。"""
+"""内置图集合（skill_eval）的播种、修复与模板契约（SPEC-040）。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import pytest
 from src.evolve.graph.validator import validate_graph_folder
 from src.harness.graph_init import (
     BUILTIN_GRAPH_NAMES,
-    DEFAULT_GRAPH_NAME,
     SKILL_EVAL_GRAPH_NAME,
     TEMPLATES_DIR,
     ensure_builtin_graphs,
@@ -110,7 +109,3 @@ def test_skill_eval_injects_worker_and_judge_personas():
 
     assert set(loops) == {"string_agentloop_exec", "string_agentloop_eval"}
     assert all("on_build_system_prompt" in value for value in loops.values())
-
-
-def test_default_is_still_part_of_the_builtin_bundle():
-    assert DEFAULT_GRAPH_NAME in BUILTIN_GRAPH_NAMES

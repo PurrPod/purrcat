@@ -1355,8 +1355,19 @@
 
   function targetLabel(target) {
     if (target === 'main') return 'main';
-    if (target === 'default') return 'background';
+    if (target === 'default' || target === 'worker:default_worker') return 'background（default_worker）';
+    if (target.indexOf('worker:') === 0) return '[worker] ' + target.slice(7);
+    if (target.indexOf('worker-team:') === 0) return '[worker-team] ' + target.slice(12);
+    if (target.indexOf('graph:') === 0) return '[worker-team] ' + target.slice(6);
     return target;
+  }
+
+  function targetExecutor(target) {
+    if (target === 'default') return { executor: 'default_worker', worker_kind: '' };
+    if (target.indexOf('worker:') === 0) return { executor: target.slice(7), worker_kind: 'worker' };
+    if (target.indexOf('worker-team:') === 0) return { executor: target.slice(12), worker_kind: 'worker-team' };
+    if (target.indexOf('graph:') === 0) return { executor: target.slice(6), worker_kind: 'worker-team' };
+    return { executor: target, worker_kind: '' };
   }
 
   function runCardNow(card, target) {
@@ -1382,14 +1393,15 @@
       return;
     }
 
-    var graphName = target.indexOf('graph:') === 0 ? target.slice(6) : target;
+    var dispatch = targetExecutor(target);
     startRun(key, undefined, payload);
     fetch('/api/tasks/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         task_name: payload.task_name,
-        graph_name: graphName,
+        executor: dispatch.executor,
+        worker_kind: dispatch.worker_kind,
         inputs: payload.inputs,
         plugin_id: 'builtin-note'
       })
@@ -1531,14 +1543,15 @@
       });
       return;
     }
-    var graphName = target.indexOf('graph:') === 0 ? target.slice(6) : target;
+    var dispatch = targetExecutor(target);
     startRun(key, undefined, payload);
     fetch('/api/tasks/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         task_name: payload.task_name,
-        graph_name: graphName,
+        executor: dispatch.executor,
+        worker_kind: dispatch.worker_kind,
         inputs: payload.inputs,
         plugin_id: 'builtin-note'
       })
@@ -2345,7 +2358,7 @@
 
     var targets = '<option value="none"' + (card.target === 'none' ? ' selected' : '') + '>不绑定</option>' +
       '<option value="main"' + (card.target === 'main' ? ' selected' : '') + '>main 主会话</option>' +
-      '<option value="default"' + (card.target === 'default' ? ' selected' : '') + '>background（默认图）</option>';
+      '<option value="default"' + (card.target === 'default' ? ' selected' : '') + '>background（default_worker）</option>';
     // 旧笔记里还可能有自定义图名，保留可选项避免静默丢绑定。
     if (card.target !== 'none' && card.target !== 'main' && card.target !== 'default') {
       targets += '<option value="' + esc(card.target) + '" selected>' + esc(card.target) + '（旧图）</option>';

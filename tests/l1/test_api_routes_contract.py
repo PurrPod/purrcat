@@ -26,6 +26,7 @@ ROUTERS = {
     "paradigms": "src.server.api.paradigms",
     "acp": "src.server.api.acp",
     "webmin": "src.server.api.webmin",
+    "workers": "src.server.api.workers",
     "note": "src.server.api.note",
 }
 
@@ -294,6 +295,7 @@ EXPECTED_ROUTES = {
         ("/api/note", "PUT", "write_note"),
         ("/api/note/dates", "GET", "list_dates"),
     ],
+    "workers": [("/api/workers", "GET", "list_workers_api")],
 }
 
 
@@ -364,7 +366,7 @@ def test_get_tools_readonly_lists(monkeypatch, tmp_path):
 
     assert client.get("/api/tools/mcp/list").json() == ["a"]
     assert client.get("/api/tools/market/sensors/installed").json() == [
-        {"name": "demo", "enabled": True, "has_code": True}
+        {"name": "demo", "enabled": True, "has_code": True, "description": ""}
     ]
     assert client.get("/api/tools/market/graphs/installed").json() == ["g1", "g2"]
     assert client.get("/api/tools/market/ui-plugins/installed").json() == ["ui-b"]

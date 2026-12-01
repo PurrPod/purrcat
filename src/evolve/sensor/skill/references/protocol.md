@@ -40,7 +40,7 @@ prompt 响应不会立即返回——Agent 跑完当前轮次后网关才回 `{"
 available 检查 initialize 响应的 `agentCapabilities._meta.purrcat.dev.launch_task`）：
 
 ```json
-{"jsonrpc": "2.0", "id": 4, "method": "_purrcat/launch_task", "params": {"graph_name": "my_graph", "inputs": {"key": "value"}, "title": "任务标题"}}
+{"jsonrpc": "2.0", "id": 4, "method": "_purrcat/launch_task", "params": {"executor": "my_graph", "worker_kind": "worker-team", "inputs": {"key": "value"}, "title": "任务标题"}}
 ```
 
 上传文件给 Agent（content_b64 为 base64 编码的原始字节，单文件 ≤ 20MB；
@@ -94,6 +94,6 @@ Agent 发的文件（Agent 消息里含本地文件链接时网关自动追加�
 | 词汇 | 方向 | 说明 |
 | --- | --- | --- |
 | `_purrcat/upload_file` | sensor → 网关（方法） | 上传文件给 Agent（base64，单文件 ≤ 20MB；见上方出向示例） |
-| `_purrcat/launch_task` | sensor → 网关（方法） | 触发后台任务图谱（时钟类 sensor 专用，无需等 Agent 应答） |
+| `_purrcat/launch_task` | sensor → 网关（方法） | 触发后台任务（executor：graph 或 worker agentloop；时钟类 sensor 专用，无需等 Agent 应答） |
 | `_purrcat/file` | 网关 → sensor（通知） | Agent 消息提及本地文件时网关自动追加（base64，解码后自行发送到外部渠道） |
 | `_purrcat/turn_end` | 网关 → sensor（通知） | 轮次终结标记（params 带 stopReason）；不消费则忽略 |

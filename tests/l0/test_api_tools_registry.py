@@ -116,14 +116,18 @@ def test_default_branch_candidates(branch, default, expected):
 
 
 def test_installed_sensor_entries_reports_enabled_and_code_presence(tmp_path):
-    """SPEC-014 AC-2：已安装 Sensor 列表只含 name/enabled/has_code。"""
+    """SPEC-014 AC-2：已安装 Sensor 列表含 name/enabled/has_code/description。"""
     (tmp_path / "s1.py").write_text("", encoding="utf-8")
-    config = {"s1": {"enabled": True}, "s2": {"enabled": False}, "s3": "bad"}
+    config = {
+        "s1": {"enabled": True, "description": "微信消息桥"},
+        "s2": {"enabled": False},
+        "s3": "bad",
+    }
 
     assert tools_registry.installed_sensor_entries(config, str(tmp_path)) == [
-        {"name": "s1", "enabled": True, "has_code": True},
-        {"name": "s2", "enabled": False, "has_code": False},
-        {"name": "s3", "enabled": False, "has_code": False},
+        {"name": "s1", "enabled": True, "has_code": True, "description": "微信消息桥"},
+        {"name": "s2", "enabled": False, "has_code": False, "description": ""},
+        {"name": "s3", "enabled": False, "has_code": False, "description": ""},
     ]
 
 

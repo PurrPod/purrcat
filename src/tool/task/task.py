@@ -1,6 +1,5 @@
 """Task 工具主入口 - 统一调度任务创建、终止、查询和注入操作"""
 
-import json
 import os
 import traceback
 
@@ -17,57 +16,24 @@ from src.tool.filesystem.exceptions import FileSystemError, HostPathNotFoundErro
 from src.tool.utils.format import error_response, text_response, warning_response
 
 
-def _graph_info(data: dict) -> dict:
-    """把 graph.json 归一成列表与参数校验共用的摘要。"""
-    global_schema = data.get("global_schema", {})
-    required_inputs = data.get("required_inputs", {})
-
-    if global_schema:
-        param_schema = global_schema
-    else:
-        param_schema = {
-            k: {"required": True, "description": v} for k, v in required_inputs.items()
-        }
-
-    return {
-        "description": data.get("description", "无描述"),
-        "core": data.get("core", "openai:deepseek-v4-flash"),
-        "param_schema": param_schema,
-    }
+def _worker_label(kind: str) -> str:
+    """列表展示标签由 kind 派生，不维护独立字段。"""
+    return "[worker]" if kind == "worker" else "[worker-team]"
 
 
-def _get_all_graphs_info() -> dict:
-    """扫描 ~/.purrcat/graph/{name}/graph.json（文件夹架构），获取所有可用工作流图及参数要求"""
-    from src.utils.config import GRAPHS_DIR
+def _get_workers_help_text(workers: list) -> str:
+    """格式化可用 Worker（executor）列表，提供保姆级指南"""
+    if not workers:
+        return "当前没有任何可用的 Worker（graph 或 enable: worker 的 agentloop）。"
 
-    graphs = {}
-    if os.path.exists(GRAPHS_DIR):
-        for entry in os.listdir(GRAPHS_DIR):
-            graph_file = os.path.join(GRAPHS_DIR, entry, "graph.json")
-            if not os.path.isdir(os.path.join(GRAPHS_DIR, entry)) or not os.path.exists(
-                graph_file
-            ):
-                continue
-            try:
-                with open(graph_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                graphs[data.get("name", entry)] = _graph_info(data)
-            except Exception:
-                pass
-
-    return graphs
-
-
-def _get_graphs_help_text(graphs: dict) -> str:
-    """格式化可用工作流图列表，提供保姆级指南"""
-    if not graphs:
-        return "当前没有任何可用的工作流图 (Graph) 配置。"
-
-    lines = ["当前所有可用的工作流配置 (graph_name) 及其所需 inputs 如下："]
-    for g_name, info in graphs.items():
-        schema = info["param_schema"]
-        # 展示信息时附加上它使用的模型，让大模型心中有数
-        lines.append(f"\n- {g_name}: {info['description']} (驱动核心: {info['core']})")
+    lines = ["当前所有可用的 Worker（executor）及其所需 inputs 如下："]
+    for info in workers:
+        schema = info.get("schema", {})
+        lines.append(
+            f"\n- {_worker_label(info['kind'])} {info['name']}: "
+            f"{info.get('description') or '无描述'} "
+            f"(驱动核心: {info.get('model') or 'task 默认模型'})"
+        )
         if schema:
             lines.append("   需要的 inputs 参数:")
             for k, v in schema.items():
@@ -85,7 +51,7 @@ def Task(action: str, **kwargs) -> str:
     try:
         action = action.strip().lower() if action else ""
         if action not in [
-            "list_graphs",
+            "list_workers",
             "list_tasks",
             "add",
             "kill",
@@ -95,10 +61,11 @@ def Task(action: str, **kwargs) -> str:
         ]:
             return error_response(f"无效的操作: {action}", "无效action")
 
-        if action == "list_graphs":
-            # 改造：把 _get_graphs_help_text 的结果直接作为 content
+        if action == "list_workers":
+            from src.harness.executor import list_workers
+
             return text_response(
-                _get_graphs_help_text(_get_all_graphs_info()), "可用图列表"
+                _get_workers_help_text(list_workers()), "可用 Worker 列表"
             )
         if action == "list_tasks":
             return _handle_list_tasks()
@@ -118,10 +85,15 @@ def Task(action: str, **kwargs) -> str:
 
 
 def _handle_add(**kwargs) -> str:
-    from src.harness.graph_init import DEFAULT_GRAPH_NAME
+    from src.harness.executor import (
+        DEFAULT_WORKER_NAME,
+        ExecutorError,
+        resolve_executor,
+    )
 
     name = kwargs.get("name")
-    graph_name = kwargs.get("graph_name") or DEFAULT_GRAPH_NAME
+    executor = kwargs.get("executor") or DEFAULT_WORKER_NAME
+    worker_kind = kwargs.get("worker_kind") or None
     inputs = kwargs.get("inputs") or {}
 
     if not name:
@@ -135,28 +107,29 @@ def _handle_add(**kwargs) -> str:
     if name_error:
         return error_response(name_error, "名称非法")
 
-    graphs = _get_all_graphs_info()
-
-    if graph_name not in graphs:
+    try:
+        resolved = resolve_executor(executor, worker_kind)
+    except ExecutorError as e:
         return error_response(
-            f"未找到指定的工作流图: '{graph_name}'。\n"
-            "引导建议：请先调用 action='list_graphs' 获取正确的图列表和参数要求，请勿随意编造 graph_name！",
-            "图不存在",
+            f"{e}\n引导建议：请先调用 action='list_workers' 获取正确的 executor "
+            "与 worker_kind，请勿随意编造名称！",
+            "Worker不存在",
         )
 
-    graph_info = graphs[graph_name]
-    param_schema = graph_info["param_schema"]
+    param_schema = resolved["schema"]
 
     missing_required = _shared.collect_missing_required(param_schema, inputs)
     extra_keys = _shared.collect_extra_keys(param_schema, inputs)
     param_error = _shared.build_param_error_text(
-        missing_required, extra_keys, graph_name
+        missing_required, extra_keys, resolved["name"]
     )
     if param_error:
         return error_response(param_error, "参数错误")
 
     try:
-        result, error = add_task_operation(name, inputs, graph_name)
+        result, error = add_task_operation(
+            name, inputs, resolved["name"], resolved["kind"]
+        )
         if error:
             return warning_response(error, "任务创建失败")
         return text_response(
@@ -174,7 +147,9 @@ def _handle_list_tasks() -> str:
     # {"tasks": result["tasks"]} 转为平文本
     tasks_str = "\n".join(
         [
-            f"ID: {t['task_id']} | 名称: {t['name']} | 图: {t['graph_name']} | 状态: {t['state']}"
+            f"ID: {t['task_id']} | 名称: {t['name']} | "
+            f"Worker: {_worker_label(t['worker_kind'])} {t['executor']} | "
+            f"状态: {t['state']}"
             for t in result["tasks"]
         ]
     )

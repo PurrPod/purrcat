@@ -169,10 +169,15 @@ def ensure_initialized():
     except Exception as e:
         print(f"[!] 配置结构检测失败: {e}")
 
-    # 内置图（default / skill_eval）落盘到用户图目录，缺失或被改动时用模板修复
+    # 内置图（skill_eval）落盘到用户图目录，缺失或被改动时用模板修复
     from src.harness.graph_init import ensure_builtin_graphs
 
     ensure_builtin_graphs(GRAPHS_DIR)
+
+    # 内置 worker 范式（default_worker）缺失时播种，已存在则不覆盖
+    from src.utils.paradigm_api import ensure_builtin_worker_paradigm
+
+    ensure_builtin_worker_paradigm()
 
     if first_run:
         print(f"[*] 请编辑 {MODEL_CONFIG_PATH} 填入你的 Agent 模型和 API Key")

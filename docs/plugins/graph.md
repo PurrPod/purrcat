@@ -19,11 +19,11 @@ graphs/<graph-name>/          # 市场仓库中的单元
 
 **文件夹名 = `graph.json` 内的 `name` 字段**，两者必须严格一致（CI 校验）。
 
-### 内置图（`default` / `skill_eval`）
+### 内置图（`skill_eval`）
 
-`default` 与 `skill_eval` 是随包分发的内置图，模板位于 `src/harness/graph_templates/<name>/graph.json`。启动时 `ensure_builtin_graphs` 会把两者同步到 `~/.purrcat/graph/<name>/graph.json`，逐字比对，缺失或被改动都会用模板修复；要改图请改仓库模板，不要改用户目录副本。进化工厂（新建/升级/合并）、画布保存与市场卸载都会拒绝内置图，画布上显示「内置图 · 只读」；需要自定义时请复制成新名字。同理，用户直接改用户目录里的内置图副本会在下次启动时被覆盖。
+`skill_eval` 是随包分发的内置图，模板位于 `src/harness/graph_templates/skill_eval/graph.json`。启动时 `ensure_builtin_graphs` 会把它同步到 `~/.purrcat/graph/skill_eval/graph.json`，逐字比对，缺失或被改动都会用模板修复；要改图请改仓库模板，不要改用户目录副本。进化工厂（新建/升级/合并）、画布保存与市场卸载都会拒绝内置图，画布上显示「内置图 · 只读」；需要自定义时请复制成新名字。同理，用户直接改用户目录里的内置图副本会在下次启动时被覆盖。
 
-`graph_name` 省略时使用 `default`，它只接受一个入参 `prompt`，派发约定：
+派发任务时 `executor` 省略则使用内置 agentloop `default_worker`（`enable: worker`），它只接受一个入参 `prompt`，派发约定：
 
 1. 需要细化任务时，可选：把任务 spec 写成文件；
 2. `prompt` 写清目标与验收要点；有 spec 时附上其绝对路径（没有也能正常派发）；

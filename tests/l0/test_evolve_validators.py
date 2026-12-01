@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from src.evolve.agentloop.validator import (
     validate_agentloop_doc,
     validate_agentloop_file,
@@ -92,6 +94,29 @@ def test_agentloop_valid_doc_is_green():
 def test_agentloop_does_not_require_description_en():
     report = validate_agentloop_doc(_agentloop_doc(), expected_name="demo")
     assert not any("description-en" in c["title"] for c in report["checks"])
+
+
+@pytest.mark.parametrize("enable", ["main", "worker", ["main", "worker"]])
+def test_agentloop_enable_accepts_chat_and_worker(enable):
+    report = validate_agentloop_doc(_agentloop_doc(enable=enable))
+    assert report["ok"] is True
+    assert report["warnings"] == 0
+
+
+@pytest.mark.parametrize("enable", ["background", [], 1])
+def test_agentloop_invalid_enable_is_error(enable):
+    report = validate_agentloop_doc(_agentloop_doc(enable=enable))
+    assert report["ok"] is False
+    assert any(
+        c["title"] == "enable 为 main / worker" and not c["ok"]
+        for c in report["checks"]
+    )
+
+
+def test_agentloop_non_string_model_warns_only():
+    report = validate_agentloop_doc(_agentloop_doc(model=123))
+    assert report["ok"] is True
+    assert report["warnings"] == 1
 
 
 def test_agentloop_unknown_stage_and_action_are_errors():

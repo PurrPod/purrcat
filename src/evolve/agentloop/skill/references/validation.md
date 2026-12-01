@@ -7,7 +7,8 @@
 - **格式**：YAML 可解析；顶层为映射；`name` 与文件名一致；必填字段齐备。
 - **关键词汇**：`hooks` 的每个阶段、每个动作都必须属于白名单；动作的必填参数齐备；
   `file_operation.action` 取值合法；`tool_use_check.name` 属于原生工具白名单（MCP 工具请走 `CallMCP`）；`@引用` 符号已登记。
-- **功能**：`loop_end_max_retry` 为整数；`file_operation` 具备可用的 `path`；
+- **功能**：`loop_end_max_retry` 为整数；`enable` 只能是 `main` / `worker`（或二者组成的数组）；
+  `model` 若填写必须是字符串（是否存在于 task 段模型清单在派发时校验）；`file_operation` 具备可用的 `path`；
   **检查类动作**（`tool_use_check`、`keyword_check`、`file_operation` 的 `read`/`exist_check`/`delete`、
   `command_run`）**漏写 `failed_prompt` 会判 warn**——这类检查不通过时不会有任何反馈注入给模型，等于白写
   （`command_run` 写了 `return_log` 时会回传命令输出，不在此列）。
