@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+import yaml
+
 from src.utils.config import SKILL_DIR
 
 
@@ -32,11 +34,21 @@ def _parse_skill_md(file_path: Path) -> dict:
         if len(parts) >= 3:
             frontmatter_str = parts[1]
             content = parts[2].strip()
-            for line in frontmatter_str.split("\n"):
-                line = line.strip()
-                if line and ":" in line:
-                    key, value = line.split(":", 1)
-                    metadata[key.strip()] = value.strip()
+            try:
+                loaded = yaml.safe_load(frontmatter_str)
+            except yaml.YAMLError:
+                loaded = None
+            if isinstance(loaded, dict):
+                for key, value in loaded.items():
+                    if isinstance(value, (str, int, float, bool)):
+                        metadata[str(key).strip()] = str(value).strip()
+            # 非法 YAML（如未加引号的值里带 ": "）回退到逐行解析
+            if not metadata:
+                for line in frontmatter_str.split("\n"):
+                    line = line.strip()
+                    if line and ":" in line:
+                        key, value = line.split(":", 1)
+                        metadata[key.strip()] = value.strip()
 
     return {"metadata": metadata, "content": content}
 
