@@ -1885,55 +1885,6 @@ Dreaming 开关、上次执行时间与运行状态。
 | 200 | Successful Response | - |
 | 422 | Validation Error | HTTPValidationError |
 
-## Note
-
-### `GET /api/note`
-
-**标题**：Read Note
-
-#### 参数
-
-| 名称 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| date | query | string | 是 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | object |
-| 422 | Validation Error | HTTPValidationError |
-
-### `PUT /api/note`
-
-**标题**：Write Note
-
-#### 请求体
-
-**Schema**：`NoteWriteReq`
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| date | string | 是 | 笔记日期，格式 YYYY-MM-DD |
-| content | string | 否 | Markdown 正文；空串表示删除当天笔记 |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | object |
-| 422 | Validation Error | HTTPValidationError |
-
-### `GET /api/note/dates`
-
-**标题**：List Dates
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | array[string] |
-
 ## Paradigms
 
 ### `GET /api/paradigms`

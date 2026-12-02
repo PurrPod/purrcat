@@ -68,11 +68,11 @@ def test_run_task_accepts_executor_and_worker_kind(monkeypatch):
             "executor": "helper",
             "worker_kind": "worker",
             "inputs": {"prompt": "do it"},
-            "plugin_id": "builtin-note",
+            "plugin_id": "demo-plugin",
         },
     )
 
     assert response.status_code == 200
     assert captured["executor"] == "helper"
     assert captured["worker_kind"] == "worker"
-    assert captured["source"] == "ui:builtin-note"
+    assert captured["source"] == "ui:demo-plugin"

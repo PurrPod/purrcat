@@ -342,7 +342,7 @@ def test_normalize_task_source_accepts_enum_and_defaults():
 
 def test_task_source_for_ui_tags_plugin_identity():
     """SPEC-048 AC-4：UI 插件派发记录 ui:<plugin_id>，未提供时回落 user。"""
-    assert task_source_for_ui("builtin-note") == "ui:builtin-note"
+    assert task_source_for_ui("demo-plugin") == "ui:demo-plugin"
     assert task_source_for_ui("  builtin-task  ") == "ui:builtin-task"
     assert task_source_for_ui("") == "user"
     assert task_source_for_ui(None) == "user"

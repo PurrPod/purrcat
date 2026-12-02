@@ -49,7 +49,6 @@
 | Graph | `/api/graphs` | 图列表 / 详情 / 节点 / 保存 | `GET /api/graphs`、`GET /api/graphs/{name}` |
 | 范式（AgentLoop） | `/api/paradigms` | 列表 / 读取 / 保存 / 删除 / 重置 | `GET /api/paradigms`、`GET /api/paradigms/{name}` |
 | 配置 | `/api/config` | 模型、传感器、MCP、记忆、文件、挂载、ACP、部署 | `GET /api/config/model`、`GET /api/config/sensor`、`GET /api/config/memory` |
-| Note | `/api/note` | 日归档 | `GET /api/note` |
 | MCP Apps | `/api/mcp/apps` | 应用 HTML / payload / 调用 | `GET /api/mcp/apps/{id}/payload`、`POST /api/mcp/apps/{id}/call` |
 | 进化工厂 | `/api/evolve` | 沙盒、评测、报告 | `GET /api/evolve/list`、`POST /api/evolve/init` |
 | 系统 | `/api/system` | 环境、Agent 统计、镜像、容器 | `GET /api/system/env/status` |

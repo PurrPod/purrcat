@@ -79,7 +79,7 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
       case 'sessions.list': {
         const list = await (await fetch('/api/sessions')).json();
         groupState.sessions = list || [];
-        // 后端已把活跃草稿转正（例如随手记投递 main 产生首条消息）：同步清除宿主草稿标记，
+        // 后端已把活跃草稿转正（例如 UI 插件派发 main 产生首条消息）：同步清除宿主草稿标记，
         // 否则页面会一直停在欢迎页，后续发送也会被误判为草稿而重复重命名。
         if (groupState.draft) {
           const cur = groupState.activeSessionId
@@ -140,7 +140,7 @@ import { HOST, activeBySlot, configByPlugin, groupState } from './state.js';
         const from = groupState.activeSessionId;
         // 切到「同一个」会话无需拦截；切到不同会话时若 Agent 忙碌则拒绝（对齐原 UI：等待任务完成再切换）
         if (target && target !== from && (await activeSessionBusy())) return { status: 'busy' };
-        // 删除草稿前先拉最新列表：后台注入（如随手记投递 main）可能已让该草稿产生消息并转正，
+        // 删除草稿前先拉最新列表：后台注入（如 UI 插件派发 main）可能已让该草稿产生消息并转正，
         // 用缓存会把这种会话误判为空草稿而删掉，导致注入的消息丢失。
         await refreshSessions();
         // 切走的若是未发送的空草稿，检出目标后把它删掉，避免残留。

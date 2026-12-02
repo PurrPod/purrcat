@@ -202,7 +202,7 @@ def _handle_session_list(req: dict) -> dict:
 
 
 # 已知系统注入事件 type（不渲染为用户消息；代码证据：hooks/sub_runner=system、
-# 随手记定时投递=system_clock、bg搜索提示=workflow_hint、task工具=task_message）
+# 插件定时投递=system_clock、bg搜索提示=workflow_hint、task工具=task_message）
 _SYSTEM_EVENT_TYPES = {
     "system",
     "system_clock",

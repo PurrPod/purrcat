@@ -95,8 +95,8 @@ const builtinRoot = path.join(internal, 'ui', 'web-minimal', 'plugins', 'builtin
 const builtin = fs.existsSync(builtinRoot)
   ? fs.readdirSync(builtinRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory())
   : [];
-if (builtin.length !== 11) {
-  fail(`内置插件数量异常（期望 11，实际 ${builtin.length}）: ${builtinRoot}`);
+if (builtin.length !== 10) {
+  fail(`内置插件数量异常（期望 10，实际 ${builtin.length}）: ${builtinRoot}`);
 }
 requireFile(path.join(internal, 'ui', 'web-minimal', 'assets', 'host.js'), '宿主构建产物');
 requireFile(path.join(internal, 'ui', 'web-minimal', 'shared', 'manifest.json'), '共享运行时清单');

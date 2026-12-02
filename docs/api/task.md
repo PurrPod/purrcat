@@ -38,7 +38,7 @@
 ]
 ```
 
-`source` 表示任务由谁派发：`user`（普通 REST 调用）、`ui:<plugin_id>`（UI 插件经 `/api/tasks/run` 派发，如 `ui:builtin-note`）、`agent`（主 Agent 的 Task 工具）、`sensor`（Sensor 经 ACP `_purrcat/launch_task`）、`evolve`（技能评测 / 进化）、`system`（内部调用与旧任务兜底）。该值随任务写入 `meta.json`，旧格式与缺少该字段的旧任务统一返回 `system`。
+`source` 表示任务由谁派发：`user`（普通 REST 调用）、`ui:<plugin_id>`（UI 插件经 `/api/tasks/run` 派发，如 `ui:demo-plugin`）、`agent`（主 Agent 的 Task 工具）、`sensor`（Sensor 经 ACP `_purrcat/launch_task`）、`evolve`（技能评测 / 进化）、`system`（内部调用与旧任务兜底）。该值随任务写入 `meta.json`，旧格式与缺少该字段的旧任务统一返回 `system`。
 
 **示例**
 

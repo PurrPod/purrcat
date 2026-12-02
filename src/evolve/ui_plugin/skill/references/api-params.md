@@ -185,9 +185,6 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 
 | 方法 | 路径 | 必填参数 / body |
 | --- | --- | --- |
-| GET | `/api/note` | `?date*` |
-| PUT | `/api/note` | `{date*, content?}` |
-| GET | `/api/note/dates` | — |
 | GET | `/api/mcp/apps/{app_id}/html` | `app_id*` |
 | GET | `/api/mcp/apps/{app_id}/payload` | `app_id*` |
 | POST | `/api/mcp/apps/{app_id}/call` | `app_id*`；`{tool*, arguments?}` |

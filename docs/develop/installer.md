@@ -44,7 +44,7 @@ npm run dist:installer      # scripts/build_installer.mjs
 1. 清理 `dist/`、`release/`、`release-installer/` 与旧 payload。
 2. `scripts/sync-vendor.mjs` → `npm run build:ui`，补齐 `ui/web-minimal/shared` 与宿主产物。
 3. `uv run pyinstaller main.spec --noconfirm --clean`。
-4. 断言 `_internal/ui/web-minimal/plugins/builtin` 恰好 11 个、`assets/host.js`、`shared/manifest.json`、`scripts/acp_relay.py` 存在——防止旧版 `ui/dist` 产物混入。
+4. 断言 `_internal/ui/web-minimal/plugins/builtin` 恰好 10 个、`assets/host.js`、`shared/manifest.json`、`scripts/acp_relay.py` 存在——防止旧版 `ui/dist` 产物混入。
 5. `electron-builder --win --dir` 产出 `release/win-unpacked`。
 6. 用 `7zip-bin` 自带的 `7za.exe` 把 `win-unpacked` 压成 `build/payload.7z`，同时写 `build/payload.json`（解压后总字节数、文件数、应用版本）。
 7. 以 `installer/electron-builder.yml` 打便携版单文件安装器，输出 `release-installer/PurrCat-Setup-<version>.exe`。
@@ -92,7 +92,7 @@ npm run installer:dev
 ## 打包后自检
 
 1. 直接运行 `release/win-unpacked/resources/backend/main.exe --api --headless --api-port 18080`（建议用临时 `USERPROFILE`）。
-2. `GET /minimal/` 返回宿主页面；`/api/webmin/manifest` 的 `plugins` 恰好 11 个，`shared` 含 katex/highlight。
+2. `GET /minimal/` 返回宿主页面；`/api/webmin/manifest` 的 `plugins` 恰好 10 个，`shared` 含 katex/highlight。
 3. 逐个请求插件入口文件应为 200；`.js` 的 `Content-Type` 必须是 `text/javascript`。
 4. 往 `~/.purrcat/webmin-plugins/<id>` 放一个临时插件，manifest 应出现 `origin=user`，静态资源 200；删除后消失。
 5. 运行 `release/win-unpacked/PurrCat.exe`，确认窗口加载 `/minimal/` 且 `~/.purrcat/logs/backend.log` 无异常。

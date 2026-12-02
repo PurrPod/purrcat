@@ -39,7 +39,6 @@
 | 项目（会话分类器） | `/api/projects` | 4 | [projects.md](projects.md) |
 | 配置 | `/api/config` | 39 | [config.md](config.md) |
 | 工具 | `/api/tools` | 26 | [tools.md](tools.md) |
-| Note 日归档 | `/api/note` | 3 | [note.md](note.md) |
 | MCP Apps | `/api/mcp/apps` | 3 | [mcp-apps.md](mcp-apps.md) |
 | 文件系统 | `/api/filesystem` | 15 | [filesystem.md](filesystem.md) |
 | 进化工厂 | `/api/evolve` | 12 | [evolve.md](evolve.md) |

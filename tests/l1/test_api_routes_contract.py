@@ -27,7 +27,6 @@ ROUTERS = {
     "acp": "src.server.api.acp",
     "webmin": "src.server.api.webmin",
     "workers": "src.server.api.workers",
-    "note": "src.server.api.note",
 }
 
 # (path, methods, endpoint name)，顺序即 FastAPI 匹配顺序，必须逐字保持。
@@ -289,11 +288,6 @@ EXPECTED_ROUTES = {
             "GET",
             "api_webmin_plugin_dir",
         ),
-    ],
-    "note": [
-        ("/api/note", "GET", "read_note"),
-        ("/api/note", "PUT", "write_note"),
-        ("/api/note/dates", "GET", "list_dates"),
     ],
     "workers": [("/api/workers", "GET", "list_workers_api")],
 }

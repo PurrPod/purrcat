@@ -109,7 +109,6 @@ DSL 约定：
 | 面板容器 | `src/host/panel.ts` + `plugins/builtin/builtin-panel` |
 | 内置浏览器 | `plugins/builtin/builtin-browser/index.html` + `electron/main.js` 的 `browser:*` IPC |
 | 文件管理 | `plugins/builtin/builtin-files/`（左侧活动栏切换「文件管理器」网格与「资源管理器」树；树初始为空态、点「打开文件夹」再懒加载，打开文件只走右侧不改树；可收起/调宽并记忆，窄面板打开预览时自动收起侧栏；盘符与目录懒加载、按 300 条分片渲染；文件管理器网格自带目录标签（「+」新建，每标签独立前进/后退栈与滚动位置）；右侧独立多标签编辑/预览（标签栏「+」新建空白标签，输入路径或从左侧选文件后转为预览；左侧面包屑旁可切换为路径输入框，目录跳转、文件直接预览并定位父目录），docx/xlsx/pptx 优先经本机 Office 引擎（LibreOffice，或 Windows COM 调用 Word/Excel/PowerPoint）转 PDF（`/api/filesystem/office-pdf`），缺失时回退 markitdown Markdown，PDF 走 Chromium 内置查看器；文件行可拖到聊天框生成引用；`preview.openFile` 路由先用 `/api/filesystem/stat` 映射沙盒路径并判定目录/文件（不靠扩展名），目录交给资源管理器打开、文件才进右侧预览，`.html/.htm` 交给内置浏览器；标签栏的终端按钮打开 xterm.js 终端，附着到后端常驻 PTY 会话（`/api/terminal/ws?session=main`），与 AgentLoop 的 `command_run` 共用同一个 shell，断开后自动重连并回放历史） |
-| 随手记插件 | `plugins/builtin/builtin-note/`（`core.js` 纯逻辑 + 行级实时预览 + 卡片执行状态；规范 `tests/specs/SPEC-032-note-plugin.md`） |
 | 新增 UI 插件 | `~/.purrcat/webmin-plugins/<id>/` 或 `plugins/builtin/<id>/` |
 
 ## 调试

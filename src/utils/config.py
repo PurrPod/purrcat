@@ -70,8 +70,6 @@ GRAPHS_DIR = os.path.join(PURRCAT_DIR, "graph")
 MCP_SOURCE_DIR = os.path.join(PURRCAT_DIR, "mcps")
 SENSOR_EXTENSION_DIR = os.path.join(PURRCAT_DIR, "sensor")
 
-NOTES_DIR = os.path.join(PURRCAT_DIR, "notes")
-
 AGENT_DIR = os.path.join(SRC_DIR, "agent")
 AGENT_CORE_DIR = os.path.join(PURRCAT_DIR, "core")
 SOUL_MD_PATH = os.path.join(AGENT_CORE_DIR, "SOUL.md")
@@ -95,7 +93,6 @@ os.makedirs(DATABASE_DIR, exist_ok=True)
 os.makedirs(SESSIONS_DIR, exist_ok=True)
 os.makedirs(PROJECTS_DIR, exist_ok=True)
 os.makedirs(PROJECT_MEMORY_DIR, exist_ok=True)
-os.makedirs(NOTES_DIR, exist_ok=True)
 
 MCP_SCHEMA_CACHE_FILE = os.path.join(PURRCAT_DIR, "mcp_schema.json")
 
