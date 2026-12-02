@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from src.evolve.mcp import factory as mcp_factory
 from src.evolve.sensor import factory as sensor_factory
 
 SENSOR_REFS = ("protocol", "config", "testing", "research")
-MCP_REFS = ("architecture", "testing", "config")
+MCP_REFS = ("architecture", "testing", "config", "mcp-apps")
 AGENTLOOP_REFS = ("runtime", "stages", "validation")
 GRAPH_REFS = ("schema", "wiring", "validation")
 
@@ -55,6 +56,8 @@ def test_mcp_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
     assert (mcp_dir / "server.py").is_file()
     assert (mcp_dir / "scripts" / "evaluation.py").is_file()
     assert (mcp_dir / "evals" / "evals.json").is_file()
+    config = json.loads((mcp_dir / "mcp_config.json").read_text(encoding="utf-8"))
+    assert "description" in config["mcpServers"]["demo"]
 
     assert "演示目标" in (root / "GOAL.md").read_text(encoding="utf-8")
 
@@ -66,8 +69,47 @@ def test_mcp_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
     assert (guide / "templates" / "evaluation.py").is_file()
     assert (guide / "templates" / "evals.json").is_file()
 
+    app_py = (mcp_dir / "app.py").read_text(encoding="utf-8")
+    assert "MCPServer" in app_py
+    assert "FastMCP" not in app_py
+
+    eval_py = (mcp_dir / "scripts" / "evaluation.py").read_text(encoding="utf-8")
+    assert "Client(mcp)" in eval_py
+    assert "_tool_manager." not in eval_py
+
+    setup_ps1 = (mcp_dir / "setup.ps1").read_text(encoding="utf-8-sig")
+    assert ">=3.11" in setup_ps1
+    assert "mcp[cli]>=2" in setup_ps1
+    assert "mcp[cli]<2" not in setup_ps1
+
+    assert "2026-07-28" in skill_md
+    assert "MCPServer" in skill_md
+
     assert "guide" in note and "SKILL.md" in note
     assert "GUIDE.md" not in note
+
+
+def test_mcp_merge_keeps_description(tmp_path):
+    """SPEC-062：合并只收敛启动字段，但保留 Agent 填写的 description。"""
+    target = str(tmp_path / "mcps" / "demo")
+    merged = mcp_factory._merged_server_config(
+        {
+            "command": "uv",
+            "args": ["run", "--directory", ".", "server.py"],
+            "env": {"TOKEN": ""},
+            "description": "  查询实时天气  ",
+            "unexpected": "drop-me",
+        },
+        target,
+    )
+
+    assert merged["description"] == "查询实时天气"
+    assert merged["args"] == ["run", "--directory", target, "server.py"]
+    assert merged["env"] == {"TOKEN": ""}
+    assert "unexpected" not in merged
+
+    empty = mcp_factory._merged_server_config({"command": "uv"}, target)
+    assert "description" not in empty
 
 
 def test_mcp_upgrade_refreshes_skill_guide(tmp_path, monkeypatch):

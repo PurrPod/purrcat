@@ -301,7 +301,7 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
 
 **响应**
 
-`skill` 返回 l0 / l1 / l3 三份结构化 JSON：
+`skill` 返回 l0 / l1 / l3 三份结构化 JSON，`mcp` 返回 l0 / l1 / l2：
 
 ```json
 {
@@ -309,28 +309,37 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
   "stages": {
     "l0": { "stage": "l0", "passed": true, "checks": [], "metrics": {} },
     "l1": { "stage": "l1", "passed": true, "summary": {}, "cases": [] },
-    "l3": {
-      "stage": "l3",
-      "status": "completed",
-      "summary": {},
-      "cases_total": 1,
-      "cases_passed": 1,
-      "cases": [
-        {
-          "case_id": "basic_test_1",
-          "pass": true,
-          "grading": {},
-          "judge": {},
-          "skill_review": {},
-          "trace": "trace.md"
-        }
-      ]
-    }
-  }
+    "l2": { "stage": "l2", "passed": true, "summary": {}, "cases": [] }
+  },
+  "trace": {}
 }
 ```
 
-`l3.cases[]` 内嵌 `judge`（断言核对、任务成败、误导性检查）与 `skill_review`（通用性 / 文件结构 / 表达清晰度评分），无需额外读取子文件。同一轮次的 `trace.md`、`executor_memory.jsonl`、`skill_review.json`、`judge_result.json` 都落在 `iteration-N/`；`trace.md` 由运行器从执行工人的 `memory.jsonl` 提取，原始快照复制为同目录的 `executor_memory.jsonl`。未产出的阶段为 `null`（例如 l0 失败时只有 l0）。`l3` 不设通过 / 失败门禁，`status` 取 `completed` / `skipped` / `error`；Docker 不可用或无 `skill_eval` 图时为 `skipped`。
+`skill` 的 l3 为盲测结果：
+
+```json
+{
+  "stage": "l3",
+  "status": "completed",
+  "summary": {},
+  "cases_total": 1,
+  "cases_passed": 1,
+  "cases": [
+    {
+      "case_id": "basic_test_1",
+      "pass": true,
+      "grading": {},
+      "judge": {},
+      "skill_review": {},
+      "trace": "trace.md"
+    }
+  ]
+}
+```
+
+`l3.cases[]` 内嵌 `judge`（断言核对、任务成败、误导性检查）与 `skill_review`（通用性 / 文件结构 / 表达清晰度评分），无需额外读取子文件。同一轮次的 `trace.md`、`executor_memory.jsonl`、`skill_review.json`、`judge_result.json` 都落在 `iteration-N/`；`trace.md` 由运行器从执行工人的 `memory.jsonl` 提取，原始快照复制为同目录的 `executor_memory.jsonl`。`trace` 来自技能目录的 `evals/trace_to_skill.json`，`consumed_total` 是来源会话的累计 token，用于报告里的 token 节省对比。未产出的阶段为 `null`（例如 l0 失败时只有 l0）。`l3` 不设通过 / 失败门禁，`status` 取 `completed` / `skipped` / `error`；Docker 不可用或无 `skill_eval` 图时为 `skipped`。
+
+MCP 的 l0 / l1 / l2 严格串行：l0 校验 `mcp_config.json`（兼容旧沙盒的根级 `mcp_server_config.json`）格式与 `app.py` / `server.py` / `tools/` 源码结构；l1 读取沙盒 `evals/outputs/` 快照，校验工具注册数量与执行用例通过情况；l2 按 `evals.json` 的 `triggers` 做意图检索测试。正例未唤醒为 `fail`，反例被唤醒为 `warn`（不阻断）。阶段失败时后续阶段不再产出，未产出的阶段为 `null`。
 
 其他类型仍返回该轮次目录下的 HTML 报告：
 
@@ -338,7 +347,7 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
 { "report_html": "<!DOCTYPE html>\n<html lang=\"zh-CN\">...</html>" }
 ```
 
-无报告或结果时返回 `{ "report_html": "" }`（`skill` 额外返回空的 `stages`）。
+无报告或结果时返回 `{ "report_html": "" }`（`skill` / `mcp` 额外返回空的 `stages`，`skill` 还返回空的 `trace`）。未迁移的历史迭代只有 `report.html`、三份阶段 JSON 全空时，`mcp` 的 `report_html` 回退为该旧报告的内容。
 
 **示例**
 

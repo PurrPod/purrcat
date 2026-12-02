@@ -31,6 +31,7 @@
     iterations: [],
     iterStages: {},
     l3Tasks: {},
+    traceMeta: {},
     activeIteration: null,
     stageTab: 'l0',
     running: false,
@@ -61,9 +62,9 @@
       var data = await EV.api.get('/api/evolve/test/report' + EV.qs({
         workplace_id: wp.workplace_id, name: wp.name, iteration: iter, type: 'skill'
       }));
-      return data.stages || {};
+      return { stages: data.stages || {}, trace: data.trace || {} };
     } catch (e) {
-      return {};
+      return { stages: {}, trace: {} };
     }
   }
 
@@ -82,7 +83,9 @@
     state.iterations = iters;
     state.iterStages = {};
     await Promise.all(iters.map(async function (iter) {
-      state.iterStages[iter] = await fetchStages(iter, wp);
+      var rep = await fetchStages(iter, wp);
+      state.iterStages[iter] = rep.stages;
+      state.traceMeta = rep.trace || state.traceMeta;
     }));
     if (!state.activeWp || state.activeWp.workplace_id !== wp.workplace_id) return;
     if (iters.length) {
@@ -104,7 +107,9 @@
   async function selectIteration(iter) {
     state.activeIteration = iter;
     if (!state.iterStages[iter]) {
-      state.iterStages[iter] = await fetchStages(iter, state.activeWp);
+      var rep = await fetchStages(iter, state.activeWp);
+      state.iterStages[iter] = rep.stages;
+      state.traceMeta = rep.trace || state.traceMeta;
     }
     var stages = state.iterStages[iter] || {};
     if (!stages[state.stageTab]) state.stageTab = firstStage(stages);
@@ -238,9 +243,11 @@
       fetchL3Tasks(iter).then(function (tasks) {
         if (!state.activeWp || state.activeIteration !== iter || state.stageTab !== 'l3') return;
         state.l3Tasks[iter] = tasks;
-        fetchStages(iter, state.activeWp).then(function (stages) {
+        fetchStages(iter, state.activeWp).then(function (rep) {
           if (!state.activeWp || state.activeIteration !== iter || state.stageTab !== 'l3') return;
-          if (stages && stages.l3) {
+          var stages = rep.stages || {};
+          state.traceMeta = rep.trace || state.traceMeta;
+          if (stages.l3) {
             stopL3Poll();
             state.iterStages[iter] = stages;
             renderBody();
@@ -306,6 +313,7 @@
             workplace_id: wp.workplace_id, name: wp.name, iteration: latest, type: 'skill'
           })).then(function (data) {
             var stages = data.stages || {};
+            state.traceMeta = data.trace || state.traceMeta;
             var terminal = (stages.l0 && stages.l0.passed === false) ||
               (stages.l1 && stages.l1.passed === false) || !!stages.l3;
             if (!terminal && tries < 60) { return; }
@@ -378,6 +386,7 @@
     state.iterations = [];
     state.iterStages = {};
     state.l3Tasks = {};
+    state.traceMeta = {};
     state.activeIteration = null;
     state.stageTab = 'l0';
     state.running = false;
@@ -477,6 +486,7 @@
         b.onclick = function () { state.stageTab = s.id; renderBody(); };
         seg.appendChild(b);
       });
+      bar.appendChild(EV.el('span', 'spacer'));
       bar.appendChild(seg);
       right.appendChild(bar);
 
@@ -522,6 +532,8 @@
     zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     list: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01"/><path d="M11 12h1v4h1"/>',
+    arrowDown: '<path d="M12 4v16"/><path d="m6 14 6 6 6-6"/>',
+    arrow: '<path d="M4 12h16"/><path d="m14 6 6 6-6 6"/>',
     dot: '<circle cx="12" cy="12" r="4"/>'
   };
 
@@ -554,6 +566,18 @@
     '.stat.accent .v{color:#e2001a}' +
     '.stat.ok .v{color:#0f7a43}' +
     '.stat.warn .v{color:#946000}' +
+    '.saved{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border:1px solid #0a0a0a;background:#0a0a0a;color:#fff;padding:20px 22px;margin-bottom:34px}' +
+    '.saved.flat{background:#f2f1ee;color:#0a0a0a;border-color:#d8d6d1}' +
+    '.saved-ic{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid currentColor;border-radius:50%}' +
+    '.saved-main{flex:1;min-width:0}' +
+    '.saved-head{font-size:16px;font-weight:700;letter-spacing:-.01em}' +
+    '.saved-cmp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;letter-spacing:.02em;opacity:.82}' +
+    '.saved-cmp .cmp b{font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:10px;margin-right:7px;opacity:.7}' +
+    '.saved-cmp .cmp-arrow{display:inline-flex;opacity:.6}' +
+    '.saved-num{flex:none;text-align:right}' +
+    '.saved-num .sv{display:block;font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}' +
+    '.saved.good .saved-num .sv{color:#ff4438}' +
+    '.saved-num .su{display:block;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;opacity:.6;margin-top:6px}' +
     'table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}' +
     'th{text-align:left;font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#6b6b6b;font-weight:700;padding:9px 12px;border-bottom:1px solid #0a0a0a;white-space:nowrap}' +
     'td{padding:10px 12px;border-bottom:1px solid #e2e2e2;vertical-align:top;color:#2b2b2b;word-break:break-word}' +
@@ -564,7 +588,8 @@
     '.case.fail{border-left-color:#e2001a}' +
     '.case.warn{border-left-color:#946000}' +
     '.case .t{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:700}' +
-    '.case .t>span{flex:1;min-width:0}' +
+    '.case .t>span:first-child{flex:1;min-width:0}' +
+    '.case .t>.badge{flex:none;margin-left:auto}' +
     '.case .m{display:flex;flex-wrap:wrap;gap:16px;margin-top:9px;font-size:12.5px;color:#6b6b6b}' +
     '.case .m .mi b{color:#0a0a0a;font-weight:700;margin-right:6px;letter-spacing:.02em}' +
     '.case .pn{margin-top:9px;font-size:12.5px;color:#2b2b2b;white-space:pre-wrap;word-break:break-word}' +
@@ -602,6 +627,27 @@
     var inner = (items || []).map(rStat).join('');
     return '<div class="grid-stats">' + inner + '</div>';
   }
+  function rNum(n) {
+    return Number(n || 0).toLocaleString('en-US');
+  }
+  function rTokenSavings(saved, baseline, actual) {
+    var good = saved > 0;
+    var head = good
+      ? '该技能让后台盲测任务少花了 ' + rNum(saved) + ' tokens'
+      : '该技能暂未带来 token 节省';
+    return '<div class="saved ' + (good ? 'good' : 'flat') + '">' +
+      '<div class="saved-ic">' + rIcon('arrowDown', 30) + '</div>' +
+      '<div class="saved-main">' +
+      '<div class="saved-head">' + rEsc(head) + '</div>' +
+      '<div class="saved-cmp">' +
+      '<span class="cmp"><b>会话轨迹</b>' + rNum(baseline) + ' tokens</span>' +
+      '<span class="cmp-arrow">' + rIcon('arrow', 14) + '</span>' +
+      '<span class="cmp"><b>技能盲测均值</b>' + rNum(actual) + ' tokens</span>' +
+      '</div></div>' +
+      '<div class="saved-num"><span class="sv">' + rNum(saved) + '</span>' +
+      '<span class="su">TOKENS SAVED</span></div>' +
+      '</div>';
+  }
   function rCase(o) {
     var status = o.status === 'pass' || o.status === 'fail' || o.status === 'warn' ? o.status : '';
     var label = o.badge_text != null ? o.badge_text : (status === 'pass' ? '通过' : status === 'fail' ? '失败' : status === 'warn' ? '告警' : '');
@@ -627,6 +673,9 @@
       return '<tr>' + row.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
     }).join('');
     return '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
+  }
+  function rCases(items) {
+    return (items || []).map(rCase).join('');
   }
   function rNote(text) { return '<div class="note">' + rEsc(text) + '</div>'; }
   function rBullets(items) {
@@ -740,6 +789,16 @@
     if (d.status === 'skipped') blocks.push(rNote('l3 已跳过：' + (d.reason || '')));
     else if (d.status === 'error') blocks.push(rNote('l3 执行失败：' + (d.reason || '')));
 
+    // trace2skill：来源会话累计 token 与盲测均值对比（黑色横幅）
+    var benchmark = parseInt((state.traceMeta || {}).consumed_total || 0, 10) || 0;
+    var tokenVals = (Array.isArray(d.cases) ? d.cases : []).map(function (c) {
+      return parseInt(c.tokens || 0, 10) || 0;
+    });
+    if (benchmark > 0 && tokenVals.length) {
+      var meanTokens = Math.round(tokenVals.reduce(function (a, b) { return a + b; }, 0) / tokenVals.length);
+      if (meanTokens > 0) blocks.push(rTokenSavings(benchmark - meanTokens, benchmark, meanTokens));
+    }
+
     var s = (d.summary && d.summary.with_skill) || {};
     var stats = [{
       label: '盲测通过',
@@ -811,6 +870,21 @@
   }
 
   /* ---------------- 弹窗 ---------------- */
+  // 报告渲染工具同时供 MCP 等其它标签复用，避免重复维护一份瑞士风 CSS
+  EV.report = {
+    page: reportPage,
+    stats: rStats,
+    section: rSection,
+    case: rCase,
+    cases: rCases,
+    table: rTable,
+    note: rNote,
+    badge: rBadge,
+    esc: rEsc,
+    icon: rIcon,
+    tokenSavings: rTokenSavings
+  };
+
   function openEvalsModal() {
     loadEvalsJson().then(function () {
       var textarea = EV.el('textarea', 'editor-area');

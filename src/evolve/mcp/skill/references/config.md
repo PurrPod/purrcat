@@ -1,5 +1,11 @@
 # 配置与宿主机路径
 
+## 运行基线
+
+- MCP Python SDK v2（`mcp[cli]>=2`），需要 Python 3.11+；入口仍是 `server.py`，默认 stdio。
+- 协议版本 2026-07-28：无握手、无会话，`server/discover` 由 SDK 实现。
+- `scripts/evaluation.py` 通过 `Client(mcp)` 走协议层，不依赖私有 API。
+
 ## 路径与宿主机环境 🚨 必读
 
 MCP 合并后将在**宿主机**上运行（宿主机读取 mcp_config.json 并以子进程启动你的 server），
@@ -18,8 +24,12 @@ MCP 合并后将在**宿主机**上运行（宿主机读取 mcp_config.json 并�
 系统已在沙盒根目录为你生成标准配置文件 `mcp_config.json`。
 开发完成后你**必须**根据实际情况修改它，合并时系统将**完全依赖该文件**注册你的 MCP！
 
-结构固定为 `{"mcpServers": {"<mcp 名>": {command, args, env}}}`（与市场包一致），
+结构固定为 `{"mcpServers": {"<mcp 名>": {command, args, env, description}}}`（与市场包一致），
 系统只读取当前 MCP 名对应的那一项。
+
+0. **描述（description）**：填写这个 MCP 的一句话用途，合并时会原样写入全局
+   `~/.purrcat/mcp_config.json`，并显示在设置中心的 MCP 卡片上。它不参与进程启动，
+   也不影响配置指纹，修改后不会触发 MCP 重启。
 
 1. **启动命令**：入口文件不是 `server.py`，或通过 `uvx` 等指令启动时，务必修改 `command` 和 `args`
    （`uv run` 的 `--directory` 可写相对路径 `.`，合并时系统会自动定位到正式目录）。

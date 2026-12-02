@@ -192,6 +192,41 @@ def unified_rollback(name: str, module_type: str) -> str:
 # 🚀 编排入口（供路由薄委托）
 # ==========================================
 _GOAL_HEADER_LINES = {"🎯 Build Goal", "Build Goal"}
+_MCP_CONFIG_FILES = ("mcp_config.json", "mcp_server_config.json")
+
+
+def _mcp_config_path(mcp_dir: str) -> str:
+    """MCP 配置文件名：新版 mcp_config.json，旧沙盒为 mcp_server_config.json。"""
+    for fname in _MCP_CONFIG_FILES:
+        path = os.path.join(mcp_dir, fname)
+        if os.path.isfile(path):
+            return path
+    return ""
+
+
+def _mcp_server_conf(config: dict, name: str) -> dict:
+    """兼容新版 mcpServers.<name> 与旧版根级 command/args 两种结构。"""
+    if not isinstance(config, dict):
+        return {}
+    servers = config.get("mcpServers")
+    if isinstance(servers, dict):
+        conf = servers.get(name)
+        if isinstance(conf, dict):
+            return conf
+        for value in servers.values():
+            if isinstance(value, dict):
+                return value
+        return {}
+    return config
+
+
+def _is_mcp_body(path: str) -> bool:
+    """判断目录是否为 MCP 本体（排除 guide/ 与 iteration-* 等辅助目录）。"""
+    if _mcp_config_path(path):
+        return True
+    return os.path.isfile(os.path.join(path, "app.py")) and os.path.isfile(
+        os.path.join(path, "server.py")
+    )
 
 
 def _read_goal_line(workplace_dir: str) -> str:
@@ -230,6 +265,14 @@ def _workplace_description(module_type: str, workplace_dir: str, name: str) -> s
             if os.path.isfile(graph_file):
                 with open(graph_file, "r", encoding="utf-8") as f:
                     desc = (json.load(f) or {}).get("description") or ""
+                if desc:
+                    return str(desc).strip()
+        elif module_type == "mcp":
+            config_path = _mcp_config_path(os.path.join(workplace_dir, name))
+            if config_path:
+                with open(config_path, "r", encoding="utf-8") as f:
+                    conf = _mcp_server_conf(json.load(f), name)
+                desc = conf.get("description") or ""
                 if desc:
                     return str(desc).strip()
         elif module_type == "agentloop":
@@ -311,7 +354,7 @@ def scan_workplaces(module_type: str) -> list:
                 continue
 
             item_name = "unknown"
-            for item in os.listdir(w_path):
+            for item in sorted(os.listdir(w_path)):
                 item_path = os.path.join(w_path, item)
                 if not os.path.isdir(item_path) or item.startswith(
                     ("iteration-", "trigger-")
@@ -326,6 +369,9 @@ def scan_workplaces(module_type: str) -> list:
                 if module_type == "graph" and not os.path.exists(
                     os.path.join(item_path, "graph.json")
                 ):
+                    continue
+                # mcp 工厂：服务器本体是含配置文件（或 app.py + server.py）的目录
+                if module_type == "mcp" and not _is_mcp_body(item_path):
                     continue
                 item_name = item
                 break
@@ -516,19 +562,20 @@ def read_eval_report(
 ) -> dict:
     """读取某轮评测结果。
 
-    skill 返回 l0/l1/l3 三份结构化 JSON；其他类型仍返回 report.html。
+    skill 返回 l0/l1/l3，mcp 返回 l0/l1/l2 结构化 JSON；其他类型仍返回 report.html。
     """
-    if module_type == "skill":
-        base = _iterations_base("skill", workplace_id)
+    if module_type in ("skill", "mcp"):
+        stage_ids = ("l0", "l1", "l3") if module_type == "skill" else ("l0", "l1", "l2")
+        base = _iterations_base(module_type, workplace_id)
         if not base:
-            return {"report_html": "", "stages": {}}
+            return {"report_html": "", "stages": {}, "trace": {}}
         if iteration is None:
             iteration = _latest_iteration(module_type, workplace_id)
         if iteration is None:
-            return {"report_html": "", "stages": {}}
+            return {"report_html": "", "stages": {}, "trace": {}}
         iteration_dir = os.path.join(base, f"iteration-{iteration}")
         stages = {}
-        for stage in ("l0", "l1", "l3"):
+        for stage in stage_ids:
             path = os.path.join(iteration_dir, f"{stage}.json")
             if os.path.exists(path):
                 try:
@@ -538,7 +585,29 @@ def read_eval_report(
                     stages[stage] = None
             else:
                 stages[stage] = None
-        return {"report_html": "", "stages": stages}
+        trace_meta = {}
+        if module_type == "skill":
+            # trace2skill 来源会话快照，用于报告里的 token 节省对比
+            trace_path = os.path.join(
+                os.path.dirname(os.path.dirname(base)), "evals", "trace_to_skill.json"
+            )
+            if os.path.exists(trace_path):
+                try:
+                    with open(trace_path, "r", encoding="utf-8") as f:
+                        trace_meta = json.load(f)
+                except (OSError, json.JSONDecodeError):
+                    trace_meta = {}
+        # 尚未迁移的历史迭代只有 report.html：阶段全空时回退到旧报告
+        report_html = ""
+        if not any(stages.values()):
+            legacy_path = os.path.join(iteration_dir, "report.html")
+            if os.path.exists(legacy_path):
+                try:
+                    with open(legacy_path, "r", encoding="utf-8") as f:
+                        report_html = f.read()
+                except OSError:
+                    report_html = ""
+        return {"report_html": report_html, "stages": stages, "trace": trace_meta}
 
     w_path = os.path.join(get_root(module_type), workplace_id)
     if iteration is None:

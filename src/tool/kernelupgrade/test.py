@@ -3,7 +3,7 @@
 全部免审（除 skill 盲测需用户批准外）：
 - skill：代发 skill_test（Trigger 免审 + 盲测审批）
 - sensor：代发 sensor_test（宿主扮网关体检）
-- mcp：直接后台并发评测（需先产出 schema_dump.json）
+- mcp：直接后台串行评测（l0 配置与结构 → l1 注册与执行 → l2 意图检索，需先产出 schema_dump.json）
 - agentloop / graph：宿主侧直跑静态三重校验（与合并网关同一套权威校验）
 - ui-plugin：无架构级测试，需 Agent 沙盒自测
 """
@@ -104,7 +104,7 @@ def _test_sensor(target: str) -> dict:
 
 
 def _test_mcp(target: str) -> dict:
-    """MCP 测试：宿主侧重跑沙盒内的并发评测（需先产出 schema_dump.json）"""
+    """MCP 测试：宿主侧读取沙盒快照，串行执行 l0 配置与结构 → l1 注册与执行 → l2 意图检索。"""
     pair = parse_workplace_target(target)
     if not pair:
         return error_response(
@@ -142,10 +142,10 @@ def _test_mcp(target: str) -> dict:
     run_mcp_eval_background(workplace_id, mcp_name, manager.get_active_session_id())
 
     msg = (
-        f"MCP '{mcp_name}' 的并发测试流水线已在后台启动！\n"
+        f"MCP '{mcp_name}' 的 l0 → l1 → l2 串行测试流水线已在后台启动！\n"
         f"提示：测试完成后系统会主动推送结果报告，请耐心等待系统级通知。\n"
         f"产物目录：`/agent_vm/mcp_workplace/{workplace_id}/{mcp_name}/iteration-N/`"
-        "（N 为迭代序号；内含 report.html，沙盒 evals/outputs/ 的快照与执行结果会一并归档）"
+        "（N 为迭代序号；内含 l0.json / l1.json / l2.json，前序阶段失败时后续阶段不再产出）"
     )
     if stale_warning:
         msg = f"{stale_warning}\n\n{msg}"

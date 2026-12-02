@@ -148,6 +148,12 @@ class MCPSearcher:
 
         with self._lock:
             # 1. 抓取当前真实环境快照 (不修改原数据)
+            # 索引可能尚未在后台构建；缺失时先同步补建，否则注入沙盒工具后
+            # 矩阵行数与语料长度不一致，排名会越界。
+            if self.corpus and (self.corpus_matrix is None or self.bm25 is None):
+                self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
+                    self.embedding_searcher, self.corpus
+                )
             temp_corpus = self.corpus.copy() if self.corpus else []
             temp_tools = copy.deepcopy(self.tools) if self.tools else []
             # 复制矩阵，避免并发污染

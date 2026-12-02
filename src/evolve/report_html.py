@@ -204,9 +204,8 @@ body{background:#eceae6;color:#0a0a0a;font:15px/1.55 "Helvetica Neue",Helvetica,
 .kicker{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#6b6b6b;font-weight:700}
 h1{font-size:40px;line-height:1.04;letter-spacing:-.02em;font-weight:700;margin-top:12px}
 .sub{font-size:14.5px;color:#4a4a4a;margin-top:14px;max-width:62ch}
-.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid #e2e2e2;border-bottom:1px solid #e2e2e2;margin-bottom:40px}
-.meta>div{padding:12px 16px 13px 0;border-right:1px solid #e2e2e2}
-.meta>div:last-child{border-right:0}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:#e2e2e2;border-top:1px solid #e2e2e2;border-bottom:1px solid #e2e2e2;margin-bottom:40px}
+.meta>div{background:#fff;min-width:0;padding:12px 14px 13px}
 .meta .k{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#6b6b6b;font-weight:700}
 .meta .v{font-size:13.5px;margin-top:6px;font-weight:600;word-break:break-word}
 section{margin:0 0 42px}
@@ -236,7 +235,8 @@ pre.code{background:#0f0f0f;color:#eaeaea;font:12px/1.6 ui-monospace,Consolas,mo
 .case.fail{border-left-color:#e2001a}
 .case.warn{border-left-color:#946000}
 .case .t{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:700}
-.case .t>span{flex:1;min-width:0}
+.case .t>span:first-child{flex:1;min-width:0}
+.case .t>.badge{flex:none;margin-left:auto}
 .case .m{display:flex;flex-wrap:wrap;gap:16px;margin-top:9px;font-size:12.5px;color:#6b6b6b}
 .case .m .mi b{color:#0a0a0a;font-weight:700;margin-right:6px;letter-spacing:.02em}
 .case .pn{margin-top:9px;font-size:12.5px;color:#2b2b2b;white-space:pre-wrap;word-break:break-word}

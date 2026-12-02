@@ -8,7 +8,7 @@ import yaml
 
 from src.evolve.common.templates import goal_summary
 from src.evolve.graph.factory import _skeleton
-from src.server.api.evolve_service import _workplace_description
+from src.server.api.evolve_service import _workplace_description, scan_workplaces
 
 
 def _skill(root, name: str, description: str) -> None:
@@ -99,3 +99,64 @@ def test_goal_summary_uses_first_nonempty_line():
 
 def test_graph_skeleton_uses_goal_as_description():
     assert _skeleton("pipeline", "抓取每日行情")["description"] == "抓取每日行情"
+
+
+def _mcp(root, name: str, description: str) -> None:
+    mcp_dir = root / name
+    (mcp_dir / "tools").mkdir(parents=True)
+    (mcp_dir / "mcp_config.json").write_text(
+        json.dumps(
+            {"mcpServers": {name: {"command": "uv", "description": description}}},
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_mcp_description_comes_from_config(tmp_path):
+    _mcp(tmp_path, "math-solver", "数学求解器：解方程、符号运算与矩阵计算")
+
+    desc = _workplace_description("mcp", str(tmp_path), "math-solver")
+
+    assert desc == "数学求解器：解方程、符号运算与矩阵计算"
+
+
+def test_scan_mcp_uses_config_dir_not_guide(tmp_path, monkeypatch):
+    from src.server.api import evolve_service
+
+    monkeypatch.setattr(evolve_service, "AGENT_VM_DIR", str(tmp_path))
+    workplace = tmp_path / "mcp_workplace" / "a25f1"
+    (workplace / "guide").mkdir(parents=True)
+    (workplace / "guide" / "guide.md").write_text("指南", encoding="utf-8")
+    (workplace / "iteration-1").mkdir()
+    _mcp(workplace, "math-solver", "数学求解器")
+
+    items = scan_workplaces("mcp")
+
+    assert [item["name"] for item in items] == ["math-solver"]
+    assert items[0]["description"] == "数学求解器"
+
+
+def test_scan_mcp_recognizes_legacy_config(tmp_path, monkeypatch):
+    """旧沙盒用 mcp_server_config.json，也应出现在插件管理列表里。"""
+    from src.server.api import evolve_service
+
+    monkeypatch.setattr(evolve_service, "AGENT_VM_DIR", str(tmp_path))
+    workplace = tmp_path / "mcp_workplace" / "1e342"
+    legacy = workplace / "calculator"
+    legacy.mkdir(parents=True)
+    (legacy / "app.py").write_text(
+        "from mcp.server import MCPServer\n", encoding="utf-8"
+    )
+    (legacy / "server.py").write_text(
+        "from app import mcp\nmcp.run()\n", encoding="utf-8"
+    )
+    (legacy / "mcp_server_config.json").write_text(
+        json.dumps({"command": "uv", "args": ["run", "server.py"]}), encoding="utf-8"
+    )
+    (workplace / "guide").mkdir()
+    (workplace / "guide" / "SKILL.md").write_text("指南", encoding="utf-8")
+
+    items = scan_workplaces("mcp")
+
+    assert [item["name"] for item in items] == ["calculator"]

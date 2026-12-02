@@ -11,7 +11,7 @@ Agent 在完全独立的 UUID 沙盒中工作，折腾坏了直接删，折腾�
 - skill_rollback: 安全回滚
 - run_skill_eval_background: 自动化 Skill 沙盒测试
 - mcp_improve_init / mcp_upgrade_init: 初始化 MCP Server 沙盒
-- run_mcp_eval_background: 自动化 MCP 并发测试
+- run_mcp_eval_background: 自动化 MCP l0/l1/l2 串行测试
 - sensor_factory_init: 初始化 Sensor 沙盒（单文件 ACP 子进程）
 - run_sensor_eval_background: 自动化 Sensor 协议体检
 - ui_plugin_init: 生成 web-minimal UI 插件框架，并把开发手册拷进插件目录的 guide/（宿主直接扫描，无 UUID 沙盒）

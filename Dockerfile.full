@@ -1,5 +1,5 @@
 ARG REGISTRY=""
-FROM ${REGISTRY}python:3.10-slim
+FROM ${REGISTRY}python:3.11-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \

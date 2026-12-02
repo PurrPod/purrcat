@@ -173,6 +173,7 @@ def _ensure_server_config_template(mcp_dir: str, mcp_name: str):
                 "command": "uv",
                 "args": ["run", "--directory", ".", "server.py"],
                 "env": {},
+                "description": "",
             }
         }
     }
@@ -203,24 +204,24 @@ def mcp_improve_init(mcp_name: str, goal: str = "") -> tuple[str, str]:
     os.makedirs(os.path.join(workplace_mcp_dir, "scripts"), exist_ok=True)
 
     # 2. 固化环境搭建脚本
-    # ⚠️ mcp 2.0.0 移除了 mcp.server.fastmcp.FastMCP，模板 app.py 依赖 FastMCP，
-    #    故约束 mcp<2（实测 1.29.0 全链路通过）。
+    # ✅ 骨架对齐 MCP Python SDK v2（协议 2026-07-28）：FastMCP 已更名 MCPServer，
+    #    v2 要求 Python 3.11+。
     # ⚠️ 工厂自写工程骨架，不再依赖 `uv init`：uv init 依版本可能额外生成 src 空包和
     #    `[project.scripts]` demo 入口（指向 __init__.py 的 main），导致 pyproject 里的
     #    "入口" 是个打印一行字就退出码 0 的假壳、`uv build` 产出空壳。true 入口统一为 server.py。
     setup_script = f"""#!/bin/bash
 # 若工程文件被清空需重建骨架时，保证存在无假入口的 pyproject。
 # package=false 禁止把工程作为整包安装，从根源上消除 src 空包与 demo 入口。
-# 依赖已预置并钉死版本契约：mcp 2.0.0 移除了 FastMCP，本骨架依赖它，必须 <2！
+# 依赖锁定 SDK v2：MCPServer + 2026-07-28 协议，需要 Python 3.11+。
 if [ ! -f pyproject.toml ]; then
   cat > pyproject.toml <<'PYEOF'
 [project]
 name = "{mcp_name}"
 version = "0.1.0"
 description = "MCP server: {mcp_name}"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "mcp[cli]<2",  # ⚠️ 框架约束：本骨架的 app/server 依赖 FastMCP，mcp 2.0.0 已移除，禁止升到 2.x
+    "mcp[cli]>=2",
     "httpx",
 ]
 
@@ -228,9 +229,9 @@ dependencies = [
 package = false
 PYEOF
 fi
-uv venv --allow-existing
+uv venv --python 3.11 --allow-existing
 source .venv/bin/activate
-uv add "mcp[cli]<2" httpx
+uv add "mcp[cli]>=2" httpx
 """
     with open(
         os.path.join(workplace_mcp_dir, "setup.sh"), "w", encoding="utf-8", newline="\n"
@@ -247,9 +248,9 @@ $toml = @(
   'name = "{mcp_name}"',
   'version = "0.1.0"',
   'description = "MCP server: {mcp_name}"',
-  'requires-python = ">=3.10"',
+  'requires-python = ">=3.11"',
   'dependencies = [',
-  '    "mcp[cli]<2",  # 框架约束：本骨架依赖 FastMCP，mcp 2.0.0 已移除，禁止升到 2.x',
+  '    "mcp[cli]>=2",  # SDK v2：MCPServer + 2026-07-28 协议',
   '    "httpx",',
   ']',
   '',
@@ -261,9 +262,9 @@ if (-not (Test-Path pyproject.toml)) {{
     (Join-Path $PWD 'pyproject.toml'), ($toml -join \"`r`n\"),
     (New-Object System.Text.UTF8Encoding $false))
 }}
-uv venv --allow-existing
+uv venv --python 3.11 --allow-existing
 . .venv\\Scripts\\Activate.ps1
-uv add "mcp[cli]<2" httpx
+uv add "mcp[cli]>=2" httpx
 """
     # ⚠️ 必须带 UTF-8 BOM：PowerShell 5.1 对无 BOM 的文件按系统 ANSI 解码，
     #    会把脚本里的中文（注释/字符串）读成乱码并导致解析失败。
@@ -296,7 +297,7 @@ def setup_logging():
 
     # 4. 全局实例层 (app.py)
     app_py_content = (
-        f"""from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP("{mcp_name}")\n"""
+        f"""from mcp.server import MCPServer\n\nmcp = MCPServer("{mcp_name}")\n"""
     )
     with open(
         os.path.join(workplace_mcp_dir, "app.py"), "w", encoding="utf-8", newline="\n"
@@ -409,6 +410,38 @@ def mcp_upgrade_init(mcp_name: str, goal: str = "") -> tuple[str, str]:
     ), short_uuid
 
 
+def _merged_server_config(server_conf: dict, target_dir: str) -> dict:
+    """把沙盒配置收敛成全局 mcp_config 条目。
+
+    只提取合法键，并保留 Agent 填写的 description；该字段不参与进程启动，
+    也不进入配置指纹，因此改描述不会触发 MCP 重启。
+    """
+    env_data = server_conf.get("env", {})
+    if not isinstance(env_data, dict):
+        env_data = {}
+    command = server_conf.get("command", "uv")
+    args = server_conf.get("args", [])
+    if not isinstance(args, list):
+        args = []
+
+    # STDIO 启动不支持 cwd：相对的 --directory 必须定位到正式目录
+    if "--directory" in args:
+        idx = args.index("--directory")
+        if idx + 1 < len(args) and not os.path.isabs(args[idx + 1]):
+            args = list(args)
+            args[idx + 1] = target_dir
+
+    payload = {
+        "command": command,
+        "args": args,
+        "env": env_data,
+    }
+    description = server_conf.get("description", "")
+    if isinstance(description, str) and description.strip():
+        payload["description"] = description.strip()
+    return payload
+
+
 def mcp_request_handle(workplace_root: str, mcp_name: str, is_approved: bool) -> str:
     """处理 MCP 合并请求的核心逻辑"""
     if not is_approved:
@@ -444,21 +477,9 @@ def mcp_request_handle(workplace_root: str, mcp_name: str, is_approved: bool) ->
             f"`mcpServers.{mcp_name}` 配置对象，请补齐后再申请合并。"
         )
 
-    # 只提取合法键，过滤掉 Agent 可能乱加的废数据
-    env_data = server_conf.get("env", {})
-    if not isinstance(env_data, dict):
-        env_data = {}
-    command = server_conf.get("command", "uv")
-    args = server_conf.get("args", [])
-    if not isinstance(args, list):
-        args = []
-
-    # STDIO 启动不支持 cwd：相对的 --directory 必须定位到正式目录
-    if "--directory" in args:
-        idx = args.index("--directory")
-        if idx + 1 < len(args) and not os.path.isabs(args[idx + 1]):
-            args = list(args)
-            args[idx + 1] = abs_target_dir
+    # 只提取合法键，过滤掉 Agent 可能乱加的废数据；description 单独保留
+    merged_conf = _merged_server_config(server_conf, abs_target_dir)
+    env_data = merged_conf["env"]
 
     # 2. 代码覆盖与拷贝（配置文件为沙盒元数据，不进入正式目录）
     # ① 先停止正在运行的本 MCP 服务，释放对 .venv 等文件的占用，
@@ -505,11 +526,7 @@ def mcp_request_handle(workplace_root: str, mcp_name: str, is_approved: bool) ->
     if "mcpServers" not in mcp_config:
         mcp_config["mcpServers"] = {}
 
-    mcp_config["mcpServers"][mcp_name] = {
-        "command": command,
-        "args": args,
-        "env": env_data,
-    }
+    mcp_config["mcpServers"][mcp_name] = merged_conf
 
     with open(config_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(mcp_config, f, indent=2, ensure_ascii=False)
@@ -518,10 +535,11 @@ def mcp_request_handle(workplace_root: str, mcp_name: str, is_approved: bool) ->
     _hot_reload_after_merge()
 
     # 6. 精简干净的返回
+    desc_note = "，已同步 description" if merged_conf.get("description") else ""
     return (
         f"🎉 审批通过！MCP '{mcp_name}' 成功合并。\n"
         f"📁 正式路径: {abs_target_dir}\n"
-        f"⚙️ 配置已注入全局 `mcp_config.json`（含 {len(env_data)} 个环境变量声明），"
+        f"⚙️ 配置已注入全局 `mcp_config.json`（含 {len(env_data)} 个环境变量声明{desc_note}），"
         f"系统正在后台热加载，稍候即可直接调用与搜索。\n"
         f"💡 若 env 中存在留空的密钥，请用户在 `.purrcat/mcp_config.json` 中补齐并保存，"
         f"下次调用会自动以新配置重启该 MCP 子进程，无需重启系统。\n"

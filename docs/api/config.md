@@ -472,7 +472,8 @@ curl -X DELETE 'http://127.0.0.1:8000/api/config/mounts/src'
 { "mcpServers": {} }
 ```
 
-服务器支持两种传输：stdio 用 `command`/`args`/`env`，HTTP 用 `url`（可带 `headers`）：
+服务器支持两种传输：stdio 用 `command`/`args`/`env`，HTTP 用 `url`（可带 `headers`）。两种都可额外带
+`description`，用于设置中心展示；它不参与进程启动与配置指纹，修改后不会触发 MCP 重启：
 
 ```json
 { "mcpServers": { "cesium-map": { "type": "http", "url": "http://127.0.0.1:3001/mcp" } } }
