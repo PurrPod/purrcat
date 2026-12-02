@@ -209,7 +209,7 @@ def _read_goal_line(workplace_dir: str) -> str:
 
 
 def _workplace_description(module_type: str, workplace_dir: str, name: str) -> str:
-    """从沙盒本体读取一行 description，读不到时回落 GOAL.md。"""
+    """从沙盒本体读取一行 description；skill 回落 trace_to_skill.json，其他回落 GOAL.md。"""
     try:
         if module_type == "skill":
             from pathlib import Path
@@ -246,6 +246,12 @@ def _workplace_description(module_type: str, workplace_dir: str, name: str) -> s
                 break
     except Exception:  # noqa: BLE001 - 描述缺失不应影响沙盒列表
         pass
+    if module_type == "skill":
+        from src.evolve.skill.trace import read_goal
+
+        goal = read_goal(workplace_dir)
+        if goal:
+            return goal
     return _read_goal_line(workplace_dir)
 
 
@@ -364,8 +370,8 @@ def init_sandbox(
         if not workplace_id:
             raise HTTPException(status_code=400, detail=msg)
 
-        # trace2skill：记录来源会话 Token 快照，供盲测报告图标化展示"省下多少 token"
-        # （快照失败不阻断建厂，报告侧会自然跳过 token 对比卡）
+        # trace2skill：记录来源会话 Token 快照，与构建目标一起写入 evals/trace_to_skill.json
+        # （快照失败不阻断建厂）
         if trace and session_id and module_type == "skill":
             record_trace_meta(workplace_id, session_id)
 
@@ -386,13 +392,15 @@ def read_sandbox_files(
 
     if not filename:
         files_list = []
+        hidden_dirs = {"__pycache__", ".venv", "node_modules"}
+        if module_type == "skill":
+            hidden_dirs.add("iterations")
         for root_dir, dirs, files in os.walk(base_path):
             # 评估产物目录（iteration-* / trigger-*）与依赖目录不进文件树
             dirs[:] = [
                 d
                 for d in dirs
-                if d not in ("__pycache__", ".venv", "node_modules")
-                and not d.startswith(("iteration-", "trigger-"))
+                if d not in hidden_dirs and not d.startswith(("iteration-", "trigger-"))
             ]
             for file in files:
                 if file.endswith((".pyc", ".png", ".jpg")):
@@ -463,21 +471,39 @@ def run_evals(module_type: str, workplace_id: str, name: str, session_id: str) -
             run_skill_eval_background(
                 workplace_id, name, session_id, new_iteration=True
             )
-        return {"status": "success", "message": "盲测已启动"}
+        return {"status": "success", "message": "测试流水线已启动"}
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"启动测试失败: {str(e)}")
 
 
 def list_iterations(module_type: str, workplace_id: str) -> list:
-    w_path = os.path.join(get_root(module_type), workplace_id)
+    w_path = _iterations_base(module_type, workplace_id)
     iters = []
-    if os.path.exists(w_path):
+    if w_path and os.path.exists(w_path):
         for item in os.listdir(w_path):
             match = re.match(r"iteration-(\d+)", item)
             if match:
                 iters.append(int(match.group(1)))
     return sorted(iters)
+
+
+def _iterations_base(module_type: str, workplace_id: str) -> str:
+    """返回某轮评测的迭代目录父级。
+
+    skill 的迭代放在技能目录的 evals/iterations/ 下；其他工厂仍放在工作区根目录。
+    """
+    if module_type == "skill":
+        w_path = os.path.join(get_root("skill"), workplace_id)
+        if os.path.isdir(w_path):
+            for item in sorted(os.listdir(w_path)):
+                candidate = os.path.join(w_path, item)
+                if os.path.isdir(candidate) and os.path.isfile(
+                    os.path.join(candidate, "SKILL.md")
+                ):
+                    return os.path.join(candidate, "evals", "iterations")
+        return ""
+    return os.path.join(get_root(module_type), workplace_id)
 
 
 def _latest_iteration(module_type: str, workplace_id: str) -> Optional[int]:
@@ -488,7 +514,32 @@ def _latest_iteration(module_type: str, workplace_id: str) -> Optional[int]:
 def read_eval_report(
     module_type: str, workplace_id: str, iteration: Optional[int]
 ) -> dict:
-    """读取某轮评测的 HTML 报告（report.html）。报告即输出物，不再返回文件清单。"""
+    """读取某轮评测结果。
+
+    skill 返回 l0/l1/l3 三份结构化 JSON；其他类型仍返回 report.html。
+    """
+    if module_type == "skill":
+        base = _iterations_base("skill", workplace_id)
+        if not base:
+            return {"report_html": "", "stages": {}}
+        if iteration is None:
+            iteration = _latest_iteration(module_type, workplace_id)
+        if iteration is None:
+            return {"report_html": "", "stages": {}}
+        iteration_dir = os.path.join(base, f"iteration-{iteration}")
+        stages = {}
+        for stage in ("l0", "l1", "l3"):
+            path = os.path.join(iteration_dir, f"{stage}.json")
+            if os.path.exists(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        stages[stage] = json.load(f)
+                except (OSError, json.JSONDecodeError):
+                    stages[stage] = None
+            else:
+                stages[stage] = None
+        return {"report_html": "", "stages": stages}
+
     w_path = os.path.join(get_root(module_type), workplace_id)
     if iteration is None:
         iteration = _latest_iteration(module_type, workplace_id)

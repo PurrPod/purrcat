@@ -33,7 +33,7 @@
 ]
 ```
 
-返回沙盒数组；`description` 取本体自己的描述（SKILL.md frontmatter / graph.json / agentloop YAML），缺失时回落 `GOAL.md` 的首个有效行（跳过模板标题）。无有效本体（未知名称）的沙盒会被跳过。
+返回沙盒数组；`description` 取本体自己的描述（SKILL.md frontmatter / graph.json / agentloop YAML），缺失时回落构建目标：`skill` 读取 `evals/trace_to_skill.json`，其他类型读取 `GOAL.md` 的首个有效行（跳过模板标题）。无有效本体（未知名称）的沙盒会被跳过。
 
 **示例**
 
@@ -52,8 +52,8 @@ curl 'http://127.0.0.1:8000/api/evolve/list?type=skill'
 | type | body | string | 否 | 加工厂类型，默认 `skill` |
 | name | body | string | 是 | 模块名称 |
 | is_upgrade | body | boolean | 是 | 是否为升级（`false` 为改进） |
-| goal | body | string | 否 | 本次构建目标（写入沙盒 `GOAL.md`），默认空串 |
-| trace | body | boolean | 否 | trace2skill 入口：为 `true` 时快照来源会话 Token 到沙盒 `trace_meta.json`，默认 `false` |
+| goal | body | string | 否 | 本次构建目标；`skill` 写入 `evals/trace_to_skill.json`，其他类型写入沙盒 `GOAL.md`，默认空串 |
+| trace | body | boolean | 否 | trace2skill 入口：为 `true` 时把来源会话 Token 快照合并进 `evals/trace_to_skill.json`，默认 `false` |
 | session_id | body | string | 否 | 来源会话 ID，配合 `trace` 使用 |
 
 **响应**
@@ -68,7 +68,7 @@ curl 'http://127.0.0.1:8000/api/evolve/list?type=skill'
 
 分配失败（无 `workplace_id`）返回 `400`；内部异常返回 `500`。
 
-当 `trace=true` 且 `type=skill` 且有 `session_id` 时，会把该会话的累计 Token 快照写入 `skill_workplace/<workplace_id>/trace_meta.json`，随后盲测报告据此对比展示「该技能让后台盲测任务少花了多少 token」。快照失败不影响建厂。
+当 `trace=true` 且 `type=skill` 且有 `session_id` 时，会把该会话的累计 Token 快照合并进技能目录的 `evals/trace_to_skill.json`，与构建目标同文件保存。快照失败不影响建厂。
 
 **示例**
 
@@ -99,7 +99,7 @@ curl -X POST 'http://127.0.0.1:8000/api/evolve/init' \
 { "content": "", "attachments": ["SKILL.md", "main.py"] }
 ```
 
-`filename` 为空时返回 `attachments`（排除 `__pycache__` / `.venv` / `node_modules` / `iteration-*` / `trigger-*` 目录及 `.pyc` / `.png` / `.jpg` 文件，已排序）；否则返回 `{ "content": "<文件文本>" }`。工作区或文件不存在返回 `404`。
+`filename` 为空时返回 `attachments`（排除 `__pycache__` / `.venv` / `node_modules` / `iteration-*` / `trigger-*` 目录，`skill` 额外排除 `evals/iterations`；同时跳过 `.pyc` / `.png` / `.jpg` 文件，已排序）；否则返回 `{ "content": "<文件文本>" }`。工作区或文件不存在返回 `404`。
 
 **示例**
 
@@ -230,9 +230,9 @@ curl -X POST 'http://127.0.0.1:8000/api/evolve/reveal' \
 
 ## POST `/api/evolve/test/run`
 
-启动盲测 / 评测（后台异步）。
+启动测试流水线（后台异步）。
 
-每次调用都会**新开一代**（`iteration-N`）。`skill` 类型会把 Trigger 激发测试与盲测一并跑进这一代，不复用最近一代；`mcp` / `sensor` 本就按新代归档。
+每次调用都会**新开一代**（`iteration-N`）。`skill` 类型串行执行 l0 格式校验 → l1 Trigger → l3 skill-eval，任一前序阶段失败立即终止；派发 l3 前会检查 Docker CLI、daemon 与沙盒镜像，不可用时写入 `status: "skipped"` 并说明原因。l3 图内由执行工人、技能内容审查员、QA 裁判三个 Agent 串行协作，审查员与裁判分别产出 `skill_review.json` / `judge_result.json`，并随 `l3.json` 一起归档。`mcp` / `sensor` 本就按新代归档。
 
 **请求**
 
@@ -246,7 +246,7 @@ curl -X POST 'http://127.0.0.1:8000/api/evolve/reveal' \
 **响应**
 
 ```json
-{ "status": "success", "message": "盲测已启动" }
+{ "status": "success", "message": "测试流水线已启动" }
 ```
 
 启动异常返回 `500`。
@@ -276,7 +276,7 @@ curl -X POST 'http://127.0.0.1:8000/api/evolve/test/run' \
 [1, 2, 3]
 ```
 
-扫描 `iteration-<n>` 目录并返回升序轮次编号数组。
+扫描 `iteration-<n>` 目录并返回升序轮次编号数组。`skill` 的迭代位于技能目录的 `evals/iterations/` 下，其他类型位于工作区根目录。
 
 **示例**
 
@@ -288,7 +288,7 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
 
 ## GET `/api/evolve/test/report`
 
-读取某轮评测的 HTML 报告页。
+读取某轮评测结果。
 
 **请求**
 
@@ -301,11 +301,44 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
 
 **响应**
 
+`skill` 返回 l0 / l1 / l3 三份结构化 JSON：
+
+```json
+{
+  "report_html": "",
+  "stages": {
+    "l0": { "stage": "l0", "passed": true, "checks": [], "metrics": {} },
+    "l1": { "stage": "l1", "passed": true, "summary": {}, "cases": [] },
+    "l3": {
+      "stage": "l3",
+      "status": "completed",
+      "summary": {},
+      "cases_total": 1,
+      "cases_passed": 1,
+      "cases": [
+        {
+          "case_id": "basic_test_1",
+          "pass": true,
+          "grading": {},
+          "judge": {},
+          "skill_review": {},
+          "trace": "trace.md"
+        }
+      ]
+    }
+  }
+}
+```
+
+`l3.cases[]` 内嵌 `judge`（断言核对、任务成败、误导性检查）与 `skill_review`（通用性 / 文件结构 / 表达清晰度评分），无需额外读取子文件。同一轮次的 `trace.md`、`executor_memory.jsonl`、`skill_review.json`、`judge_result.json` 都落在 `iteration-N/`；`trace.md` 由运行器从执行工人的 `memory.jsonl` 提取，原始快照复制为同目录的 `executor_memory.jsonl`。未产出的阶段为 `null`（例如 l0 失败时只有 l0）。`l3` 不设通过 / 失败门禁，`status` 取 `completed` / `skipped` / `error`；Docker 不可用或无 `skill_eval` 图时为 `skipped`。
+
+其他类型仍返回该轮次目录下的 HTML 报告：
+
 ```json
 { "report_html": "<!DOCTYPE html>\n<html lang=\"zh-CN\">...</html>" }
 ```
 
-报告统一以自包含的瑞士国际主义风格 HTML 页面输出，各类型同取该轮次目录下的 `report.html`（`skill` 为 Trigger + 盲测合并的单一页面）。页面零外部依赖，前端以 iframe 直接承载，故接口不再返回文件清单或 Markdown。无报告时返回 `{ "report_html": "" }`。
+无报告或结果时返回 `{ "report_html": "" }`（`skill` 额外返回空的 `stages`）。
 
 **示例**
 

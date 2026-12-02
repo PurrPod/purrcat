@@ -9,11 +9,12 @@ import uuid
 import subprocess
 from datetime import datetime
 
-from src.evolve.common.templates import goal_summary, write_goal_and_guide
+from src.evolve.common.templates import goal_summary, write_guide
 from src.utils.config import SKILL_DIR, AGENT_VM_DIR
 
 # 引入新的生成器
 from .guide_generator import generate_skill_guide
+from .trace import write_goal
 
 
 def skill_improve_init(
@@ -80,7 +81,8 @@ def skill_improve_init(
       "assertions": [
         "输出的 JSON 文件格式必须合法",
         "不能在日志中打印敏感信息"
-      ]
+      ],
+      "remark": "可选：提示裁判用哪些已有工具/skill 观察效果，或运行哪些测试文件"
     }}
   ]
 }}"""
@@ -102,16 +104,19 @@ def skill_improve_init(
                 "# 忽略运行缓存和依赖\n__pycache__/\n*.py[cod]\nnode_modules/\n.venv/\nvenv/\n.env\n"
             )
 
-    # 🌟 落盘构建目标 + 生成单文件官方指导手册
-    write_goal_and_guide(workplace_root, goal, generate_skill_guide(skill_name, goal))
+    # 🌟 落盘构建目标与生成单文件官方指导手册
+    write_goal(workplace_skill_dir, goal)
+    write_guide(workplace_root, generate_skill_guide(skill_name, goal))
 
     # 🌟 精准的 API 返回引导：显式携带 workplace_id，路径使用沙盒视角的 /agent_vm 前缀
     sandbox_root = f"/agent_vm/skill_workplace/{short_uuid}"
     return (
         f"【技能工厂分配成功】工作区路径：{sandbox_root}（workplace_id: {short_uuid}）。\n"
         f"{action_msg}。\n"
-        f"💡 提示：系统已在沙盒根目录为你生成了官方说明文档 GUIDE.md（覆盖创建/升级/盲测/提交全流程），动手前请先通读！"
-        f"注意：盲测必须通过 KernelUpgrade(action='test', type='skill') 获得用户批准后由系统自动运行。"
+        f"💡 提示：系统已在沙盒根目录为你生成了官方说明文档 GUIDE.md（覆盖创建/升级/测试/提交全流程），动手前请先通读！"
+        f"构建目标已写入技能目录的 evals/trace_to_skill.json。\n"
+        f"注意：测试必须通过 KernelUpgrade(action='test', type='skill') 发起；"
+        f"l0 格式校验与 l1 Trigger 免审串行执行，l3 盲测需用户批准后由系统自动运行。"
     ), short_uuid
 
 

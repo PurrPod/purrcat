@@ -1,25 +1,29 @@
-"""Skill 评测 runner 的聚合与 Trigger 结果口径（SPEC-020）。
+"""Skill 串行测试流水线（SPEC-060）：l0 格式校验 → l1 Trigger → l3 skill-eval。
 
-用替身替代真实 Task / 检索器，锁定拆分前 `skill/evaluator.py` 的
-Trigger 判定文案、聚合统计、迭代目录选择与落盘字段。
+锁定 stage JSON 命名、串行短路、迭代目录位置与合并行为。
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
-from src.evolve.skill import runner
+from src.evolve.skill import factory, l0, runner
+
+VALID_SKILL_MD = "---\nname: demo\ndescription: 演示技能\n---\n\n## 步骤\n\n执行。\n"
 
 
-def _prepare_skill(tmp_path, triggers, cases):
+def _prepare(tmp_path, triggers=None, cases=None, skill_md=None):
     workplace = tmp_path / "skill_workplace" / "wid"
     skill_dir = workplace / "demo"
     (skill_dir / "evals").mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        skill_md if skill_md is not None else VALID_SKILL_MD, encoding="utf-8"
+    )
     payload = {}
     if triggers is not None:
         payload["triggers"] = triggers
@@ -27,9 +31,6 @@ def _prepare_skill(tmp_path, triggers, cases):
         payload["evals"] = cases
     (skill_dir / "evals" / "evals.json").write_text(
         json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-    )
-    (skill_dir / "SKILL.md").write_text(
-        "---\nname: demo\ndescription: 演示\ndesc: 演示\n---\n正文\n", encoding="utf-8"
     )
     return workplace, skill_dir
 
@@ -50,66 +51,72 @@ def _fake_searcher_module(responses):
     return module
 
 
-@pytest.fixture
-def fake_skill_md(monkeypatch):
-    import src.utils.skill_helper as skill_helper
-
-    monkeypatch.setattr(
-        skill_helper,
-        "_parse_skill_md",
-        lambda path: {
-            "metadata": {"name": "demo", "description": "演示"},
-            "content": "正文",
-        },
-    )
+def _monkeypatch_env(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "AGENT_VM_DIR", str(tmp_path))
+    monkeypatch.setattr(runner, "_has_skill_eval_graph", lambda: True)
+    monkeypatch.setattr(runner, "_docker_ready", lambda: (True, ""))
 
 
-def test_aggregate_results_keeps_order_and_stats():
-    """SPEC-020 AC-3：用例顺序与 with_skill 统计口径不变。"""
-    cases, summary = runner._aggregate_results(
-        [
-            (
-                {"case_id": "a", "pass": True, "time_seconds": 1.5, "tokens": 10},
-                1.5,
-                10,
-            ),
-            (
-                {"case_id": "b", "pass": False, "time_seconds": 2.5, "tokens": 20},
-                2.5,
-                20,
-            ),
-        ]
-    )
+def test_l0_accepts_valid_skill_md():
+    result = l0.validate_skill_md_from_text("demo", "demo", VALID_SKILL_MD)
 
-    assert [case["case_id"] for case in cases] == ["a", "b"]
-    assert summary == {
-        "with_skill": {
-            "pass_rate": {"mean": 0.5, "stddev": 0.5},
-            "time_seconds": {"mean": 2.0, "stddev": 0.5},
-            "tokens": {"mean": 15.0, "stddev": 5.0},
-        }
-    }
+    assert result["passed"] is True
+    assert result["metrics"]["description_length"] == len("演示技能")
+    assert result["metrics"]["lines"] == len(VALID_SKILL_MD.splitlines())
+    assert result["metrics"]["tokens"] > 0
+    assert all(check["ok"] for check in result["checks"])
 
 
-def test_aggregate_results_empty_input_uses_zero_stats():
-    """SPEC-020 AC-3：无用例时统计归零，不抛异常。"""
-    cases, summary = runner._aggregate_results([])
-    assert cases == []
-    assert summary["with_skill"]["pass_rate"] == {"mean": 0.0, "stddev": 0.0}
+@pytest.mark.parametrize(
+    "text, failed_id",
+    [
+        ("no frontmatter", "frontmatter"),
+        ("---\nname: demo\n---\n正文", "description_present"),
+        ("---\ndescription: 演示\n---\n正文", "name_present"),
+        (
+            "---\nname: Demo Skill\ndescription: 演示\n---\n正文",
+            "name_format",
+        ),
+        (
+            "---\nname: other\ndescription: 演示\n---\n正文",
+            "name_matches_dir",
+        ),
+        (
+            "---\nname: demo\ndescription: " + "字" * 201 + "\n---\n正文",
+            "description_length",
+        ),
+        (
+            "---\nname: demo\ndescription: 演示\n---\n" + "行\n" * 501,
+            "skill_md_lines",
+        ),
+    ],
+)
+def test_l0_rejects_invalid_skill_md(text, failed_id):
+    result = l0.validate_skill_md_from_text("demo", "demo", text)
+
+    assert result["passed"] is False
+    by_id = {check["id"]: check for check in result["checks"]}
+    assert by_id[failed_id]["ok"] is False
 
 
-def test_trigger_eval_status_and_details(tmp_path, monkeypatch, fake_skill_md):
-    """SPEC-020 AC-3：应触发/激发失败/反例拦截/反例误触/框架崩溃文案不变。"""
-    workplace, _ = _prepare_skill(
+def test_l0_rejects_over_token_limit(monkeypatch):
+    monkeypatch.setattr(l0, "count_tokens", lambda _text: 6000)
+
+    result = l0.validate_skill_md_from_text("demo", "demo", VALID_SKILL_MD)
+
+    assert result["passed"] is False
+    by_id = {check["id"]: check for check in result["checks"]}
+    assert by_id["skill_md_tokens"]["ok"] is False
+
+
+def test_l1_requires_all_trigger_cases_to_match(tmp_path, monkeypatch):
+    workplace, skill_dir = _prepare(
         tmp_path,
-        [
+        triggers=[
             {"query": "q-hit", "should_trigger": True},
             {"query": "q-miss", "should_trigger": True},
             {"query": "q-negative", "should_trigger": False},
-            {"query": "q-leak", "should_trigger": False},
-            {"query": "q-boom", "should_trigger": True},
         ],
-        None,
     )
     responses = {
         "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []},
@@ -125,188 +132,276 @@ def test_trigger_eval_status_and_details(tmp_path, monkeypatch, fake_skill_md):
             "score": 0.1,
             "competitors": [],
         },
-        "q-leak": {
-            "is_triggered": True,
-            "rank": 2,
-            "score": 0.8,
-            "competitors": ["other"],
-        },
-        "q-boom": RuntimeError("boom"),
     }
     monkeypatch.setitem(
         sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
     )
-    monkeypatch.setattr(runner, "AGENT_VM_DIR", str(tmp_path))
-    monkeypatch.setattr(runner, "render_skill_report", lambda *args: "")
+    _monkeypatch_env(monkeypatch, tmp_path)
 
-    message = runner._run_trigger_evals("wid", "demo")
+    async def fake_l3(*args, **kwargs):
+        raise AssertionError("l1 未全部通过时不应运行 l3")
 
-    assert (
-        message
-        == "🎯 Trigger 激发路由唤醒率 2/5，报告已生成（iteration-1/report.html）。"
-    )
-    result = json.loads(
-        (workplace / "iteration-1" / "trigger_result.json").read_text(encoding="utf-8")
-    )
-    assert result["total"] == 5
-    assert result["passed"] == 2
-    assert result["skill_name"] == "demo"
-    assert result["iteration"] == 1
-    assert len(result["generated_at"]) == 19
-    by_query = {case["query"]: case for case in result["cases"]}
-    assert (by_query["q-hit"]["status"], by_query["q-hit"]["detail"]) == (
-        "pass",
-        "唤醒成功（排名第 1，得分 0.9）",
-    )
-    assert (by_query["q-miss"]["status"], by_query["q-miss"]["detail"]) == (
-        "fail",
-        "激发失败（得分 0.2，未进 Top 3 或低于唤醒阈值）",
-    )
-    assert (by_query["q-negative"]["status"], by_query["q-negative"]["detail"]) == (
-        "pass",
-        "反例拦截成功（技能保持静默）",
-    )
-    assert (by_query["q-leak"]["status"], by_query["q-leak"]["detail"]) == (
-        "fail",
-        "反例拦截失败（不该触发却排名第 2）",
-    )
-    assert (by_query["q-boom"]["status"], by_query["q-boom"]["detail"]) == (
-        "fail",
-        "框架崩溃: boom",
-    )
-    assert [case["index"] for case in result["cases"]] == [1, 2, 3, 4, 5]
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] == "l1"
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    assert (iteration_dir / "l0.json").is_file()
+    l1 = json.loads((iteration_dir / "l1.json").read_text(encoding="utf-8"))
+    assert l1["passed"] is False
+    assert (l1["summary"]["total"], l1["summary"]["passed"]) == (3, 2)
+    assert not (iteration_dir / "l3.json").exists()
+    assert not (iteration_dir / "report.html").exists()
 
 
-def test_trigger_eval_reuses_target_iteration_dir(tmp_path, monkeypatch, fake_skill_md):
-    """SPEC-020 AC-3：传入 target_dir 时结果写入该代并解析其编号。"""
-    workplace, _ = _prepare_skill(
-        tmp_path, [{"query": "q", "should_trigger": True}], None
+def test_l1_negative_trigger_is_warning_and_continues_to_l3(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[
+            {"query": "q-hit", "should_trigger": True},
+            {"query": "q-negative", "should_trigger": False},
+        ],
     )
     responses = {
-        "q": {"is_triggered": True, "rank": 1, "score": 0.5, "competitors": []}
+        "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []},
+        "q-negative": {
+            "is_triggered": True,
+            "rank": 2,
+            "score": 0.7,
+            "competitors": [],
+        },
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+    called = {}
+
+    async def fake_l3(workplace_id, skill_name, iteration_dir, iteration_idx):
+        called["ran"] = True
+        return {"stage": "l3", "status": "skipped"}
+
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] is None
+    assert called.get("ran") is True
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l1 = json.loads((iteration_dir / "l1.json").read_text(encoding="utf-8"))
+    assert l1["passed"] is True
+    assert l1["summary"]["failed"] == 0
+    assert l1["summary"]["warnings"] == 1
+    by_query = {c["query"]: c for c in l1["cases"]}
+    assert by_query["q-negative"]["status"] == "warn"
+
+
+def test_l0_failure_stops_before_l1(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path, skill_md="---\nname: Demo\ndescription: 演示\n---\n正文"
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] == "l0"
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    assert (iteration_dir / "l0.json").is_file()
+    assert not (iteration_dir / "l1.json").exists()
+    assert not (iteration_dir / "l3.json").exists()
+
+
+def test_l3_runs_after_l0_and_l1_and_writes_single_json(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q-hit", "should_trigger": True}],
+        cases=[{"id": "basic", "prompt": "做点事"}],
+    )
+    responses = {
+        "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+
+    async def fake_case(case, *args):
+        return {
+            "case_id": case["id"],
+            "pass": True,
+            "time_seconds": 1.5,
+            "tokens": 42,
+            "reason": "断言全部通过",
+            "grading": {"summary": {"passed": 1, "total": 1}},
+        }
+
+    monkeypatch.setattr(runner, "_run_single_eval_case", fake_case)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] is None
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    assert (iteration_dir / "l0.json").is_file()
+    assert (iteration_dir / "l1.json").is_file()
+    l3 = json.loads((iteration_dir / "l3.json").read_text(encoding="utf-8"))
+    assert l3["stage"] == "l3"
+    assert l3["status"] == "completed"
+    assert l3["cases"][0]["case_id"] == "basic"
+    assert l3["summary"]["with_skill"]["tokens"]["mean"] == 42.0
+    assert "passed" not in l3
+    for obsolete in (
+        "report.html",
+        "trigger_result.json",
+        "eval_result.json",
+        "benchmark.json",
+    ):
+        assert not (iteration_dir / obsolete).exists()
+
+
+def test_iterations_are_allocated_under_skill_evals(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q", "should_trigger": True}],
+        cases=[],
+    )
+    responses = {
+        "q": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+
+    async def fake_l3(*args, **kwargs):
+        return {"stage": "l3", "status": "skipped"}
+
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    runner.run_skill_pipeline("wid", "demo")
+    runner.run_skill_pipeline("wid", "demo")
+
+    iterations = skill_dir / "evals" / "iterations"
+    assert (iterations / "iteration-1").is_dir()
+    assert (iterations / "iteration-2").is_dir()
+
+
+def test_skill_l3_skips_when_graph_missing(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q", "should_trigger": True}],
+        cases=[{"id": "basic"}],
+    )
+    responses = {
+        "q": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
     }
     monkeypatch.setitem(
         sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
     )
     monkeypatch.setattr(runner, "AGENT_VM_DIR", str(tmp_path))
-    target = workplace / "iteration-7"
-    target.mkdir()
+    monkeypatch.setattr(runner, "_has_skill_eval_graph", lambda: False)
 
-    runner._run_trigger_evals("wid", "demo", str(target))
+    result = runner.run_skill_pipeline("wid", "demo")
 
-    result = json.loads((target / "trigger_result.json").read_text(encoding="utf-8"))
-    assert result["iteration"] == 7
+    assert result["stopped_at"] is None
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l3 = json.loads((iteration_dir / "l3.json").read_text(encoding="utf-8"))
+    assert l3["status"] == "skipped"
+    assert "skill_eval" in l3["reason"]
 
 
-def test_trigger_eval_reports_missing_inputs(tmp_path, monkeypatch):
-    """SPEC-020 AC-3：缺少 evals.json / triggers / SKILL.md 的提示逐字不变。"""
-    monkeypatch.setattr(runner, "AGENT_VM_DIR", str(tmp_path))
-    workplace = tmp_path / "skill_workplace" / "wid"
-    skill_dir = workplace / "demo"
-    skill_dir.mkdir(parents=True)
-
-    assert runner._run_trigger_evals("wid", "demo") == (
-        f"测试失败：未找到 {skill_dir / 'evals' / 'evals.json'}"
+def test_skill_l3_skips_when_docker_unavailable(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q", "should_trigger": True}],
+        cases=[{"id": "basic"}],
     )
-
-    (skill_dir / "evals").mkdir()
-    (skill_dir / "evals" / "evals.json").write_text("{}", encoding="utf-8")
-    assert runner._run_trigger_evals("wid", "demo") == (
-        "Trigger 报告：evals.json 中没有任何 trigger 测试用例。"
-    )
-
-    (skill_dir / "evals" / "evals.json").write_text(
-        '{"triggers": [{"query": "q"}]}', encoding="utf-8"
-    )
-    assert (
-        runner._run_trigger_evals("wid", "demo") == "测试失败：沙盒内未找到 SKILL.md。"
-    )
-
-
-def test_async_run_evals_aggregates_and_persists(tmp_path, monkeypatch):
-    """SPEC-020 AC-4：盲测编排复用 Iteration、聚合落盘与返回文案不变。"""
-    workplace, _ = _prepare_skill(tmp_path, None, [{"id": "a"}, {"id": "b"}])
-    monkeypatch.setattr(runner, "AGENT_VM_DIR", str(tmp_path))
-    calls = []
-    monkeypatch.setattr(runner, "render_skill_report", lambda *args: calls.append(args))
-
-    async def fake_case(case, *args):
-        if case["id"] == "a":
-            return (
-                {"case_id": "a", "pass": True, "time_seconds": 1.0, "tokens": 10},
-                1.0,
-                10,
-            )
-        return (
-            {"case_id": "b", "pass": False, "time_seconds": 3.0, "tokens": 20},
-            3.0,
-            20,
-        )
-
-    async def no_sleep(_seconds):
-        return None
-
-    monkeypatch.setattr(runner, "_run_single_eval_case", fake_case)
-    monkeypatch.setattr(runner.asyncio, "sleep", no_sleep)
-
-    message = asyncio.run(runner._async_run_evals("wid", "demo"))
-
-    assert message == (
-        "📊 盲测通过 1/2，平均 2.0s / 15.0 tokens，"
-        "报告已生成（iteration-1/report.html）。"
-    )
-    iteration_dir = workplace / "iteration-1"
-    assert json.loads(
-        (iteration_dir / "benchmark.json").read_text(encoding="utf-8")
-    ) == {
-        "run_summary": {
-            "with_skill": {
-                "pass_rate": {"mean": 0.5, "stddev": 0.5},
-                "time_seconds": {"mean": 2.0, "stddev": 1.0},
-                "tokens": {"mean": 15.0, "stddev": 5.0},
-            }
-        },
-        "cases": [
-            {"case_id": "a", "pass": True, "time_seconds": 1.0, "tokens": 10},
-            {"case_id": "b", "pass": False, "time_seconds": 3.0, "tokens": 20},
-        ],
+    responses = {
+        "q": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
     }
-    result = json.loads(
-        (iteration_dir / "eval_result.json").read_text(encoding="utf-8")
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
     )
-    assert result["total"] == 2
-    assert result["passed"] == 1
-    assert result["summary"]["tokens"]["mean"] == 15.0
-    assert calls == [(str(workplace), str(iteration_dir), 1, "demo")]
-
-
-def test_async_run_evals_new_iteration_runs_triggers_first(tmp_path, monkeypatch):
-    """SPEC-020 AC-4：new_iteration=True 先新开一代并跑 Trigger，再跑盲测。"""
-    workplace, _ = _prepare_skill(tmp_path, None, [{"id": "a"}])
-    (workplace / "iteration-1").mkdir()
-    monkeypatch.setattr(runner, "AGENT_VM_DIR", str(tmp_path))
-    monkeypatch.setattr(runner, "render_skill_report", lambda *args: "")
-    order = []
+    _monkeypatch_env(monkeypatch, tmp_path)
     monkeypatch.setattr(
-        runner, "_run_trigger_evals", lambda *args: order.append(("trigger", args))
+        runner, "_docker_ready", lambda: (False, "Docker daemon 未启动")
     )
 
-    async def fake_case(case, *args):
-        order.append(("case", args))
-        return (
-            {"case_id": "a", "pass": True, "time_seconds": 1.0, "tokens": 1},
-            1.0,
-            1,
-        )
+    result = runner.run_skill_pipeline("wid", "demo")
 
-    async def no_sleep(_seconds):
-        return None
+    assert result["stopped_at"] is None
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l3 = json.loads((iteration_dir / "l3.json").read_text(encoding="utf-8"))
+    assert l3["status"] == "skipped"
+    assert "Docker" in l3["reason"]
 
-    monkeypatch.setattr(runner, "_run_single_eval_case", fake_case)
-    monkeypatch.setattr(runner.asyncio, "sleep", no_sleep)
 
-    asyncio.run(runner._async_run_evals("wid", "demo", new_iteration=True))
+def test_skill_eval_graph_has_three_agents_and_deliverable_checks():
+    graph_path = (
+        Path(__file__).resolve().parents[2]
+        / "src"
+        / "harness"
+        / "graph_templates"
+        / "skill_eval"
+        / "graph.json"
+    )
+    graph = json.loads(graph_path.read_text(encoding="utf-8"))
 
-    assert order[0] == ("trigger", ("wid", "demo", str(workplace / "iteration-2")))
-    assert order[1][0] == "case"
-    assert (workplace / "iteration-2" / "eval_result.json").is_file()
+    agents = {n["id"]: n for n in graph["nodes"] if n["type"] == "agent_loop"}
+    assert set(agents) == {"nd_agent_exec", "nd_agent_review", "nd_agent_eval"}
+    for config in (node["config"] for node in agents.values()):
+        assert "export_trace" not in config
+        assert "summary_file" not in config
+
+    agentloops = {
+        n["id"]: n["config"]["value"]
+        for n in graph["nodes"]
+        if n["type"] == "string" and n["id"].startswith("string_tpl_agentloop")
+    }
+    assert set(agentloops) == {
+        "string_tpl_agentloop_exec",
+        "string_tpl_agentloop_review",
+        "string_tpl_agentloop_eval",
+    }
+    for value in agentloops.values():
+        assert "file_operation" in value
+        assert "exist_check" in value
+        assert "command_run" not in value
+    assert "iteration-{{iteration}}" in agentloops["string_tpl_agentloop_review"]
+    assert "iteration-{{iteration}}" in agentloops["string_tpl_agentloop_eval"]
+
+    assert {"remark", "iteration", "skill_dir"} <= set(graph["global_schema"])
+    assert "trace.md" in agentloops["string_tpl_agentloop_eval"]
+    assert "trace_extract" not in " ".join(agentloops.values())
+
+
+def test_merge_copies_iterations_into_formal_skill(tmp_path, monkeypatch):
+    monkeypatch.setattr(factory, "SKILL_DIR", str(tmp_path / "skills"))
+    monkeypatch.setattr(factory.subprocess, "run", lambda *args, **kwargs: None)
+    workplace = tmp_path / "skill_workplace" / "wid"
+    source = workplace / "demo"
+    iteration = source / "evals" / "iterations" / "iteration-1"
+    iteration.mkdir(parents=True)
+    (source / "SKILL.md").write_text(VALID_SKILL_MD, encoding="utf-8")
+    (iteration / "l0.json").write_text("{}", encoding="utf-8")
+
+    factory.skill_request_handle(str(workplace), "demo", True)
+
+    merged = tmp_path / "skills" / "demo" / "evals" / "iterations" / "iteration-1"
+    assert (merged / "l0.json").is_file()
+
+
+def test_factory_writes_trace_to_skill_and_no_goal(tmp_path, monkeypatch):
+    monkeypatch.setattr(factory, "AGENT_VM_DIR", str(tmp_path / "vm"))
+    monkeypatch.setattr(factory, "SKILL_DIR", str(tmp_path / "skills"))
+
+    note, workplace_id = factory.skill_improve_init("demo", False, "演示目标")
+
+    root = tmp_path / "vm" / "skill_workplace" / workplace_id
+    trace = json.loads(
+        (root / "demo" / "evals" / "trace_to_skill.json").read_text(encoding="utf-8")
+    )
+    assert trace["goal"] == "演示目标"
+    assert not (root / "GOAL.md").exists()
+    assert (root / "GUIDE.md").is_file()
+    assert "trace_to_skill.json" in note

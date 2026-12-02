@@ -47,27 +47,31 @@ def _test_skill(target: str) -> dict:
         request_type="skill_test",
         target=target,
         reason="",
-        extra={"trigger_started": False, "has_graph": has_graph},
+        extra={"precheck_started": False, "has_graph": has_graph},
     )
 
     trigger_note = (
-        "Trigger 激发测试无需审批，系统即将自动启动，完成后通过系统级通知汇报结果。"
+        "测试流水线按 l0 格式校验 → l1 Trigger → l3 skill-eval 严格串行执行，"
+        "任一前序阶段失败立即终止；l0 与 l1 无需审批，系统即将自动启动，"
+        "完成后通过系统级通知汇报结果。"
     )
     if not has_graph:
         trigger_note += (
-            "\n注意：本地无 skill test 的图（图库缺少 skill_eval 测试图），将跳过后台盲测；"
+            "\n注意：本地无 skill_eval 测试图，l0/l1 通过后 l3 将被跳过；"
             "如需完整盲测，请用户先安装 skill_eval 测试图，再重新提交申请。"
         )
         blind_note = ""
     else:
         blind_note = (
-            "\n后台盲测申请已提交用户审批，获批后系统将自动在后台运行，"
+            "\nl0/l1 通过后，l3 盲测申请会提交用户审批，获批后系统将自动在后台运行，"
             "期间请挂起等待，禁止轮询。"
         )
     uuid = target.split("/")[0]
+    skill_name = target.split("/")[-1]
     artifact_note = (
-        f"\n产物目录：`/agent_vm/skill_workplace/{uuid}/iteration-N/`"
-        "（N 为迭代序号；内含 trigger_result.json、eval_result.json、benchmark.json、report.html）"
+        f"\n产物目录：`/agent_vm/skill_workplace/{uuid}/{skill_name}/evals/iterations/iteration-N/`"
+        "（N 为迭代序号；每个测试单元一个 JSON：l0.json / l1.json / l3.json，"
+        "失败时后续阶段不再产出）"
     )
     return text_response(
         f"{trigger_note}{blind_note}{artifact_note}",

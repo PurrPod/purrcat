@@ -76,7 +76,12 @@ def test_skill_eval_keeps_runner_contract():
         "workplace_dir",
         "prompt",
         "expected_output",
+        "remark",
+        "iteration",
+        "skill_dir",
     }
+    assert doc["global_schema"]["remark"]["required"] is False
+    assert doc["global_schema"]["iteration"]["required"] is True
     assert any(
         node["id"] == "nd_agent_exec" and node["type"] == "agent_loop"
         for node in doc["nodes"]
@@ -87,7 +92,66 @@ def test_skill_eval_keeps_runner_contract():
         if node["type"] == "task_output"
         for var in node["config"]["target_vars"]
     }
-    assert outputs == {"exec_summary", "eval_result"}
+    assert outputs == {"exec_summary", "skill_review", "eval_result"}
+
+
+def test_skill_eval_three_agents_require_deliverables_in_iteration():
+    """轨迹由运行器落盘，节点与图内 hook 不再执行 command_run。"""
+    doc = _load_template(SKILL_EVAL_GRAPH_NAME)
+    agents = {node["id"]: node for node in doc["nodes"] if node["type"] == "agent_loop"}
+
+    assert set(agents) == {"nd_agent_exec", "nd_agent_review", "nd_agent_eval"}
+    for config in (node["config"] for node in agents.values()):
+        assert "export_trace" not in config
+        assert "summary_file" not in config
+
+    loops = {
+        node["id"]: node["config"]["value"]
+        for node in doc["nodes"]
+        if node["id"].startswith("string_tpl_agentloop_")
+    }
+    assert set(loops) == {
+        "string_tpl_agentloop_exec",
+        "string_tpl_agentloop_review",
+        "string_tpl_agentloop_eval",
+    }
+    for value in loops.values():
+        assert "file_operation" in value
+        assert "exist_check" in value
+        assert "command_run" not in value
+    exec_loop = loops["string_tpl_agentloop_exec"]
+    assert "@TASKSPACE/summary.txt" in exec_loop
+    review_loop = loops["string_tpl_agentloop_review"]
+    assert "skill_review.json" in review_loop
+    assert "iteration-{{iteration}}" in review_loop
+    eval_loop = loops["string_tpl_agentloop_eval"]
+    assert "judge_result.json" in eval_loop
+    assert "iteration-{{iteration}}" in eval_loop
+    assert "trace.md" in eval_loop
+    assert "executor_memory.jsonl" in eval_loop
+    assert "trace_extract" not in eval_loop
+
+    renders = {
+        node["id"]: node
+        for node in doc["nodes"]
+        if node["id"].startswith("nd_tpl_agentloop_")
+    }
+    assert set(renders) == {
+        "nd_tpl_agentloop_exec",
+        "nd_tpl_agentloop_review",
+        "nd_tpl_agentloop_eval",
+    }
+    for agent_id, render_id in (
+        ("nd_agent_exec", "nd_tpl_agentloop_exec"),
+        ("nd_agent_review", "nd_tpl_agentloop_review"),
+        ("nd_agent_eval", "nd_tpl_agentloop_eval"),
+    ):
+        assert any(
+            edge["source"] == render_id
+            and edge["target"] == agent_id
+            and edge["targetHandle"] == "agentloop"
+            for edge in doc["edges"]
+        )
 
 
 def test_skill_eval_does_not_wire_the_removed_card_role_port():
@@ -104,8 +168,17 @@ def test_skill_eval_injects_worker_and_judge_personas():
     loops = {
         node["id"]: node["config"]["value"]
         for node in doc["nodes"]
-        if node["id"] in ("string_agentloop_exec", "string_agentloop_eval")
+        if node["id"]
+        in (
+            "string_tpl_agentloop_exec",
+            "string_tpl_agentloop_review",
+            "string_tpl_agentloop_eval",
+        )
     }
 
-    assert set(loops) == {"string_agentloop_exec", "string_agentloop_eval"}
+    assert set(loops) == {
+        "string_tpl_agentloop_exec",
+        "string_tpl_agentloop_review",
+        "string_tpl_agentloop_eval",
+    }
     assert all("on_build_system_prompt" in value for value in loops.values())

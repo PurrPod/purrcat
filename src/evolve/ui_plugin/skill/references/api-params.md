@@ -20,7 +20,7 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | `type`（evolve） | `skill` / `mcp` / `sensor` / `agentloop` / `graph`，默认 `skill`。 |
 | `workplace_id` / `name` | 进化工厂沙盒 id 与产物名；`workplace_id` 由 `GET /api/evolve/list` 返回。 |
 | `date`（Note） | `YYYY-MM-DD`，非法日期返回 400。 |
-| `q`（memory search） | 检索词；空串返回空。 |
+| `q`（memory search） | 检索词；空串返回空。`mode=regex` 时作为正则表达式，`mode=date` 时作为 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:MM`。 |
 | `uri` / `mime`（task artifact） | 产物路径与 MIME；`uri` 必填。 |
 | `approved` / `ignore` / `feedback` | 审批结论；`approved` 默认 false，`ignore` 表示静默忽略。 |
 | `is_approved` / `reject_reason` | 进化工厂采纳/驳回；驳回时写原因。 |
@@ -97,7 +97,7 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 
 | 方法 | 路径 | 必填参数 / body |
 | --- | --- | --- |
-| GET | `/api/memory/search` | `?q`（实际检索应传，空串返回空） |
+| GET | `/api/memory/search` | `?q`（实际检索应传，空串返回空）、`?mode`（hybrid / semantic / bm25 / regex / date，默认 hybrid） |
 | GET | `/api/memory/events` | `?offset`、`?limit` |
 | GET | `/api/memory/profiles` | `?offset`、`?limit` |
 | PUT | `/api/memory/events/{event_id}` | `event_id*`；`{...}` |

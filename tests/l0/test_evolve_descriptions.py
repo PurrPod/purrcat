@@ -68,10 +68,13 @@ def test_skill_description_strips_frontmatter_quotes(tmp_path):
     assert desc == "把会议录音整理成结构化纪要"
 
 
-def test_placeholder_skill_description_falls_back_to_goal(tmp_path):
+def test_placeholder_skill_description_falls_back_to_trace_goal(tmp_path):
     _skill(tmp_path, "note-taker", "请在此处填写对 note-taker 的描述信息")
-    (tmp_path / "GOAL.md").write_text(
-        "# 🎯 Build Goal\n\n做一个会议纪要技能\n", encoding="utf-8"
+    trace = tmp_path / "note-taker" / "evals" / "trace_to_skill.json"
+    trace.parent.mkdir(parents=True)
+    trace.write_text(
+        json.dumps({"goal": "做一个会议纪要技能"}, ensure_ascii=False),
+        encoding="utf-8",
     )
 
     desc = _workplace_description("skill", str(tmp_path), "note-taker")

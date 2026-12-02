@@ -22,7 +22,7 @@ Agent 在完全独立的 UUID 沙盒中工作，折腾坏了直接删，折腾�
 3. 渐进式指导：通过随沙盒拷贝的开发手册（guide/SKILL.md + references/）充当隐式的 Agent Prompt
 4. 版本控制自动化：自动接管 Git 仓库的初始化、追踪与标准化 Commit Message 生成
 5. 完整的 Git Flow：Fork → Pull Request → Merge → Revert
-6. 自动化测试：后台执行 evals，生成瑞士风 HTML 结论页 report.html
+6. 自动化测试：l0 格式校验 → l1 Trigger → l3 skill-eval 串行执行，阶段结果落盘为结构化 JSON
 """
 
 from .skill.factory import (
@@ -33,7 +33,7 @@ from .skill.factory import (
 )
 from .skill.evaluator import (
     run_skill_eval_background,
-    run_skill_trigger_eval_background,
+    run_skill_precheck_background,
     record_trace_meta,
 )
 from .mcp.factory import mcp_improve_init, mcp_upgrade_init, mcp_request_handle
@@ -50,7 +50,7 @@ __all__ = [
     "skill_request_handle",
     "skill_rollback",
     "run_skill_eval_background",
-    "run_skill_trigger_eval_background",
+    "run_skill_precheck_background",
     "record_trace_meta",
     "mcp_improve_init",
     "mcp_upgrade_init",

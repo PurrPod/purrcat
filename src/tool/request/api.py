@@ -11,7 +11,6 @@ from src.tool.request.request_operations import (
     write_requests,
 )
 from src.utils.config import FILE_CONFIG_PATH, AGENT_VM_DIR
-from src.utils.graph_api import graph_file
 
 
 def get_pending_requests() -> list:
@@ -29,12 +28,12 @@ def get_pending_requests() -> list:
 
 
 def kick_pending_skill_tests():
-    """主进程轮询钩子：为新的 skill_test 请求自动启动 Trigger 免审测试。
+    """主进程轮询钩子：为新的 skill_test 请求自动启动 l0 + l1 免审测试。
 
     Request 工具运行在隔离子进程中，无法在那里起后台线程（会随子进程退出被杀），
-    故由主进程在 /api/requests 轮询时接管：发现未启动 trigger 的 skill_test 请求，
-    在主进程内启动后台 Trigger 测试；若本地无 skill_eval 图，则自动将其移出待审队列
-    （盲测无从审批，trigger 跑完即流程结束）。
+    故由主进程在 /api/requests 轮询时接管：发现未启动预检的 skill_test 请求，
+    在主进程内串行运行 l0 → l1。失败由后台线程把请求标记为 failed；通过后等待
+    l3 审批，本地无 skill_eval 图时标记为 l1_only。
     """
     if not os.path.exists(REQUESTS_FILE):
         return
@@ -49,6 +48,7 @@ def kick_pending_skill_tests():
             if (
                 req.get("type") != "skill_test"
                 or req.get("status") != "pending"
+                or req.get("precheck_started")
                 or req.get("trigger_started")
             ):
                 continue
@@ -57,15 +57,13 @@ def kick_pending_skill_tests():
             if not workplace_id or not skill_name:
                 continue
 
-            from src.evolve import run_skill_trigger_eval_background
+            from src.evolve import run_skill_precheck_background
 
-            run_skill_trigger_eval_background(workplace_id, skill_name)
-            req["trigger_started"] = True
+            run_skill_precheck_background(
+                workplace_id, skill_name, request_id=req.get("id", "")
+            )
+            req["precheck_started"] = True
             changed = True
-
-            # 本地无 skill_eval 图：盲测自动跳过，请求脱离待审队列
-            if not os.path.exists(graph_file("skill_eval")):
-                req["status"] = "trigger_only"
 
         if changed:
             try:
@@ -185,12 +183,15 @@ def resolve_request(
 
                         main_session_id = manager.get_active_session_id()
                         run_skill_eval_background(
-                            workplace_id, skill_name, main_session_id
+                            workplace_id,
+                            skill_name,
+                            main_session_id,
+                            new_iteration=False,
                         )
                         feedback = (
-                            f"用户已批准盲测，技能 '{skill_name}' 的后台盲测已自动启动，"
-                            f"完成后将通过系统级通知汇报结果，请挂起等待，禁止轮询。"
-                            f"（Trigger 激发测试此前已免审直接运行）\n(用户批注: {feedback})"
+                            f"用户已批准 l3 盲测，技能 '{skill_name}' 的 skill-eval "
+                            f"已在后台启动，完成后将通过系统级通知汇报结果，请挂起等待，"
+                            f"禁止轮询。（l0 与 l1 此前已免审串行完成）\n(用户批注: {feedback})"
                         )
                     else:
                         approved = False

@@ -388,6 +388,25 @@ def test_memory_search_empty_query_contract():
     assert _client(memory.router).get("/api/memory/search?q=").json() == {"result": ""}
 
 
+def test_memory_search_accepts_mode(monkeypatch):
+    """SPEC-059 AC-7：/api/memory/search 把 mode 透传给事件检索。"""
+    from src.server.api import memory
+
+    captured = {}
+
+    def fake_search_memory(query="", filters=None):
+        captured.update({"query": query, "filters": filters})
+        return "ok"
+
+    monkeypatch.setattr("src.memory.search_memory", fake_search_memory)
+
+    response = _client(memory.router).get("/api/memory/search?q=端口&mode=regex")
+
+    assert response.json() == {"result": "ok"}
+    assert captured["query"] == "端口"
+    assert captured["filters"]["mode"] == "regex"
+
+
 def test_graph_list_contract(monkeypatch):
     """SPEC-014 AC-4：/api/graphs 原样透传图列表。"""
     from src.server.api import graph

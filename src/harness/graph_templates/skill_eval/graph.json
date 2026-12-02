@@ -1,12 +1,12 @@
 {
   "version": "2.0",
   "name": "skill_eval",
-  "description": "Automated blind skill evaluation in a sandbox: supports fine-grained assertion-level grading and statistics against official grading standards.",
+  "description": "Automated blind skill evaluation in a sandbox: one executor delivers the task, one content reviewer scores SKILL.md structure, and one judge validates the trace, results and misleading content.",
   "global_schema": {
     "host_skill_md_path": {
       "type": "string",
       "required": true,
-      "description": "待测技能 SKILL.md 的绝对路径（通常位于 workplace_dir 下）"
+      "description": "待测技能 SKILL.md 的宿主绝对路径（通常位于 workplace_dir 下）"
     },
     "workplace_dir": {
       "type": "string",
@@ -22,6 +22,21 @@
       "type": "string",
       "required": true,
       "description": "期望结果与断言清单，由评测器拼装后传入"
+    },
+    "remark": {
+      "type": "string",
+      "required": false,
+      "description": "用例备注，提示裁判可用哪些工具/skill 或测试文件观察效果"
+    },
+    "iteration": {
+      "type": "number",
+      "required": true,
+      "description": "当前测试轮次 N，用于拼接 evals/iterations/iteration-N/ 下的产物路径"
+    },
+    "skill_dir": {
+      "type": "string",
+      "required": true,
+      "description": "技能目录的沙盒绝对路径，内容审查员只读该目录"
     }
   },
   "nodes": [
@@ -38,7 +53,7 @@
           {
             "name": "host_skill_md_path",
             "required": true,
-            "description": "待测技能 SKILL.md 的绝对路径（通常位于 workplace_dir 下）"
+            "description": "待测技能 SKILL.md 的宿主绝对路径（通常位于 workplace_dir 下）"
           },
           {
             "name": "workplace_dir",
@@ -54,6 +69,21 @@
             "name": "expected_output",
             "required": true,
             "description": "期望结果与断言清单，由评测器拼装后传入"
+          },
+          {
+            "name": "remark",
+            "required": false,
+            "description": "用例备注，提示裁判可用哪些工具/skill 或测试文件观察效果"
+          },
+          {
+            "name": "iteration",
+            "required": true,
+            "description": "当前测试轮次 N，用于拼接 evals/iterations/iteration-N/ 下的产物路径"
+          },
+          {
+            "name": "skill_dir",
+            "required": true,
+            "description": "技能目录的沙盒绝对路径，内容审查员只读该目录"
           }
         ]
       }
@@ -109,12 +139,62 @@
       "config": {}
     },
     {
+      "id": "nd_tpl_agentloop_exec",
+      "type": "template_renderer",
+      "name": "组装执行AgentLoop",
+      "position": [
+        700,
+        -200
+      ],
+      "config": {}
+    },
+    {
+      "id": "nd_tpl_review",
+      "type": "template_renderer",
+      "name": "组装内容审查指令",
+      "position": [
+        1100,
+        -420
+      ],
+      "config": {}
+    },
+    {
+      "id": "nd_msg_review",
+      "type": "message_card_builder",
+      "name": "构建内容审查卡片",
+      "position": [
+        1400,
+        -420
+      ],
+      "config": {}
+    },
+    {
+      "id": "nd_agent_review",
+      "type": "agent_loop",
+      "name": "Agent-技能内容审查",
+      "position": [
+        1700,
+        -420
+      ],
+      "config": {}
+    },
+    {
+      "id": "nd_tpl_agentloop_review",
+      "type": "template_renderer",
+      "name": "组装内容审查AgentLoop",
+      "position": [
+        1100,
+        -650
+      ],
+      "config": {}
+    },
+    {
       "id": "nd_tpl_eval",
       "type": "template_renderer",
       "name": "组装QA裁判指令",
       "position": [
-        1400,
-        150
+        1100,
+        300
       ],
       "config": {}
     },
@@ -123,8 +203,8 @@
       "type": "message_card_builder",
       "name": "构建裁判指令卡片",
       "position": [
-        1700,
-        150
+        1400,
+        300
       ],
       "config": {}
     },
@@ -133,8 +213,18 @@
       "type": "agent_loop",
       "name": "Agent-QA裁判",
       "position": [
-        2000,
-        150
+        1700,
+        300
+      ],
+      "config": {}
+    },
+    {
+      "id": "nd_tpl_agentloop_eval",
+      "type": "template_renderer",
+      "name": "组装QA裁判AgentLoop",
+      "position": [
+        1100,
+        540
       ],
       "config": {}
     },
@@ -143,13 +233,16 @@
       "type": "task_output",
       "name": "全局输出",
       "position": [
-        2800,
-        100
+        2400,
+        0
       ],
       "config": {
         "target_vars": [
           {
             "name": "exec_summary"
+          },
+          {
+            "name": "skill_review"
           },
           {
             "name": "eval_result"
@@ -170,39 +263,63 @@
       }
     },
     {
+      "id": "string_tpl_nd_tpl_review",
+      "type": "string",
+      "name": "模板-组装内容审查指令",
+      "position": [
+        700,
+        -520
+      ],
+      "config": {
+        "value": "【待审查技能目录（沙盒绝对路径）】\n{{skill_dir}}\n\n只审查技能文件本身：SKILL.md、scripts/、templates/、references/、assets/ 等。\n严禁读取任何测试运行结果、summary.txt、trace.md、outputs/ 或 eval 结果；你评估的是技能写得怎么样，不是它跑得怎么样。\n\n请先用 Bash 浏览目录结构，再逐一读取技能文件，按以下维度评分（0-10，保留 1 位小数）：\n1. 通用性：是否解决一类问题，而非只对单个用例过拟合。\n2. 文件结构：脚本是否放在 scripts/，模板是否放在 templates/，参考资料是否放在 references/ 等独立文件；SKILL.md 是否用相对路径合理引用这些文件，而不是把所有内容堆在正文。\n3. 表达清晰度：是否说清楚「做什么、需要什么、什么时候用、什么时候不该用」。\n\n输出要求：把 JSON 写入 {{skill_dir}}/evals/iterations/iteration-{{iteration}}/skill_review.json，同时把同一份 JSON 写入 @TASKSPACE/summary.txt。格式严格如下：\n{\n  \"dimensions\": {\n    \"generality\": {\"score\": 0.0, \"comment\": \"\"},\n    \"structure\": {\"score\": 0.0, \"comment\": \"\"},\n    \"clarity\": {\"score\": 0.0, \"comment\": \"\"}\n  },\n  \"overall_score\": 0.0,\n  \"issues\": [\"具体问题1\"],\n  \"summary\": \"一句话结论\"\n}\n不要输出 JSON 之外的多余内容。"
+      }
+    },
+    {
       "id": "string_tpl_nd_tpl_eval",
       "type": "string",
       "name": "模板-组装QA裁判指令",
       "position": [
-        1020,
-        30
-      ],
-      "config": {
-        "value": "以下是测试工人在沙盒中执行任务后的情况。\n\n【我们期望达成的核心结果与断言清单 (Assertions)】\n{{expected_output}}\n\n【执行工人的自我总结】\n{{summary}}\n\n【任务发生的工作目录】\n{{workplace_dir}}\n\n请使用 Bash 工具检查该目录下的实际产出文件，严格逐条核对上述【硬性断言检查清单】中的每一项！\n\n💡 格式强制要求：\n核对完毕后，请把下列 JSON 字典写入你专属工作目录下的 summary.txt（路径见系统提示），必须同时包含 `assertion_results` 数组与 `summary` 统计字典。请严格参考以下示例：\n{\n  \"assertion_results\": [\n    {\"text\": \"The bar chart has labeled axes\", \"passed\": false, \"evidence\": \"Y-axis is labeled 'Revenue' but X-axis has no label.\"}\n  ],\n  \"summary\": {\n    \"passed\": 0,\n    \"failed\": 1,\n    \"total\": 1,\n    \"pass_rate\": 0.0\n  }\n}"
-      }
-    },
-    {
-      "id": "string_agentloop_exec",
-      "type": "string",
-      "name": "AgentLoop-测试工人",
-      "position": [
         700,
-        -320
+        460
       ],
       "config": {
-        "value": "name: \"skill_exec\"\ndescription: \"skill_eval exec worker\"\nloop_end_max_retry: 3\nhooks:\n  on_build_system_prompt:\n    - injection:\n        content: \"你是沙盒环境中的技能测试执行专家。严格按用户消息中的 SOP 与产出要求执行，必须真实读写 @TASKSPACE 内的文件，不要把结果只写在聊天里。\"\n  on_loop_start:\n    - injection:\n        content: \"你的专属隔离工作目录（沙盒绝对路径）是：@TASKSPACE。所有产出必须真实写入该目录；完成全部产出后，请把简要总结写入 @TASKSPACE/summary.txt 。\"\n  on_loop_end:\n    - file_operation:\n        path: \"@TASKSPACE/summary.txt\"\n        action: \"exist_check\"\n        failed_prompt: \"未检测到你专属工作目录下的 summary.txt。请先完成全部真实产出，并把简要总结写入该文件后再结束。\"\n"
+        "value": "以下是测试工人在沙盒中执行任务后的情况。\n\n【我们期望达成的核心结果与断言清单 (Assertions)】\n{{expected_output}}\n\n【执行工人的自我总结】\n{{summary}}\n\n【执行工人的轨迹快照】\n{{skill_dir}}/evals/iterations/iteration-{{iteration}}/trace.md（用 Bash 读取；原始记忆快照在同目录 executor_memory.jsonl）\n\n【任务发生的工作目录】\n{{workplace_dir}}\n\n【技能目录】\n{{skill_dir}}\n\n【技能内容评审结果（仅供参考，请独立复核）】\n{{skill_review}}\n\n【用例备注】\n{{remark}}\n备注可能提示应使用哪些已有工具/skill 观察效果，或运行哪些测试文件；请优先按备注验证。\n\n请完成三件事：\n1. 用 Bash 检查工作目录的实际产出，逐条核对断言，判断任务是否成功。\n2. 读取 {{skill_dir}}/SKILL.md 及被执行工人引用过的技能文件，结合轨迹判断技能内容是否存在误导（例如：指令与事实不符、遗漏关键前置条件、引导错误工具或路径、诱导编造结果）。\n3. 阅读轨迹 {{skill_dir}}/evals/iterations/iteration-{{iteration}}/trace.md，评估执行过程是否遵循 SOP、是否出现与技能描述矛盾的行为。\n\n输出要求：把 JSON 写入 {{skill_dir}}/evals/iterations/iteration-{{iteration}}/judge_result.json，同时把同一份 JSON 写入 @TASKSPACE/summary.txt。格式严格如下：\n{\n  \"assertion_results\": [\n    {\"text\": \"断言原文\", \"passed\": true, \"evidence\": \"证据\"}\n  ],\n  \"summary\": {\"passed\": 0, \"failed\": 0, \"total\": 0, \"pass_rate\": 0.0},\n  \"task_success\": true,\n  \"success_reason\": \"为什么成功/失败\",\n  \"misleading\": false,\n  \"misleading_issues\": [\n    {\"quote\": \"技能中的原文\", \"why\": \"为什么误导\"}\n  ],\n  \"remark_followed\": true,\n  \"judge_comment\": \"总体评价\"\n}\n必须同时包含 assertion_results 与 summary；不要输出 JSON 之外的多余内容。"
       }
     },
     {
-      "id": "string_agentloop_eval",
+      "id": "string_tpl_agentloop_exec",
       "type": "string",
-      "name": "AgentLoop-QA裁判",
+      "name": "模板-执行AgentLoop",
       "position": [
-        1700,
-        -120
+        400,
+        -250
       ],
       "config": {
-        "value": "name: \"skill_eval_judge\"\ndescription: \"skill_eval judge\"\nloop_end_max_retry: 5\nhooks:\n  on_build_system_prompt:\n    - injection:\n        content: \"你是严格的 QA 评估专家。必须用 Bash 实际检查工作目录中的产出，逐条核对断言，并把结构化 JSON 结果写入 @TASKSPACE/summary.txt。\"\n  on_loop_start:\n    - injection:\n        content: \"你的专属工作目录（沙盒绝对路径）是：@TASKSPACE。核对完断言后，必须把结构化的 JSON 结果写入 @TASKSPACE/summary.txt 。\"\n  on_loop_end:\n    - file_operation:\n        path: \"@TASKSPACE/summary.txt\"\n        action: \"exist_check\"\n        failed_prompt: \"未检测到你专属工作目录下的 summary.txt。请把结构化 JSON 结果写入该文件后再结束。\"\n"
+        "value": "name: \"skill_exec\"\ndescription: \"skill_eval exec worker\"\nloop_end_max_retry: 3\nhooks:\n  on_build_system_prompt:\n    - injection:\n        content: \"你是沙盒环境中的技能测试执行专家。严格按用户消息中的 SOP 与产出要求执行，必须真实读写工作目录内的文件，不要把结果只写在聊天里。\"\n  on_loop_start:\n    - injection:\n        content: \"你的专属隔离工作目录（沙盒绝对路径）是：@TASKSPACE。所有产出必须真实写入该目录；完成全部产出后，请把简要总结写入 @TASKSPACE/summary.txt 。\"\n  on_loop_end:\n    - file_operation:\n        path: \"@TASKSPACE/summary.txt\"\n        action: \"exist_check\"\n        failed_prompt: \"未检测到你专属工作目录下的 summary.txt。请先完成全部真实产出，并把简要总结写入该文件后再结束。\"\n"
+      }
+    },
+    {
+      "id": "string_tpl_agentloop_review",
+      "type": "string",
+      "name": "模板-内容审查AgentLoop",
+      "position": [
+        800,
+        -700
+      ],
+      "config": {
+        "value": "name: \"skill_content_reviewer\"\ndescription: \"skill_eval content reviewer\"\nloop_end_max_retry: 3\nhooks:\n  on_build_system_prompt:\n    - injection:\n        content: \"你是技能内容审查专家。只审查技能文件本身，绝对不要读取测试运行产出、summary.txt、trace.md、outputs/ 或任何执行结果。你的任务是评估这个技能写得怎么样，而不是它跑得怎么样。\"\n  on_loop_start:\n    - injection:\n        content: \"技能目录：{{skill_dir}}。请用 Bash 只读浏览 SKILL.md、scripts/、templates/、references/ 等文件。评分 JSON 必须写入 {{skill_dir}}/evals/iterations/iteration-{{iteration}}/skill_review.json，同时把同一份 JSON 写入 @TASKSPACE/summary.txt 作为本次总结。\"\n  on_loop_end:\n    - file_operation:\n        path: \"{{skill_dir}}/evals/iterations/iteration-{{iteration}}/skill_review.json\"\n        action: \"exist_check\"\n        failed_prompt: \"未检测到该轮 iteration 下的 skill_review.json。请先完成通用性、文件结构与表达清晰度评分，并把 JSON 写入指定路径后再结束。\"\n"
+      }
+    },
+    {
+      "id": "string_tpl_agentloop_eval",
+      "type": "string",
+      "name": "模板-QA裁判AgentLoop",
+      "position": [
+        800,
+        590
+      ],
+      "config": {
+        "value": "name: \"skill_eval_judge\"\ndescription: \"skill_eval judge\"\nloop_end_max_retry: 5\nhooks:\n  on_build_system_prompt:\n    - injection:\n        content: \"你是严格的 QA 评估专家。必须结合实际产出、执行轨迹与技能文件，判断任务是否成功、技能内容是否存在误导。本轮轨迹已由运行器提取到 {{skill_dir}}/evals/iterations/iteration-{{iteration}}/trace.md，原始记忆快照在同目录 executor_memory.jsonl，可直接用 Bash 读取。最终把结构化 JSON 写入 {{skill_dir}}/evals/iterations/iteration-{{iteration}}/judge_result.json，并同时写入 @TASKSPACE/summary.txt。\"\n  on_loop_start:\n    - injection:\n        content: \"你的专属工作目录是 @TASKSPACE。核对完成后，必须把 judge_result.json 写入指定 iteration 目录，并把同一份 JSON 写入 @TASKSPACE/summary.txt。\"\n  on_loop_end:\n    - file_operation:\n        path: \"{{skill_dir}}/evals/iterations/iteration-{{iteration}}/judge_result.json\"\n        action: \"exist_check\"\n        failed_prompt: \"未检测到该轮 iteration 下的 judge_result.json。请把断言核对、任务成败与误导性检查写入该文件后再结束。\"\n"
       }
     }
   ],
@@ -212,6 +329,12 @@
       "target": "nd_tpl_sys",
       "sourceHandle": "workplace_dir",
       "targetHandle": "workplace_dir"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_sys",
+      "sourceHandle": "host_skill_md_path",
+      "targetHandle": "host_skill_md_path"
     },
     {
       "source": "nd_tpl_sys",
@@ -244,6 +367,78 @@
       "targetHandle": "messages"
     },
     {
+      "source": "string_tpl_nd_tpl_sys",
+      "sourceHandle": "text",
+      "target": "nd_tpl_sys",
+      "targetHandle": "template"
+    },
+    {
+      "source": "string_tpl_agentloop_exec",
+      "sourceHandle": "text",
+      "target": "nd_tpl_agentloop_exec",
+      "targetHandle": "template"
+    },
+    {
+      "source": "nd_tpl_agentloop_exec",
+      "target": "nd_agent_exec",
+      "sourceHandle": "rendered_text",
+      "targetHandle": "agentloop"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_review",
+      "sourceHandle": "skill_dir",
+      "targetHandle": "skill_dir"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_review",
+      "sourceHandle": "iteration",
+      "targetHandle": "iteration"
+    },
+    {
+      "source": "nd_tpl_review",
+      "target": "nd_msg_review",
+      "sourceHandle": "rendered_text",
+      "targetHandle": "content"
+    },
+    {
+      "source": "nd_msg_review",
+      "target": "nd_agent_review",
+      "sourceHandle": "message_list",
+      "targetHandle": "messages"
+    },
+    {
+      "source": "string_tpl_nd_tpl_review",
+      "sourceHandle": "text",
+      "target": "nd_tpl_review",
+      "targetHandle": "template"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_agentloop_review",
+      "sourceHandle": "skill_dir",
+      "targetHandle": "skill_dir"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_agentloop_review",
+      "sourceHandle": "iteration",
+      "targetHandle": "iteration"
+    },
+    {
+      "source": "string_tpl_agentloop_review",
+      "sourceHandle": "text",
+      "target": "nd_tpl_agentloop_review",
+      "targetHandle": "template"
+    },
+    {
+      "source": "nd_tpl_agentloop_review",
+      "target": "nd_agent_review",
+      "sourceHandle": "rendered_text",
+      "targetHandle": "agentloop"
+    },
+    {
       "source": "nd_input",
       "target": "nd_tpl_eval",
       "sourceHandle": "expected_output",
@@ -256,10 +451,34 @@
       "targetHandle": "workplace_dir"
     },
     {
+      "source": "nd_input",
+      "target": "nd_tpl_eval",
+      "sourceHandle": "skill_dir",
+      "targetHandle": "skill_dir"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_eval",
+      "sourceHandle": "iteration",
+      "targetHandle": "iteration"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_eval",
+      "sourceHandle": "remark",
+      "targetHandle": "remark"
+    },
+    {
       "source": "nd_agent_exec",
       "target": "nd_tpl_eval",
       "sourceHandle": "summary",
       "targetHandle": "summary"
+    },
+    {
+      "source": "nd_agent_review",
+      "target": "nd_tpl_eval",
+      "sourceHandle": "summary",
+      "targetHandle": "skill_review"
     },
     {
       "source": "nd_tpl_eval",
@@ -274,46 +493,52 @@
       "targetHandle": "messages"
     },
     {
-      "source": "nd_agent_exec",
-      "target": "nd_out",
-      "sourceHandle": "summary",
-      "targetHandle": "exec_summary"
-    },
-    {
-      "source": "nd_input",
-      "sourceHandle": "host_skill_md_path",
-      "target": "nd_tpl_sys",
-      "targetHandle": "host_skill_md_path"
-    },
-    {
-      "source": "nd_agent_eval",
-      "sourceHandle": "summary",
-      "target": "nd_out",
-      "targetHandle": "eval_result"
-    },
-    {
-      "source": "string_tpl_nd_tpl_sys",
-      "sourceHandle": "text",
-      "target": "nd_tpl_sys",
-      "targetHandle": "template"
-    },
-    {
       "source": "string_tpl_nd_tpl_eval",
       "sourceHandle": "text",
       "target": "nd_tpl_eval",
       "targetHandle": "template"
     },
     {
-      "source": "string_agentloop_exec",
+      "source": "nd_input",
+      "target": "nd_tpl_agentloop_eval",
+      "sourceHandle": "skill_dir",
+      "targetHandle": "skill_dir"
+    },
+    {
+      "source": "nd_input",
+      "target": "nd_tpl_agentloop_eval",
+      "sourceHandle": "iteration",
+      "targetHandle": "iteration"
+    },
+    {
+      "source": "string_tpl_agentloop_eval",
       "sourceHandle": "text",
-      "target": "nd_agent_exec",
+      "target": "nd_tpl_agentloop_eval",
+      "targetHandle": "template"
+    },
+    {
+      "source": "nd_tpl_agentloop_eval",
+      "target": "nd_agent_eval",
+      "sourceHandle": "rendered_text",
       "targetHandle": "agentloop"
     },
     {
-      "source": "string_agentloop_eval",
-      "sourceHandle": "text",
-      "target": "nd_agent_eval",
-      "targetHandle": "agentloop"
+      "source": "nd_agent_exec",
+      "target": "nd_out",
+      "sourceHandle": "summary",
+      "targetHandle": "exec_summary"
+    },
+    {
+      "source": "nd_agent_review",
+      "target": "nd_out",
+      "sourceHandle": "summary",
+      "targetHandle": "skill_review"
+    },
+    {
+      "source": "nd_agent_eval",
+      "sourceHandle": "summary",
+      "target": "nd_out",
+      "targetHandle": "eval_result"
     }
   ]
 }

@@ -22,10 +22,13 @@ class InitReq(BaseModel):
     is_upgrade: bool = Field(
         description="是否在已有插件上升级：true 时把现有产物复制进沙盒"
     )
-    goal: str = Field(default="", description="本次构建目标，写入沙盒 GOAL.md")
+    goal: str = Field(
+        default="",
+        description="本次构建目标；skill 写入 evals/trace_to_skill.json，其他工厂写入 GOAL.md",
+    )
     trace: bool = Field(
         default=False,
-        description="是否把来源会话的 Token 快照写入 trace_meta.json（trace2skill 入口）",
+        description="是否把来源会话的 Token 快照合并进 evals/trace_to_skill.json（trace2skill 入口）",
     )
     session_id: str = Field(default="", description="来源会话 id；为空时取当前活跃会话")
 
@@ -138,7 +141,7 @@ def list_iterations_api(workplace_id: str, type: str = "skill"):
 def get_eval_report_api(
     workplace_id: str, name: str, type: str = "skill", iteration: Optional[int] = None
 ):
-    """读取某轮评测的 HTML 报告（report.html）。报告即输出物，不再返回文件清单。"""
+    """读取某轮评测结果：skill 返回结构化阶段 JSON，其他类型返回 HTML 报告。"""
     return evolve_service.read_eval_report(type, workplace_id, iteration)
 
 

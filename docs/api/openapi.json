@@ -299,7 +299,7 @@
         "properties": {
           "goal": {
             "default": "",
-            "description": "本次构建目标，写入沙盒 GOAL.md",
+            "description": "本次构建目标；skill 写入 evals/trace_to_skill.json，其他工厂写入 GOAL.md",
             "title": "Goal",
             "type": "string"
           },
@@ -321,7 +321,7 @@
           },
           "trace": {
             "default": false,
-            "description": "是否把来源会话的 Token 快照写入 trace_meta.json（trace2skill 入口）",
+            "description": "是否把来源会话的 Token 快照合并进 evals/trace_to_skill.json（trace2skill 入口）",
             "title": "Trace",
             "type": "boolean"
           },
@@ -3304,7 +3304,7 @@
     },
     "/api/evolve/test/report": {
       "get": {
-        "description": "读取某轮评测的 HTML 报告（report.html）。报告即输出物，不再返回文件清单。",
+        "description": "读取某轮评测结果：skill 返回结构化阶段 JSON，其他类型返回 HTML 报告。",
         "operationId": "get_eval_report_api_api_evolve_test_report_get",
         "parameters": [
           {

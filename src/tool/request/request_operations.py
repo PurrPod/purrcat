@@ -44,7 +44,7 @@ def submit_request(
               skill_test/sensor_test/*_merge 由 KernelUpgrade 工具代发）
         target: 目标对象 (文件路径或插件名称)
         reason: 申请理由
-        extra: 附加字段（如 skill_test 的 trigger_started 标记）
+        extra: 附加字段（如 skill_test 的 precheck_started 标记）
 
     Returns:
         包含请求详情的字典，包含 id, type, target, reason, status, created_at
