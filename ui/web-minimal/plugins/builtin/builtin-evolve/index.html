@@ -119,6 +119,14 @@
   .item:hover .item-x { display: flex; }
   .item-x:hover { background: rgba(191, 97, 106, .12); color: var(--err); }
   .item-x svg { width: 14px; height: 14px; }
+  .item-reset {
+    position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; display: none;
+    align-items: center; justify-content: center; border: none; border-radius: 6px;
+    background: transparent; color: var(--dim); cursor: pointer;
+  }
+  .item:hover .item-reset { display: flex; }
+  .item-reset:hover { background: rgba(24, 24, 27, .08); color: var(--accent); }
+  .item-reset svg { width: 14px; height: 14px; }
 
   /* ---------- 子标签 ---------- */
   .subtabs { flex: none; display: flex; align-items: center; gap: 2px; padding: 8px 12px 0; }

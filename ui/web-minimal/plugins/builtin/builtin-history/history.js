@@ -2906,10 +2906,11 @@
   function loadModes() {
     return fetch('/api/paradigms').then(function (r) { return r.json(); }).then(function (d) {
       var files = (d && d.files) || [];
+      var defaultName = (d && d.default) || 'default';
       modes = [{ name: '', label: '默认' }];
       files.forEach(function (f) {
-        // PARADIGM 即默认文件，已由「默认」项代表，不重复列出
-        if (f && f.name && f.name !== 'PARADIGM') modes.push({ name: f.name, label: f.name });
+        // 默认文件已由「默认」项代表，不重复列出
+        if (f && f.name && f.name !== defaultName) modes.push({ name: f.name, label: f.name });
       });
     }).catch(function () {});
   }
@@ -2924,7 +2925,7 @@
       modeMenu.appendChild(b);
     });
   }
-  // 当前 Mode 取自会话 meta.json（'' = 默认 PARADIGM）；草稿态（新会话未发送）取自宿主 draftParadigm
+  // 当前 Mode 取自会话 meta.json（'' = 默认 Agent Loop）；草稿态（新会话未发送）取自宿主 draftParadigm
   function loadMode() {
     curSessionId = '';
     currentMode = '';

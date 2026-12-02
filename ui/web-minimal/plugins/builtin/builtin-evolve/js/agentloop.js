@@ -1,7 +1,7 @@
 /* ============================================================================
  * 「Agent Loop」标签：与完整模式 AgentLoopEditor 对齐
  *   paradigm（~/.purrcat/paradigms/*.yaml）的查看与编辑：
- *   五个 Hook 的动作编排（含触发时机 / 退出期望 / 参数约束 / 技能选择）
+ *   五个 Hook 的动作编排（含触发时机 / 检查语义 / 参数约束 / 技能选择）
  * ========================================================================== */
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
     { key: 'on_loop_start', color: '#7FB8E6', label: '循环开始时', desc: '单次任务循环开始时执行一次。' },
     { key: 'on_loop_epoch', color: '#8CC98F', label: '每轮循环迭代时', desc: '每轮模型迭代前执行，可按轮次延迟或间隔触发。' },
     { key: 'on_loop_end', color: '#E8909A', label: '循环结束时', desc: '判断本轮能否结束，或把失败原因打回循环。' },
-    { key: 'on_tool_calling', color: '#B597E0', label: '工具调用时', desc: '模型请求工具时检查调用或注入提示。' }
+    { key: 'on_tools_executed', color: '#B597E0', label: '工具执行后', desc: '本批工具执行完成后检查调用或注入提示。' }
   ];
   var HOOK_KEYS = HOOK_META.map(function (h) { return h.key; });
   var HOOK_KEY_SET = {};
@@ -25,11 +25,11 @@
     { type: 'injection', label: '提示注入', hint: '把一段文本注入上下文' },
     { type: 'search', label: '搜索', hint: '检索技能、记忆或网络，把结果注入上下文' },
     { type: 'file_operation', label: '文件操作', hint: '读取、写入、追加或删除文件' },
-    { type: 'skill_info', label: '技能注入', hint: '把选中的技能说明注入上下文' },
+    { type: 'skill_info', label: '技能注入', hint: '把选中的技能说明或全文注入上下文' },
+    { type: 'mcp_info', label: 'MCP 注入', hint: '把选定 MCP 服务器的工具名或工具详情注入上下文' },
     { type: 'tool_use_check', label: '工具使用检查', hint: '检查本轮是否按约定调用了工具' },
     { type: 'keyword_check', label: '关键词检查', hint: '输入命中关键词时注入提示', onlyHook: 'on_input_received' },
-    { type: 'command_run', label: '命令执行', hint: '执行 shell 命令，可回传输出' },
-    { type: 'command_on', label: '命令执行（旧版）', hint: '旧版字段，仅用于编辑既有配置', legacy: true }
+    { type: 'command_run', label: '命令执行', hint: '把 command + args 交给文件管理终端执行，不注入提示' }
   ];
   function actionLabel(type) {
     for (var i = 0; i < ACTION_TYPES.length; i++) if (ACTION_TYPES[i].type === type) return ACTION_TYPES[i].label;
@@ -38,7 +38,7 @@
 
   var FIELD_SCHEMA = {
     injection: [
-      { key: 'content', label: '注入内容', kind: 'textarea', ph: '注入给 Agent 的提示文本（可用 @RULES/@SOUL/@MEMORY/@MEMO5/@SYS/@USERQUERY 直接引用其内容）' }
+      { key: 'content', label: '注入内容', kind: 'textarea', ph: '注入给 Agent 的提示文本（可用 @RULES/@SOUL/@MEMORY/@MEMO5/@SYS/@USERQUERY/@PLAN/@BUDGET 等直接引用其内容）' }
     ],
     // 搜索：用 query 调 Search 工具检索能力/记忆/网络，把结果注入给 Agent
     search: [
@@ -51,31 +51,37 @@
       { key: 'action', label: '操作', kind: 'select', options: ['read', 'exist_check', 'write_in', 'add_in', 'delete'] },
       { key: 'path', label: '路径', kind: 'text', ph: '例如 @RULES / @SYS（系统信息）/ agent_vm/xxx.txt（此处不展开，按路径读取）' },
       { key: 'content', label: '写入内容', kind: 'textarea', ph: 'write_in / add_in 时写入的内容', when: { key: 'action', in: ['write_in', 'add_in'] } },
-      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' },
+      { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
     ],
     skill_info: [
-      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
+      { key: 'type', label: '注入方式', kind: 'select', options: ['info', 'full'], ph: 'info 只给名称与描述；full 注入整份 SKILL.md' },
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' },
+      { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
+    ],
+    mcp_info: [
+      { key: 'type', label: '注入方式', kind: 'select', options: ['info', 'full'], ph: 'info 只给工具名；full 额外给描述与参数' },
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' },
+      { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
     ],
     tool_use_check: [
       { key: 'name', label: '工具名', kind: 'text', ph: '例如 Memo' },
       { key: 'successed_prompt', label: '成功提示', kind: 'text' },
-      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
+      { key: 'failed_prompt', label: '失败提示', kind: 'text' },
+      { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
     ],
     command_run: [
-      { key: 'command', label: '命令', kind: 'text', ph: '要执行的 shell 命令' },
-      { key: 'return_log', label: '回传输出', kind: 'bool' },
-      { key: 'failed_prompt', label: '失败提示', kind: 'text' }
+      { key: 'command', label: '可执行文件', kind: 'text', ph: '例如 python / node / git；命令会交给文件管理里的终端执行' }
     ],
     // in检查：仅「收到输入时」可用（此时送入钩子的消息恒为 type=user）
     keyword_check: [
       { key: 'keyword', label: '关键词', kind: 'text', ph: '要检查的关键词' },
       { key: 'type', label: '消息类型', kind: 'text', ph: '本钩子收到的恒为 user，留空即不限' },
       { key: 'successed_prompt', label: '成功提示', kind: 'text', ph: '命中时注入' },
-      { key: 'failed_prompt', label: '失败提示', kind: 'text', ph: '未命中时注入；不写则没有产出' }
+      { key: 'failed_prompt', label: '失败提示', kind: 'text', ph: '未命中时注入；不写则没有产出' },
+      { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
     ]
   };
-  FIELD_SCHEMA.command_on = FIELD_SCHEMA.command_run;
-
   function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function parseScalar(text) {
@@ -88,7 +94,7 @@
 
   var state = {
     files: [],
-    defaultName: 'PARADIGM',
+    defaultName: 'default',
     activeName: '',
     rootMeta: {},
     hooks: emptyHooks(),
@@ -103,14 +109,18 @@
     drawers: { sandbox: true, library: true }      // 左侧分类抽屉的展开状态
   };
 
-  // 「特殊引用说明」：与后端 hook_handler.py 的 PATH_ALIASES / @SYS / @USERQUERY 保持一致。
-  // 这些符号在非 file_operation 的字符串参数里会展开成具体内容，在 file_operation 里只当路径用
+  // 「特殊引用说明」：与后端 hook_handler.py 的 PATH_ALIASES / CONTENT_ALIASES 保持一致。
+  // 这些符号在非 file_operation 的字符串参数里会展开成具体内容，在 file_operation 里按路径解析（@SYS 例外）
   var REFS = [
     { k: '@RULES', d: '系统规则指南', to: '内容可引用 · src/agent/system_rules/RULES.md' },
     { k: '@SOUL', d: '人格设定', to: '内容可引用 · ~/.purrcat/core/SOUL.md' },
     { k: '@MEMORY', d: '长期记忆', to: '内容可引用 · ~/.purrcat/core/MEMORY.md' },
+    { k: '@MEMO / @MEMO5', d: '最近 n 条短期记忆（默认 5，最多 30）', to: '内容可引用 · 不写数字时取 5 条' },
     { k: '@SYS', d: '实时系统信息（不读文件）', to: '内容可引用 · OS / 主机名 / CPU / GPU / AgentVM 路径' },
-    { k: '@USERQUERY', d: '本次收到的 type=user 输入，多条按换行拼接', to: '内容可引用 · 仅「收到输入时」钩子' }
+    { k: '@USERQUERY', d: '本次收到的 type=user 输入，多条按换行拼接', to: '内容可引用 · 仅带 received_messages 的「收到输入时」钩子' },
+    { k: '@PLAN', d: '当前会话最近一次 BrainStorm 落盘的总计划', to: '内容可引用 · 无计划时展开为「暂无 BrainStorm 计划」' },
+    { k: '@BUDGET', d: '当前上下文使用率', to: '内容可引用 · 形如 38% of 500k；无上下文时为 0% of 0k' },
+    { k: '@TASKSPACE', d: '任务空间绝对路径', to: '内容可引用 · 仅 enable 含 worker 的范式；含 main 时校验报错' }
   ];
 
   var sideBodyEl, toolbarEl, bodyEl;
@@ -278,11 +288,11 @@
     }
   }
 
-  // 仅默认 PARADIGM.yaml：恢复为随包模板（用户其它自定义 loop 不受影响）
+  // 仅默认 default.yaml：恢复为随包模板（用户其它自定义 loop 不受影响）
   async function resetDefault() {
     var ok = await EV.confirm({
       title: '恢复默认 Agent Loop',
-      message: '将把 PARADIGM.yaml 覆盖为随包默认模板，当前修改会丢失。确定恢复吗？',
+      message: '将把 default.yaml 覆盖为随包默认模板，当前修改会丢失。确定恢复吗？',
       okLabel: '恢复默认', danger: true
     });
     if (!ok) return;
@@ -401,7 +411,7 @@
       box.appendChild(EV.el('div', 'ref-d', r.to));
       body.appendChild(box);
     });
-    body.appendChild(EV.el('div', 'hint', '以上符号在 file_operation 里不展开，直接按路径读取文件；路径另支持 agent_vm/…、.purrcat/…、src/… 前缀。'));
+    body.appendChild(EV.el('div', 'hint', '@SYS 在 file_operation.read 中直接注入系统信息；其余内容符号在 file_operation 里不展开，按路径解析。路径还支持 @PLAN、@RULES / @SOUL / @MEMORY、@TASKSPACE/… 以及 agent_vm/…、.purrcat/…、src/… 前缀。'));
     EV.modal({ title: '特殊引用说明', node: body, width: '520px' });
   }
 
@@ -416,7 +426,13 @@
       nm.appendChild(EV.el('span', 'nm', f.name));
       if (f.is_default) nm.appendChild(EV.el('span', 'chip', '默认'));
       item.appendChild(nm);
-      if (!f.is_default) {
+      if (f.is_default) {
+        var reset = EV.el('button', 'item-reset');
+        reset.title = '恢复默认：把 default.yaml 覆盖为随包模板';
+        reset.innerHTML = EV.icon('refresh', 14);
+        reset.onclick = function (e) { e.stopPropagation(); resetDefault(); };
+        item.appendChild(reset);
+      } else {
         var x = EV.el('button', 'item-x');
         x.title = '删除 ' + f.name;
         x.innerHTML = EV.icon('trash', 14);
@@ -436,16 +452,16 @@
 
     var refsBtn = EV.el('button', 'ibtn');
     refsBtn.innerHTML = EV.icon('info', 14);
-    refsBtn.title = '特殊引用说明：查看 @RULES / @SOUL / @MEMORY / @SYS / @USERQUERY 等特殊引用的展开状况';
+    refsBtn.title = '特殊引用说明：@RULES / @SOUL / @MEMORY / @MEMO / @SYS / @USERQUERY / @PLAN / @BUDGET / @TASKSPACE';
     refsBtn.onclick = showRefsModal;
     toolbarEl.appendChild(refsBtn);
 
-    // 恢复默认：仅默认 PARADIGM.yaml 页面可见
+    // 恢复默认：仅默认 default.yaml 页面可见
     if (!state.sandboxCtx && state.activeName && state.activeName === state.defaultName) {
       var resetBtn = EV.el('button', 'btn');
       resetBtn.innerHTML = EV.icon('refresh', 14);
       resetBtn.appendChild(EV.el('span', null, '恢复默认'));
-      resetBtn.title = '把默认 PARADIGM.yaml 覆盖为随包模板（其它自定义 loop 不受影响）';
+      resetBtn.title = '把默认 default.yaml 覆盖为随包模板（其它自定义 loop 不受影响）';
       resetBtn.onclick = resetDefault;
       toolbarEl.appendChild(resetBtn);
     }
@@ -519,6 +535,34 @@
     return v === def.when.value;
   }
 
+  // 与后端校验器一致：只有「通过/不通过」类动作才可能配置 max_count
+  function isCheckAction(type, cfg) {
+    if (type === 'tool_use_check' || type === 'keyword_check' || type === 'skill_info' || type === 'mcp_info') return true;
+    if (type === 'file_operation') return ['read', 'exist_check', 'delete'].indexOf((cfg || {}).action) >= 0;
+    return false;
+  }
+
+  // 工具使用检查在两类阶段语义不同：
+  // - 工具执行后：只提示「已使用该工具」，不拦截、不计失败次数
+  // - 循环结束时：只做放行/打回判断，配置失败提示与最大失败次数
+  function stageHidesField(hookKey, action, key) {
+    // max_count 只在「循环结束时」的检查类动作上出现
+    if (key === 'max_count') {
+      return hookKey !== 'on_loop_end' || !isCheckAction(action.type, action.config);
+    }
+    if (action.type !== 'tool_use_check') return false;
+    if (hookKey === 'on_tools_executed') return key === 'failed_prompt';
+    if (hookKey === 'on_loop_end') return key === 'successed_prompt';
+    return false;
+  }
+
+  function stageFieldLabel(hookKey, action, def) {
+    if (action.type === 'tool_use_check' && hookKey === 'on_tools_executed' && def.key === 'successed_prompt') {
+      return '使用提示';
+    }
+    return def.label;
+  }
+
   /* ---------------- 渲染：特殊控件 ---------------- */
   function timingEditor(hookKey, action) {
     var cfg = action.config;
@@ -557,31 +601,6 @@
     row.appendChild(EV.el('span', 'note', timingOn ? 'interval' : 'delay'));
     box.appendChild(row);
     box.appendChild(EV.el('div', 'desc', '仅「每轮循环迭代时」可配置：延迟 = 仅在第 N 轮触发一次；间隔 = 每隔 N 轮触发一次。'));
-    return box;
-  }
-
-  function expectEditor(action) {
-    var cfg = action.config;
-    var box = EV.el('div', 'card');
-    box.style.margin = '6px 0 0';
-    box.style.background = 'transparent';
-    box.style.borderStyle = 'dashed';
-    var row = EV.el('div', 'row');
-    row.appendChild(EV.el('span', null, '退出期望（决定能否跳出循环）'));
-    var sel = EV.el('select', 'select');
-    sel.style.width = '140px';
-    [['', '（未设置）'], ['true', '期望成功'], ['false', '期望失败']].forEach(function (o) {
-      var op = EV.el('option', null, o[1]); op.value = o[0]; sel.appendChild(op);
-    });
-    sel.value = cfg.expect === undefined || cfg.expect === null ? '' : String(cfg.expect);
-    sel.onchange = function () {
-      if (sel.value === '') delete cfg.expect;
-      else cfg.expect = sel.value === 'true';
-      touch();
-    };
-    row.appendChild(sel);
-    box.appendChild(row);
-    box.appendChild(EV.el('div', 'desc', '期望「失败」= 该条件未满足才算通过，允许结束本轮。仅「循环结束时」可配置。'));
     return box;
   }
 
@@ -793,6 +812,169 @@
     });
   }
 
+  function mcpEditor(action) {
+    var cfg = action.config;
+    var box = EV.el('div', 'card');
+    box.style.margin = '6px 0 0';
+    box.style.background = 'transparent';
+    box.style.borderStyle = 'dashed';
+    box.appendChild(EV.el('label', null, 'MCP 服务器'));
+
+    var selected = Array.isArray(cfg.mcp_servers) ? cfg.mcp_servers.map(String) : [];
+    if (selected.length) {
+      var chips = EV.el('div', 'row');
+      chips.style.flexWrap = 'wrap';
+      chips.style.gap = '6px';
+      chips.style.margin = '6px 0';
+      selected.forEach(function (name) {
+        var chip = EV.el('span', 'chip', '🔌 ' + name);
+        chip.style.cursor = 'pointer';
+        chip.title = '点击移除';
+        chip.onclick = function () {
+          var next = selected.filter(function (s) { return s !== name; });
+          if (next.length) cfg.mcp_servers = next; else delete cfg.mcp_servers;
+          touch();
+          refreshEditor();
+        };
+        chips.appendChild(chip);
+      });
+      box.appendChild(chips);
+    }
+
+    var addBtn = EV.el('button', 'btn sm');
+    addBtn.innerHTML = EV.icon('plus', 13);
+    addBtn.appendChild(EV.el('span', null, '从已配置 MCP 勾选'));
+    addBtn.onclick = function () { openMcpPicker(selected, action); };
+    box.appendChild(addBtn);
+    return box;
+  }
+
+  function openMcpPicker(selected, action) {
+    var wrap = EV.el('div');
+    wrap.style.display = 'flex';
+    wrap.style.flexDirection = 'column';
+    wrap.style.minHeight = '0';
+    var search = EV.el('input', 'input');
+    search.placeholder = '搜索 MCP 服务器或工具名…';
+    wrap.appendChild(search);
+    var listBox = EV.el('div');
+    listBox.style.maxHeight = '46vh';
+    listBox.style.overflowY = 'auto';
+    listBox.style.marginTop = '10px';
+    wrap.appendChild(listBox);
+
+    var checked = {};
+    selected.forEach(function (s) { checked[s] = true; });
+    var library = {};
+
+    function paint() {
+      listBox.innerHTML = '';
+      var kw = search.value.trim().toLowerCase();
+      var names = Object.keys(library).filter(function (name) {
+        if (!kw) return true;
+        if (name.toLowerCase().indexOf(kw) >= 0) return true;
+        return (library[name] || []).some(function (t) {
+          return String(t.name || '').toLowerCase().indexOf(kw) >= 0;
+        });
+      });
+      if (!names.length) {
+        listBox.appendChild(EV.el('div', 'hint', Object.keys(library).length ? '无匹配的 MCP' : '尚未配置 MCP 服务器'));
+        return;
+      }
+      names.forEach(function (name) {
+        var tools = library[name] || [];
+        var row = EV.el('div', 'item');
+        var nm = EV.el('div', 'item-name');
+        var cb = EV.el('input');
+        cb.type = 'checkbox';
+        cb.checked = !!checked[name];
+        cb.onchange = function () { checked[name] = cb.checked; };
+        nm.appendChild(cb);
+        nm.appendChild(EV.el('span', 'nm', name));
+        var count = EV.el('span', 'item-sub', ' · ' + tools.length + ' 个工具');
+        nm.appendChild(count);
+        row.appendChild(nm);
+        var sub = tools.slice(0, 6).map(function (t) { return t.name; }).join('、');
+        if (tools.length > 6) sub += ' …';
+        if (sub) row.appendChild(EV.el('div', 'item-sub', sub));
+        row.onclick = function (e) {
+          if (e.target === cb) return;
+          cb.checked = !cb.checked;
+          checked[name] = cb.checked;
+        };
+        listBox.appendChild(row);
+      });
+    }
+
+    listBox.appendChild(EV.el('div', 'hint', '正在加载 MCP…'));
+    search.oninput = EV.debounce(paint, 120);
+
+    var h = EV.modal({
+      title: '从已配置 MCP 勾选服务器',
+      width: '560px',
+      node: wrap,
+      actions: [
+        { label: '取消' },
+        {
+          label: '确定', kind: 'primary',
+          onClick: function (m) {
+            var next = Object.keys(checked).filter(function (k) { return checked[k]; });
+            if (next.length) action.config.mcp_servers = next;
+            else delete action.config.mcp_servers;
+            touch();
+            refreshEditor();
+            m.close();
+          }
+        }
+      ]
+    });
+
+    EV.api.get('/api/tools/mcp').then(function (data) {
+      library = (data && typeof data === 'object') ? data : {};
+      paint();
+    }).catch(function (e) {
+      listBox.innerHTML = '';
+      listBox.appendChild(EV.el('div', 'hint err', '获取 MCP 列表失败：' + e.message));
+    });
+  }
+
+  function argsEditor(action) {
+    var cfg = action.config;
+    var box = EV.el('div', 'card');
+    box.style.margin = '6px 0 0';
+    box.style.background = 'transparent';
+    box.style.borderStyle = 'dashed';
+    box.appendChild(EV.el('label', null, '参数（JSON 字符串数组）'));
+    var ta = EV.el('textarea', 'input mono');
+    ta.rows = 3;
+    ta.placeholder = '["--flag", "value"]';
+    ta.value = Array.isArray(cfg.args) ? JSON.stringify(cfg.args, null, 2) : '';
+    ta.onchange = function () {
+      var text = ta.value.trim();
+      if (!text) {
+        delete cfg.args;
+        ta.style.borderColor = '';
+        touch();
+        return;
+      }
+      try {
+        var arr = JSON.parse(text);
+        if (!Array.isArray(arr) || arr.some(function (x) { return typeof x !== 'string'; })) {
+          throw new Error('not a string array');
+        }
+        cfg.args = arr;
+        ta.style.borderColor = '';
+        touch();
+      } catch (e) {
+        ta.style.borderColor = 'var(--err)';
+        EV.toast('参数必须是 JSON 字符串数组', true);
+      }
+    };
+    box.appendChild(ta);
+    box.appendChild(EV.el('div', 'desc', '按 argv 直接执行，不经过 shell；例如 python + ["-c", "print(1)"]。'));
+    return box;
+  }
+
   function extraFieldsEditor(action, schemaKeys, specialKeys) {
     var cfg = action.config;
     var extra = {};
@@ -840,10 +1022,14 @@
     if (action.type === 'injection') return one(c.content);
     if (action.type === 'search') return [one(c.query), one(c.route)].filter(Boolean).join(' · ');
     if (action.type === 'file_operation') return [one(c.action), one(c.path)].filter(Boolean).join(' · ');
-    if (action.type === 'skill_info') return Array.isArray(c.skills) ? c.skills.join('、') : one(c.failed_prompt);
+    if (action.type === 'skill_info') return (c.type === 'full' ? '全文 · ' : '') + (Array.isArray(c.skills) ? c.skills.join('、') : one(c.failed_prompt));
+    if (action.type === 'mcp_info') return (c.type === 'full' ? '详情 · ' : '') + (Array.isArray(c.mcp_servers) ? c.mcp_servers.join('、') : one(c.failed_prompt));
     if (action.type === 'tool_use_check') return one(c.name);
     if (action.type === 'keyword_check') return one(c.keyword);
-    if (action.type === 'command_run' || action.type === 'command_on') return one(c.command);
+    if (action.type === 'command_run') {
+      var argv = Array.isArray(c.args) ? [c.command || ''].concat(c.args.map(String)) : [c.command || ''];
+      return one(argv.join(' '));
+    }
     return '';
   }
 
@@ -865,14 +1051,19 @@
       if (hookKey === 'on_loop_end') special.expect = true;
       if (action.type === 'tool_use_check') special.parameter_check = true;
       if (action.type === 'skill_info') special.skills = true;
+      if (action.type === 'mcp_info') special.mcp_servers = true;
+      if (action.type === 'command_run') special.args = true;
 
       if (hookKey === 'on_loop_epoch') wrap.appendChild(timingEditor(hookKey, action));
-      schema.filter(function (f) { return isVisible(f, action.config); }).forEach(function (f) {
-        wrap.appendChild(fieldRow(f.label, fieldControl(action, f)));
+      schema.filter(function (f) {
+        return isVisible(f, action.config) && !stageHidesField(hookKey, action, f.key);
+      }).forEach(function (f) {
+        wrap.appendChild(fieldRow(stageFieldLabel(hookKey, action, f), fieldControl(action, f)));
       });
       if (action.type === 'skill_info') wrap.appendChild(skillsEditor(action));
+      if (action.type === 'mcp_info') wrap.appendChild(mcpEditor(action));
+      if (action.type === 'command_run') wrap.appendChild(argsEditor(action));
       if (action.type === 'tool_use_check') wrap.appendChild(paramCheckEditor(action));
-      if (hookKey === 'on_loop_end') wrap.appendChild(expectEditor(action));
       var extra = extraFieldsEditor(action, schemaKeys, special);
       if (extra) wrap.appendChild(extra);
     }
@@ -1315,7 +1506,7 @@
     cur += st.h + VIZ.GAP_V;
 
     var ep = station('on_loop_epoch', VIZ.X_LEFT, cur);
-    var tc = station('on_tool_calling', VIZ.X_RIGHT, cur);
+    var tc = station('on_tools_executed', VIZ.X_RIGHT, cur);
     var rowBottom = cur + Math.max(ep.h, tc.h);
     var ec = station('on_loop_end', VIZ.X_LEFT, rowBottom + VIZ.GAP_V);
     var end = plain('end', '结束', VIZ.X_LEFT, ec.y + ec.h + VIZ.GAP_V);
