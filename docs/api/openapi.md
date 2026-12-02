@@ -821,7 +821,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 **标题**：Api Get Memory Health
 
-记忆系统结构与版本检测（配置 / SQLite / 向量库 / 图谱）。
+记忆系统结构与版本检测（配置 / SQLite / 向量库）。
 
 #### 响应
 
@@ -857,7 +857,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 **标题**：Api Reindex Memory
 
-按当前嵌入模型全量重建事件 / 经验 / 图谱向量。
+按当前嵌入模型全量重建事件向量。
 
 #### 响应
 
@@ -1737,94 +1737,6 @@ Dreaming 开关、上次执行时间与运行状态。
 | 200 | Successful Response | - |
 | 422 | Validation Error | HTTPValidationError |
 
-### `GET /api/memory/experiences`
-
-**标题**：Get Experiences
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-
-### `DELETE /api/memory/experiences/{exp_id}`
-
-**标题**：Delete Experience
-
-删除用户画像记录（SQLite 硬删）
-
-#### 参数
-
-| 名称 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| exp_id | path | string | 是 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-| 422 | Validation Error | HTTPValidationError |
-
-### `GET /api/memory/graph`
-
-**标题**：Get Graph
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-
-### `DELETE /api/memory/graph/relation`
-
-**标题**：Delete Relation
-
-物理删除图谱关系边
-
-#### 参数
-
-| 名称 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| source_node_id | query | string | 是 |  |
-| target_node_id | query | string | 是 |  |
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-| 422 | Validation Error | HTTPValidationError |
-
-### `GET /api/memory/markdown`
-
-**标题**：Get Memory Markdown Api
-
-读取 .purrcat/core/MEMORY.md 文件内容
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-
-### `PUT /api/memory/markdown`
-
-**标题**：Update Memory Markdown Api
-
-保存并覆盖写入 .purrcat/core/MEMORY.md 文件
-
-#### 请求体
-
-**Schema**：`Payload`
-
-#### 响应
-
-| 状态码 | 描述 | Schema |
-| --- | --- | --- |
-| 200 | Successful Response | - |
-| 422 | Validation Error | HTTPValidationError |
-
 ### `GET /api/memory/profiles`
 
 **标题**：Get Profiles
@@ -1860,6 +1772,25 @@ Dreaming 开关、上次执行时间与运行状态。
 #### 请求体
 
 **Schema**：`Payload`
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
+### `DELETE /api/memory/profiles/{profile_id}`
+
+**标题**：Delete Profile
+
+删除用户画像记录（SQLite 硬删）
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| profile_id | path | string | 是 |  |
 
 #### 响应
 

@@ -1,30 +1,27 @@
 import os
 import threading
-from datetime import datetime
 
 from src.utils.config import get_embedding_model
 from src.memory.config import (
     CHROMADB_PERSIST_DIRECTORY,
-    CHROMADB_COLLECTION_NAME,
-    CHROMADB_GRAPH_COLLECTION_NAME,
     CHROMADB_EVENTS_COLLECTION_NAME,
 )
 
-from ..clock import days_since, now_iso
+from ..clock import now_iso
 from ..filters import clamp_top_k
-from ..schema import GRAPH_NODE_CANDIDATE_FACTOR, MIN_VECTOR_SCORE
-from ..scoring import graph_node_boost, similarity_from_distance
+from ..scoring import similarity_from_distance
 from ..utils import SingletonMeta
+
+# 旧版本的遗留集合：全量重建时顺手删除，避免旧模型向量残留
+_LEGACY_COLLECTION_NAMES = ("experiences", "graph_nodes")
 
 
 class VectorEngine(metaclass=SingletonMeta):
-    """🌟 重构：懒加载 ChromaDB 和 Embedding"""
+    """事件向量引擎：懒加载 ChromaDB 与嵌入模型。"""
 
     def __init__(
         self,
         persist_directory=None,
-        collection_name=None,
-        graph_collection_name=None,
         events_collection_name=None,
         embedding_model_name=None,
         client=None,
@@ -34,14 +31,6 @@ class VectorEngine(metaclass=SingletonMeta):
             persist_directory
             if persist_directory is not None
             else CHROMADB_PERSIST_DIRECTORY
-        )
-        self.collection_name = (
-            collection_name if collection_name is not None else CHROMADB_COLLECTION_NAME
-        )
-        self.graph_collection_name = (
-            graph_collection_name
-            if graph_collection_name is not None
-            else CHROMADB_GRAPH_COLLECTION_NAME
         )
         self.events_collection_name = (
             events_collection_name
@@ -54,10 +43,7 @@ class VectorEngine(metaclass=SingletonMeta):
             else get_embedding_model()
         )
 
-        # 将实例置空
         self._client = client
-        self._collection = None
-        self._graph_collection = None
         self._events_collection = None
         self._embedding_model = embedding_model
 
@@ -81,22 +67,6 @@ class VectorEngine(metaclass=SingletonMeta):
                         settings=Settings(anonymized_telemetry=False),
                     )
         return self._client
-
-    @property
-    def collection(self):
-        if self._collection is None:
-            self._collection = self.client.get_or_create_collection(
-                name=self.collection_name, metadata={"hnsw:space": "cosine"}
-            )
-        return self._collection
-
-    @property
-    def graph_collection(self):
-        if self._graph_collection is None:
-            self._graph_collection = self.client.get_or_create_collection(
-                name=self.graph_collection_name, metadata={"hnsw:space": "cosine"}
-            )
-        return self._graph_collection
 
     @property
     def events_collection(self):
@@ -130,40 +100,8 @@ class VectorEngine(metaclass=SingletonMeta):
         return self.embedding_model.encode_passage(text).tolist()
 
     def embed_query(self, text):
-        """检索侧向量，供 RAGSearchTool 统一查询编码。"""
+        """检索侧向量，供事件检索统一查询编码。"""
         return self._get_embedding(text, is_query=True)
-
-    def insert_experience(self, exp_id, content, timestamp=None, source_event_id=None):
-        """插入或更新工作经验"""
-        try:
-            embedding = self._get_embedding(content)
-            if not embedding:
-                return False
-
-            # 使用原生 upsert，一行搞定"有则更新，无则插入"
-            metadata = {
-                "timestamp": timestamp or now_iso(),
-                "last_accessed": now_iso(),
-                "access_count": 1,
-            }
-            if source_event_id:
-                metadata["source_event_id"] = source_event_id
-
-            # 先获取现有记录的 access_count（如果存在）
-            existing = self.get_experience_by_id(exp_id)
-            if existing and "access_count" in existing.get("metadata", {}):
-                metadata["access_count"] = existing["metadata"]["access_count"] + 1
-
-            self.collection.upsert(
-                ids=[exp_id],
-                embeddings=[embedding],
-                documents=[content],
-                metadatas=[metadata],
-            )
-            return True
-        except Exception as e:
-            print(f"插入经验失败: {e}")
-            return False
 
     def insert_event_vector(self, event_id, content, timestamp=None):
         """插入事件向量到 ChromaDB"""
@@ -183,26 +121,6 @@ class VectorEngine(metaclass=SingletonMeta):
         except Exception as e:
             print(f"插入事件向量失败: {e}")
             return False
-
-    def _get_record(self, collection, record_id, id_key, label):
-        try:
-            results = collection.get(ids=[record_id])
-            if results["ids"]:
-                return {
-                    id_key: results["ids"][0],
-                    "content": results["documents"][0],
-                    "metadata": (
-                        results["metadatas"][0] if results["metadatas"][0] else {}
-                    ),
-                }
-            return None
-        except Exception as e:
-            print(f"获取{label}失败: {e}")
-            return None
-
-    def get_event_by_id(self, event_id):
-        """根据 ID 获取事件"""
-        return self._get_record(self.events_collection, event_id, "event_id", "事件")
 
     def search_events_vector(self, query, top_k=200, query_embedding=None):
         """利用 ChromaDB 高效检索事件向量"""
@@ -274,65 +192,8 @@ class VectorEngine(metaclass=SingletonMeta):
             ) / (query_norm * vector_norm)
         return similarities
 
-    def search_experiences(self, query, top_k=5, filters=None, query_embedding=None):
-        """搜索相关工作经验"""
-        try:
-            if not query:
-                return []
-
-            if not query_embedding:
-                query_embedding = self._get_embedding(query, is_query=True)
-            if not query_embedding:
-                return []
-
-            actual_top_k = clamp_top_k(top_k, self.collection.count())
-            if actual_top_k == 0:
-                return []
-
-            results = self.collection.query(
-                query_embeddings=[query_embedding], n_results=actual_top_k
-            )
-
-            experiences = []
-            for i in range(len(results["ids"][0])):
-                exp_id = results["ids"][0][i]
-                content = results["documents"][0][i]
-                distance = results["distances"][0][i]
-                metadata = (
-                    results["metadatas"][0][i] if results["metadatas"][0][i] else {}
-                )
-
-                similarity = similarity_from_distance(distance)
-                if similarity >= MIN_VECTOR_SCORE:
-                    experiences.append(
-                        {
-                            "exp_id": exp_id,
-                            "content": content,
-                            "score": similarity,
-                            "metadata": metadata,
-                        }
-                    )
-
-            return experiences
-        except Exception as e:
-            print(f"搜索经验失败: {e}")
-            return []
-
-    def get_experience_by_id(self, exp_id):
-        """根据 ID 获取经验"""
-        return self._get_record(self.collection, exp_id, "exp_id", "经验")
-
-    def delete_experience(self, exp_id):
-        """删除经验"""
-        try:
-            self.collection.delete(ids=[exp_id])
-            return True
-        except Exception as e:
-            print(f"删除经验失败: {e}")
-            return False
-
     def delete_event_vectors(self, event_ids):
-        """批量删除事件向量（SPEC-020 对账使用）。"""
+        """批量删除事件向量（对账使用）。"""
         try:
             ids = [event_id for event_id in event_ids if event_id]
             if ids:
@@ -350,126 +211,11 @@ class VectorEngine(metaclass=SingletonMeta):
             print(f"列出事件向量失败: {e}")
             return []
 
-    def list_experience_ids(self):
-        """列出向量库中的经验 ID，供索引对账使用。"""
-        try:
-            return list(self.collection.get()["ids"])
-        except Exception as e:
-            print(f"列出经验向量失败: {e}")
-            return []
-
-    def search_experience_vectors(self, query, top_k=200, query_embedding=None):
-        """经验向量召回，不内置置信度阈值（阈值由检索层决定）。"""
-        try:
-            if not query:
-                return []
-            if not query_embedding:
-                query_embedding = self._get_embedding(query, is_query=True)
-            if not query_embedding:
-                return []
-
-            actual_top_k = clamp_top_k(top_k, self.collection.count())
-            if actual_top_k == 0:
-                return []
-
-            results = self.collection.query(
-                query_embeddings=[query_embedding], n_results=actual_top_k
-            )
-            return [
-                {
-                    "id": results["ids"][0][i],
-                    "content": results["documents"][0][i],
-                    "score": similarity_from_distance(results["distances"][0][i]),
-                }
-                for i in range(len(results["ids"][0]))
-            ]
-        except Exception as e:
-            print(f"经验向量检索失败: {e}")
-            return []
-
-    def get_collection_stats(self):
-        """获取集合统计信息"""
-        try:
-            return self.collection.count()
-        except Exception as e:
-            print(f"获取集合统计信息失败: {e}")
-            return 0
-
-    def insert_graph_node(self, node_id, node_name):
-        """插入图谱节点到向量库"""
-        try:
-            embedding = self._get_embedding(node_name)
-            if not embedding:
-                return False
-
-            self.graph_collection.upsert(
-                ids=[node_id],
-                embeddings=[embedding],
-                documents=[node_name],
-                metadatas=[{"node_name": node_name}],
-            )
-            return True
-        except Exception as e:
-            print(f"插入图谱节点失败: {e}")
-            return False
-
-    def search_graph_nodes(self, query, top_k=5, query_embedding=None):
-        """【混合检索版】图谱节点搜索"""
-        try:
-            if not query_embedding:
-                query_embedding = self._get_embedding(query, is_query=True)
-            if not query_embedding:
-                return []
-
-            actual_top_k = clamp_top_k(
-                top_k * GRAPH_NODE_CANDIDATE_FACTOR, self.graph_collection.count()
-            )
-            if actual_top_k == 0:
-                return []
-
-            vector_res = self.graph_collection.query(
-                query_embeddings=[query_embedding], n_results=actual_top_k
-            )
-
-            nodes = []
-
-            for i in range(len(vector_res["ids"][0])):
-                node_name = vector_res["documents"][0][i]
-                base_score = similarity_from_distance(vector_res["distances"][0][i])
-                boost = graph_node_boost(query, node_name)
-
-                nodes.append(
-                    {
-                        "node_id": vector_res["ids"][0][i],
-                        "node_name": node_name,
-                        "score": base_score + boost,
-                    }
-                )
-
-            nodes.sort(key=lambda x: x["score"], reverse=True)
-            return nodes[:top_k]
-
-        except Exception as e:
-            print(f"搜索图谱节点失败: {e}")
-            return []
-
-    def get_graph_collection_stats(self):
-        """获取图谱节点集合统计信息"""
-        try:
-            return self.graph_collection.count()
-        except Exception as e:
-            print(f"获取图谱节点集合统计信息失败: {e}")
-            return 0
-
     # ── 全量重建（更换嵌入模型后使用）──
 
     def reset_collections(self):
-        """删除并重建三个 collection，清空旧模型生成的向量。"""
-        names = (
-            self.events_collection_name,
-            self.collection_name,
-            self.graph_collection_name,
-        )
+        """删除事件集合与历史遗留集合，清空旧模型生成的向量。"""
+        names = (self.events_collection_name, *_LEGACY_COLLECTION_NAMES)
         # 先触发懒加载：client 属性内部会取同一把不可重入锁
         client = self.client
         with self._db_lock:
@@ -478,8 +224,6 @@ class VectorEngine(metaclass=SingletonMeta):
                     client.delete_collection(name)
                 except Exception:
                     pass
-            self._collection = None
-            self._graph_collection = None
             self._events_collection = None
         return True
 
@@ -526,68 +270,8 @@ class VectorEngine(metaclass=SingletonMeta):
             self.events_collection, items, documents, metadatas, batch_size
         )
 
-    def rebuild_experience_vectors(self, items, batch_size=32):
-        """按 SQLite 经验重写经验向量；``items`` 含 exp_id/content/timestamp。"""
-        records = [
-            {
-                "id": item["exp_id"],
-                "content": item["content"],
-                "timestamp": item.get("timestamp"),
-            }
-            for item in items
-            if item.get("exp_id") and item.get("content")
-        ]
-        documents = {item["id"]: item["content"] for item in records}
-        metadatas = {
-            item["id"]: {"timestamp": item.get("timestamp") or now_iso()}
-            for item in records
-        }
-        return self._rebuild_collection(
-            self.collection, records, documents, metadatas, batch_size
-        )
-
-    def rebuild_graph_vectors(self, items, batch_size=32):
-        """按图谱结构重写节点向量；``items`` 含 node_id/name。"""
-        nodes = [
-            {"id": item["node_id"], "name": item["name"]}
-            for item in items
-            if item.get("node_id") and item.get("name")
-        ]
-        documents = {item["id"]: item["name"] for item in nodes}
-        metadatas = {item["id"]: {"node_name": item["name"]} for item in nodes}
-        return self._rebuild_collection(
-            self.graph_collection, nodes, documents, metadatas, batch_size
-        )
-
     def mark_index_model(self):
         """重建完成后把当前模型 tag 写入 collection metadata。"""
         from ..index_version import mark_index_model
 
         return mark_index_model(self)
-
-    def cleanup_old_experiences(self, days_threshold=30, min_access_count=2):
-        """清理过期或不常用的经验"""
-        try:
-            results = self.collection.get()
-            if not results["ids"]:
-                return 0
-
-            current_time = datetime.now()
-            deleted_count = 0
-
-            for i, exp_id in enumerate(results["ids"]):
-                metadata = results["metadatas"][i] if results["metadatas"][i] else {}
-
-                if "last_accessed" in metadata:
-                    age_days = days_since(metadata["last_accessed"], current_time)
-                    if (
-                        age_days > days_threshold
-                        and metadata.get("access_count", 0) < min_access_count
-                    ):
-                        self.collection.delete(ids=[exp_id])
-                        deleted_count += 1
-
-            return deleted_count
-        except Exception as e:
-            print(f"清理经验失败: {e}")
-            return 0

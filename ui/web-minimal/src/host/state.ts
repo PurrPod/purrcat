@@ -32,7 +32,7 @@ import type {
     // 首条消息发送时才按 draftParadigm 建会话并生成系统提示词。
     draft: false,
     draftParadigm: '',
-    draftProjectId: '',       // 草稿态所属项目（从项目内新建时携带，用于注入 MEMORY.md 路径）
+    draftProjectId: '',       // 草稿态所属项目（从项目内新建时携带）
     plugins: [],              // manifest 注解后的插件列表（供设置面板使用）
   };
   // 最左图标栏状态：stage 0=仅图标 1=图标+文字；hidden=各插件隐藏开关（持久化）；opacity=白条透明度

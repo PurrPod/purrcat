@@ -146,14 +146,9 @@ EXPECTED_ROUTES = {
         ("/api/memory/dreaming", "PUT", "update_dreaming"),
         ("/api/memory/dreaming/run", "POST", "run_dreaming"),
         ("/api/memory/dreaming/cancel", "POST", "cancel_dreaming"),
-        ("/api/memory/experiences", "GET", "get_experiences"),
-        ("/api/memory/graph", "GET", "get_graph"),
         ("/api/memory/search", "GET", "search"),
-        ("/api/memory/experiences/{exp_id}", "DELETE", "delete_experience"),
+        ("/api/memory/profiles/{profile_id}", "DELETE", "delete_profile"),
         ("/api/memory/events/{event_id}", "DELETE", "delete_event"),
-        ("/api/memory/graph/relation", "DELETE", "delete_relation"),
-        ("/api/memory/markdown", "GET", "get_memory_markdown_api"),
-        ("/api/memory/markdown", "PUT", "update_memory_markdown_api"),
     ],
     "tools": [
         ("/api/tools/mcp", "GET", "get_mcp_tools_api"),
@@ -406,6 +401,36 @@ def test_memory_search_accepts_mode(monkeypatch):
     assert response.json() == {"result": "ok"}
     assert captured["query"] == "端口"
     assert captured["filters"]["mode"] == "regex"
+
+
+def test_memory_delete_profile_contract(monkeypatch):
+    """DELETE /api/memory/profiles/{id} 删除画像并返回成功。"""
+    from src.server.api import memory
+
+    captured = {}
+
+    def fake_delete_record(record_id):
+        captured["record_id"] = record_id
+        return {"profile_id": record_id}
+
+    monkeypatch.setattr("src.memory.delete_record", fake_delete_record)
+
+    response = _client(memory.router).delete("/api/memory/profiles/prf_demo")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "success", "message": "画像已删除"}
+    assert captured["record_id"] == "prf_demo"
+
+
+def test_memory_delete_profile_missing_contract(monkeypatch):
+    """画像不存在时返回 404。"""
+    from src.server.api import memory
+
+    monkeypatch.setattr("src.memory.delete_record", lambda _record_id: None)
+
+    response = _client(memory.router).delete("/api/memory/profiles/prf_missing")
+
+    assert response.status_code == 404
 
 
 def test_graph_list_contract(monkeypatch):

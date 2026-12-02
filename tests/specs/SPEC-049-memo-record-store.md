@@ -3,7 +3,7 @@
 - **状态**：实现中
 - **日期**：2026-11-30
 - **范围**：`src/memory/store.py`、`src/memory/search.py`、`src/memory/__init__.py`、`src/tool/memo/`、`src/agent/memory_ops.py`、`src/agent/compression.py`
-- **关联**：SPEC-020（旧经验库，本 Spec 完成后其 Memo 动作下线）
+- **关联**：SPEC-050（Dreaming 管理员）
 
 ## 1. 背景
 
@@ -69,8 +69,8 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 
 ## 4. 非目标
 
-- `@MEMORY` 钩子改为读取 profiles（下一阶段）。
-- 删除旧经验库、图谱、MEMORY.md 与旧 API/UI（下一阶段）。
+- ~~`@MEMORY` 钩子改为读取 profiles~~（已完成）。
+- ~~删除旧经验库、图谱、MEMORY.md 与旧 API/UI~~（已完成）。
 - project_memory 规则与 dreaming 管理员。
 
 ## 5. 测试矩阵

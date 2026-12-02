@@ -19,36 +19,41 @@ def test_defaults_when_file_missing(tmp_path):
 def test_get_fills_missing_and_ignores_broken_fields(tmp_path):
     path = tmp_path / "memory.json"
     path.write_text(
-        json.dumps({"decay_half_life_days": "abc"}),
+        json.dumps({"event_retention_days": "abc"}),
         encoding="utf-8",
     )
 
     loaded = settings.get_memory_settings(path=str(path))
 
-    assert loaded["decay_half_life_days"] == settings.DEFAULTS["decay_half_life_days"]
     assert loaded["event_retention_days"] == settings.DEFAULTS["event_retention_days"]
+    assert loaded["dreaming_enabled"] is False
 
 
-def test_validate_coerces_strings_and_rounds_floats():
+def test_validate_coerces_strings_and_booleans():
     result = settings.validate_memory_settings(
-        {"event_retention_days": "30", "decay_half_life_days": "45.123456"}
+        {"event_retention_days": "30", "dreaming_enabled": True}
     )
 
     assert result == {
         "event_retention_days": 30,
-        "decay_half_life_days": 45.1235,
-        "dreaming_enabled": False,
+        "dreaming_enabled": True,
     }
 
 
 def test_legacy_fields_are_dropped():
-    """旧版 memory.json 的 search_top_k / min_experience_score 不再暴露。"""
+    """旧版 memory.json 的经验/衰减字段不再暴露。"""
     result = settings.validate_memory_settings(
-        {"event_retention_days": 30, "search_top_k": 8, "min_experience_score": 0.5}
+        {
+            "event_retention_days": 30,
+            "search_top_k": 8,
+            "min_experience_score": 0.5,
+            "decay_half_life_days": 90,
+        }
     )
 
     assert "search_top_k" not in result
     assert "min_experience_score" not in result
+    assert "decay_half_life_days" not in result
 
 
 @pytest.mark.parametrize(
@@ -56,10 +61,9 @@ def test_legacy_fields_are_dropped():
     [
         {"event_retention_days": -1},
         {"event_retention_days": 1.5},
-        {"decay_half_life_days": 0},
-        {"decay_half_life_days": 3651},
+        {"event_retention_days": 3651},
         {"event_retention_days": "many"},
-        {"decay_half_life_days": float("nan")},
+        {"dreaming_enabled": "yes"},
     ],
 )
 def test_validate_rejects_invalid_values(payload):
@@ -115,9 +119,7 @@ def test_save_preserves_runtime_state(tmp_path):
 def test_update_state_keeps_user_settings(tmp_path):
     path = tmp_path / "memory.json"
     path.write_text(
-        json.dumps(
-            {"event_retention_days": 30, "decay_half_life_days": 20, "_version": 1}
-        ),
+        json.dumps({"event_retention_days": 30, "_version": 1}),
         encoding="utf-8",
     )
 
@@ -127,6 +129,5 @@ def test_update_state_keeps_user_settings(tmp_path):
 
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["event_retention_days"] == 30
-    assert payload["decay_half_life_days"] == 20
     assert payload["_state"] == {"last_decay_at": "2026-01-02T00:00:00"}
     assert payload["_version"] == 1

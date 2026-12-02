@@ -114,7 +114,7 @@
   var REFS = [
     { k: '@RULES', d: '系统规则指南', to: '内容可引用 · src/agent/system_rules/RULES.md' },
     { k: '@SOUL', d: '人格设定', to: '内容可引用 · ~/.purrcat/core/SOUL.md' },
-    { k: '@MEMORY', d: '长期记忆', to: '内容可引用 · ~/.purrcat/core/MEMORY.md' },
+    { k: '@MEMORY', d: '用户画像', to: '内容可引用 · memory.db profiles（按 created_at 升序）' },
     { k: '@MEMO / @MEMO5', d: '最近 n 条短期记忆与事件（默认 5，最多 30）', to: '内容可引用 · 优先 memo.json 缓存，无事件时回退事件库' },
     { k: '@SYS', d: '实时系统信息（不读文件）', to: '内容可引用 · OS / 主机名 / CPU / GPU / AgentVM 路径' },
     { k: '@USERQUERY', d: '本次收到的 type=user 输入，多条按换行拼接', to: '内容可引用 · 仅带 received_messages 的「收到输入时」钩子' },

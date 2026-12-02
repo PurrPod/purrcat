@@ -9,7 +9,6 @@ import json
 import os
 import threading
 
-from src.memory.purrmemo.core.schema import DECAY_HALF_LIFE_DAYS
 from src.utils.config import CONFIG_VERSION_KEY, LATEST_CONFIG_VERSION, PURRCAT_DIR
 
 MEMORY_CONFIG_PATH = os.path.join(PURRCAT_DIR, "memory.json")
@@ -17,18 +16,20 @@ MEMORY_CONFIG_PATH = os.path.join(PURRCAT_DIR, "memory.json")
 # 默认值与允许范围（min, max）
 DEFAULTS = {
     "event_retention_days": 90,
-    "decay_half_life_days": DECAY_HALF_LIFE_DAYS,
     "dreaming_enabled": False,
 }
 
 RANGES = {
     "event_retention_days": (0, 3650),
-    "decay_half_life_days": (1, 3650),
 }
 
 # 当前版本包含的字段，以及历史版本已废弃、迁移时需删除的字段
 DEFAULT_KEYS = tuple(DEFAULTS)
-DEPRECATED_KEYS = ("search_top_k", "min_experience_score")
+DEPRECATED_KEYS = (
+    "search_top_k",
+    "min_experience_score",
+    "decay_half_life_days",
+)
 
 # 运行时状态（如上次遗忘衰减时间）与用户配置同文件，单独分组避免被当成设置项
 STATE_KEY = "_state"

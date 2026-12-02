@@ -19,7 +19,7 @@ datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 # chromadb / onnxruntime 等库存在大量动态 import 和数据文件，
 # PyInstaller 静态分析收集不全，缺了会导致 ChromaDB 初始化失败
-# （表现为记忆页工作经验库一片空白）
+# （表现为记忆页向量检索不可用）
 for pkg in ['chromadb', 'tokenizers', 'onnxruntime']:
     tmp = collect_all(pkg)
     datas += tmp[0]; binaries += tmp[1]; hiddenimports += tmp[2]

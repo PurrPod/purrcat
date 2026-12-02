@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from src.memory.config import MEMORY_DB_PATH
 from src.memory.reuse import (
@@ -102,6 +102,13 @@ class MemoryStore:
                 " WHERE reuse_updated_at IS NULL OR reuse_updated_at = ''"
             )
             ensure_outbox(self.conn)
+            self.conn.execute(
+                "CREATE TABLE IF NOT EXISTS schema_meta ("
+                "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+            )
+            self.conn.execute(
+                "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '2')"
+            )
 
     # ── 写 ──
     @staticmethod
@@ -382,6 +389,22 @@ class MemoryStore:
                     "DELETE FROM profiles WHERE profile_id = ?", (profile_id,)
                 )
         return snapshot
+
+    def cleanup_events(self, retention_days: int) -> int:
+        """删除早于保留期的全部事件，返回删除条数。"""
+        days = int(retention_days)
+        if days <= 0:
+            return 0
+        cutoff = (datetime.now() - timedelta(days=days)).isoformat()
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT event_id FROM events WHERE created_at < ?", (cutoff,)
+            ).fetchall()
+        deleted = 0
+        for row in rows:
+            if self.delete_event(row[0]):
+                deleted += 1
+        return deleted
 
     def update_record(
         self,

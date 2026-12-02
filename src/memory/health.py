@@ -1,11 +1,10 @@
 """记忆系统健康检测与自动迁移。
 
-覆盖四类对象：
+覆盖三类对象：
 
 - ``~/.purrcat/memory.json``：配置版本 / 废弃字段 / 缺失字段
-- ``experiences.db`` / ``events.db``：结构版本、必需表、FTS 行数一致性
-- Chroma 向量库：三个 collection 是否齐全
-- 图谱与缓冲目录：仅作为状态展示，不影响健康判定
+- ``memory.db``：结构版本、必需表、事件 FTS 行数一致性
+- Chroma 向量库：``events`` collection 是否齐全、向量是否由当前模型生成
 
 启动时由 ``run_startup_check()`` 调用：先只读检测，有问题就自动迁移（改写前
 备份），迁移后仍有未修复问题时只打印日志；也可以调用接口手动查看或触发迁移。
@@ -20,17 +19,11 @@ from typing import Any, Dict, List
 
 from src.memory import config as memory_config
 from src.memory.purrmemo.core.index_version import read_index_version
-from src.utils.config import MEMORY_DIR
 
 MEMORY_SCHEMA_VERSION = 2
 
-_EXPERIENCE_TABLES = (
-    "experiences",
-    "experiences_fts",
-    "experience_events",
-    "index_outbox",
-    "schema_meta",
-)
+_EVENT_TABLES = ("events", "events_fts", "profiles", "index_outbox", "schema_meta")
+_LEGACY_FILES = ("events.db", "experiences.db", "graph.pkl")
 
 
 # ==========================================
@@ -43,12 +36,8 @@ def _default_paths() -> Dict[str, Any]:
 
     return {
         "memory_json": MEMORY_CONFIG_PATH,
-        "experiences_db": memory_config.EXPERIENCES_DB_PATH,
-        "events_db": memory_config.EVENTDB_PATH,
-        "events_table": memory_config.EVENTDB_TABLE_NAME,
+        "memory_db": memory_config.MEMORY_DB_PATH,
         "chroma_dir": memory_config.CHROMADB_PERSIST_DIRECTORY,
-        "graph": memory_config.GRAPHDB_PATH,
-        "buffer": os.path.join(MEMORY_DIR, "buffer"),
     }
 
 
@@ -99,14 +88,15 @@ def _schema_version(conn: sqlite3.Connection) -> int | None:
 # ==========================================
 
 
-def _inspect_experiences(path: str) -> Dict[str, Any]:
+def _inspect_memory_db(path: str) -> Dict[str, Any]:
     info = {
         "path": path,
         "exists": os.path.exists(path),
         "schema_version": None,
         "missing_tables": [],
-        "rows": 0,
-        "fts_rows": 0,
+        "events": 0,
+        "fts_events": 0,
+        "profiles": 0,
         "fts_in_sync": True,
     }
     if not info["exists"]:
@@ -114,43 +104,15 @@ def _inspect_experiences(path: str) -> Dict[str, Any]:
     conn = _open_ro(path)
     try:
         tables = _tables(conn)
-        info["missing_tables"] = [t for t in _EXPERIENCE_TABLES if t not in tables]
+        info["missing_tables"] = [t for t in _EVENT_TABLES if t not in tables]
         info["schema_version"] = _schema_version(conn)
-        if "experiences" in tables:
-            info["rows"] = _count(conn, "experiences")
-        if "experiences_fts" in tables:
-            info["fts_rows"] = _count(conn, "experiences_fts")
-        info["fts_in_sync"] = info["rows"] == info["fts_rows"]
-    except sqlite3.Error as e:
-        info["error"] = str(e)
-    finally:
-        conn.close()
-    return info
-
-
-def _inspect_events(path: str, table: str) -> Dict[str, Any]:
-    info = {
-        "path": path,
-        "exists": os.path.exists(path),
-        "schema_version": None,
-        "missing_tables": [],
-        "rows": 0,
-        "fts_rows": 0,
-        "fts_in_sync": True,
-    }
-    if not info["exists"]:
-        return info
-    expected = (table, f"{table}_fts", "index_outbox", "schema_meta")
-    conn = _open_ro(path)
-    try:
-        tables = _tables(conn)
-        info["missing_tables"] = [t for t in expected if t not in tables]
-        info["schema_version"] = _schema_version(conn)
-        if table in tables:
-            info["rows"] = _count(conn, table)
-        if f"{table}_fts" in tables:
-            info["fts_rows"] = _count(conn, f"{table}_fts")
-        info["fts_in_sync"] = info["rows"] == info["fts_rows"]
+        if "events" in tables:
+            info["events"] = _count(conn, "events")
+        if "events_fts" in tables:
+            info["fts_events"] = _count(conn, "events_fts")
+        if "profiles" in tables:
+            info["profiles"] = _count(conn, "profiles")
+        info["fts_in_sync"] = info["events"] == info["fts_events"]
     except sqlite3.Error as e:
         info["error"] = str(e)
     finally:
@@ -169,11 +131,7 @@ def _inspect_chroma(directory: str) -> Dict[str, Any]:
     }
     if not info["exists"]:
         return info
-    expected = [
-        memory_config.CHROMADB_EVENTS_COLLECTION_NAME,
-        memory_config.CHROMADB_COLLECTION_NAME,
-        memory_config.CHROMADB_GRAPH_COLLECTION_NAME,
-    ]
+    expected = [memory_config.CHROMADB_EVENTS_COLLECTION_NAME]
     conn = _open_ro(path)
     try:
         info["collections"] = [
@@ -202,25 +160,22 @@ def _inspect_memory_config(path: str) -> Dict[str, Any]:
     return inspect_config(spec)
 
 
-def _buffer_stats(directory: str) -> Dict[str, int]:
-    stats = {}
-    for name in ("pending", "archived", "error"):
-        folder = os.path.join(directory, name)
-        try:
-            stats[name] = len(os.listdir(folder))
-        except OSError:
-            stats[name] = 0
-    return stats
+def _legacy_files(path: str) -> List[str]:
+    directory = os.path.dirname(path)
+    return [
+        name for name in _LEGACY_FILES if os.path.exists(os.path.join(directory, name))
+    ]
 
 
 def inspect_memory(paths: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """只读检测记忆系统；返回各文件状态与问题清单。"""
     p = _paths(paths)
     config = _inspect_memory_config(p["memory_json"])
-    experiences = _inspect_experiences(p["experiences_db"])
-    events = _inspect_events(p["events_db"], p["events_table"])
+    database = _inspect_memory_db(p["memory_db"])
     chroma = _inspect_chroma(p["chroma_dir"])
-    index_version = read_index_version(p["chroma_dir"])
+    index_version = read_index_version(
+        p["chroma_dir"], memory_config.CHROMADB_EVENTS_COLLECTION_NAME
+    )
 
     issues: List[Dict[str, Any]] = []
 
@@ -237,61 +192,32 @@ def inspect_memory(paths: Dict[str, Any] | None = None) -> Dict[str, Any]:
             config["path"],
         )
 
-    if experiences["exists"]:
-        if experiences.get("error"):
+    if database["exists"]:
+        if database.get("error"):
             add(
-                "experiences_db_unreadable",
-                f"experiences.db 无法读取：{experiences['error']}",
-                experiences["path"],
+                "memory_db_unreadable",
+                f"memory.db 无法读取：{database['error']}",
+                database["path"],
                 "error",
             )
         else:
-            if experiences["missing_tables"]:
+            if database["missing_tables"]:
                 add(
-                    "experiences_schema_incomplete",
-                    "experiences.db 缺少表："
-                    + ", ".join(experiences["missing_tables"]),
-                    experiences["path"],
+                    "memory_db_schema_incomplete",
+                    "memory.db 缺少表：" + ", ".join(database["missing_tables"]),
+                    database["path"],
                 )
-            if (experiences["schema_version"] or 0) < MEMORY_SCHEMA_VERSION:
+            if (database["schema_version"] or 0) < MEMORY_SCHEMA_VERSION:
                 add(
-                    "experiences_schema_outdated",
-                    f"experiences.db 结构版本 {experiences['schema_version']}，需升级到 {MEMORY_SCHEMA_VERSION}",
-                    experiences["path"],
+                    "memory_db_schema_outdated",
+                    f"memory.db 结构版本 {database['schema_version']}，需升级到 {MEMORY_SCHEMA_VERSION}",
+                    database["path"],
                 )
-            if not experiences["fts_in_sync"]:
+            if not database["fts_in_sync"]:
                 add(
-                    "experiences_fts_out_of_sync",
-                    f"经验全文索引与主表行数不一致（{experiences['fts_rows']}/{experiences['rows']}），需重建",
-                    experiences["path"],
-                )
-
-    if events["exists"]:
-        if events.get("error"):
-            add(
-                "events_db_unreadable",
-                f"events.db 无法读取：{events['error']}",
-                events["path"],
-                "error",
-            )
-        else:
-            if events["missing_tables"]:
-                add(
-                    "events_schema_incomplete",
-                    "events.db 缺少表：" + ", ".join(events["missing_tables"]),
-                    events["path"],
-                )
-            if (events["schema_version"] or 0) < MEMORY_SCHEMA_VERSION:
-                add(
-                    "events_schema_outdated",
-                    f"events.db 结构版本 {events['schema_version']}，需升级到 {MEMORY_SCHEMA_VERSION}",
-                    events["path"],
-                )
-            if not events["fts_in_sync"]:
-                add(
-                    "events_fts_out_of_sync",
-                    f"事件全文索引与主表行数不一致（{events['fts_rows']}/{events['rows']}），需重建",
-                    events["path"],
+                    "memory_fts_out_of_sync",
+                    f"事件全文索引与主表行数不一致（{database['fts_events']}/{database['events']}），需重建",
+                    database["path"],
                 )
 
     if chroma["exists"] and chroma["readable"] and chroma["missing"]:
@@ -313,15 +239,13 @@ def inspect_memory(paths: Dict[str, Any] | None = None) -> Dict[str, Any]:
     return {
         "version": config["version"],
         "latest_version": config["latest"],
-        "schema_version": experiences["schema_version"],
+        "schema_version": database["schema_version"],
         "latest_schema_version": MEMORY_SCHEMA_VERSION,
         "config": config,
-        "experiences_db": experiences,
-        "events_db": events,
+        "memory_db": database,
         "chroma": chroma,
         "index_version": index_version,
-        "graph": {"path": p["graph"], "exists": os.path.exists(p["graph"])},
-        "buffer": _buffer_stats(p["buffer"]),
+        "legacy_files": _legacy_files(p["memory_db"]),
         "issues": issues,
         "ok": not issues,
     }
@@ -365,92 +289,35 @@ def _rebuild_fts(
     return len(rows)
 
 
-def _ensure_experiences_db(path: str) -> Dict[str, Any]:
-    from src.memory.purrmemo.core.storage.experience_engine import (
-        _EVENTS_DDL,
-        _FTS_DDL,
-        _META_DDL,
-        _TABLE_DDL,
-    )
-    from src.memory.purrmemo.core.storage.outbox import ensure_outbox
+def _ensure_memory_db(path: str) -> Dict[str, Any]:
+    from src.memory.store import MemoryStore
 
-    conn = sqlite3.connect(path, check_same_thread=False)
+    store = MemoryStore(db_path=path)
     try:
-        with conn:
-            conn.execute(_TABLE_DDL)
-            conn.execute(_FTS_DDL)
-            conn.execute(_EVENTS_DDL)
-            conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_experience_events_exp"
-                " ON experience_events (exp_id)"
+        with store.conn:
+            rebuilt = _rebuild_fts(
+                store.conn, "events", "events_fts", "event_id", "tokens"
             )
-            conn.execute(_META_DDL)
-            ensure_outbox(conn)
-            columns = {row[1] for row in conn.execute("PRAGMA table_info(experiences)")}
-            if "kind" in columns:
-                conn.execute("ALTER TABLE experiences DROP COLUMN kind")
-            conn.execute(
+            store.conn.execute(
                 "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '2')"
             )
-        rebuilt = _rebuild_fts(
-            conn, "experiences", "experiences_fts", "exp_id", "tokens"
-        )
         return {"schema_version": MEMORY_SCHEMA_VERSION, "rebuilt_fts": rebuilt}
     finally:
-        conn.close()
-
-
-def _ensure_events_db(path: str, table: str) -> Dict[str, Any]:
-    from src.memory.purrmemo.core.storage.outbox import ensure_outbox
-
-    conn = sqlite3.connect(path, check_same_thread=False)
-    try:
-        with conn:
-            conn.execute(
-                f"""
-                CREATE TABLE IF NOT EXISTS {table} (
-                    event_id TEXT PRIMARY KEY,
-                    content TEXT NOT NULL,
-                    timestamp TEXT NOT NULL,
-                    source TEXT
-                )
-                """
-            )
-            conn.execute(
-                f"CREATE INDEX IF NOT EXISTS idx_{table}_timestamp ON {table} (timestamp)"
-            )
-            conn.execute(
-                f"""
-                CREATE VIRTUAL TABLE IF NOT EXISTS {table}_fts USING fts5(
-                    event_id UNINDEXED,
-                    content
-                )
-                """
-            )
-            conn.execute(
-                "CREATE TABLE IF NOT EXISTS schema_meta ("
-                "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-            )
-            ensure_outbox(conn)
-            conn.execute(
-                "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '2')"
-            )
-        rebuilt = _rebuild_fts(conn, table, f"{table}_fts", "event_id", "content")
-        return {"schema_version": MEMORY_SCHEMA_VERSION, "rebuilt_fts": rebuilt}
-    finally:
-        conn.close()
+        store.close()
 
 
 def _ensure_chroma_collections(directory: str) -> Dict[str, Any]:
-    from src.memory.purrmemo.core.storage.vector_engine import VectorEngine
+    from chromadb import PersistentClient
+    from chromadb.config import Settings
 
-    engine = VectorEngine(persist_directory=directory)
-    names = [
-        engine.collection.name,
-        engine.events_collection.name,
-        engine.graph_collection.name,
-    ]
-    return {"collections": names}
+    client = PersistentClient(
+        path=directory, settings=Settings(anonymized_telemetry=False)
+    )
+    collection = client.get_or_create_collection(
+        name=memory_config.CHROMADB_EVENTS_COLLECTION_NAME,
+        metadata={"hnsw:space": "cosine"},
+    )
+    return {"collections": [collection.name]}
 
 
 def migrate_memory(
@@ -461,8 +328,7 @@ def migrate_memory(
     result: Dict[str, Any] = {
         "dry_run": dry_run,
         "config": None,
-        "experiences_db": None,
-        "events_db": None,
+        "memory_db": None,
         "vector": None,
         "errors": [],
     }
@@ -493,17 +359,11 @@ def migrate_memory(
         result["errors"].append(f"配置迁移失败: {e}")
 
     # 2. SQLite 结构（仅处理已存在的库，不主动为新用户建库）
-    if os.path.exists(p["experiences_db"]):
+    if os.path.exists(p["memory_db"]):
         try:
-            result["experiences_db"] = _ensure_experiences_db(p["experiences_db"])
+            result["memory_db"] = _ensure_memory_db(p["memory_db"])
         except Exception as e:
-            result["errors"].append(f"经验库迁移失败: {e}")
-
-    if os.path.exists(p["events_db"]):
-        try:
-            result["events_db"] = _ensure_events_db(p["events_db"], p["events_table"])
-        except Exception as e:
-            result["errors"].append(f"事件库迁移失败: {e}")
+            result["errors"].append(f"记忆库迁移失败: {e}")
 
     # 3. 向量库 collection（仅当向量库文件已存在）
     if os.path.exists(os.path.join(p["chroma_dir"], "chroma.sqlite3")):

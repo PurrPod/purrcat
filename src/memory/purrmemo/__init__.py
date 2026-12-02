@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""
-PurrMemo 记忆管理系统核心模块
-"""
-
-from .client import get_memory_client
+"""PurrMemo 事件检索底层模块。"""
 
 __version__ = "1.0.0"
-__all__ = ["get_memory_client"]

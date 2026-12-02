@@ -9,20 +9,19 @@ def build_sub_system_prompt(
     *,
     rules_dir: str | None = None,
     soul_path: str | None = None,
-    memory_path: str | None = None,
+    memory_text: str = "",
 ) -> str:
-    """按固定顺序拼装子代理系统提示词：规则 → 灵魂 → 长期记忆。"""
+    """按固定顺序拼装子代理系统提示词：规则 → 灵魂 → 用户画像。"""
     from src.utils.config import (
-        AGENT_CORE_DIR,
         SOUL_MD_PATH,
         SYSTEM_RULES_DIR,
     )
 
     rules_dir = rules_dir or SYSTEM_RULES_DIR
     soul_path = soul_path or SOUL_MD_PATH
-    memory_path = memory_path or os.path.join(AGENT_CORE_DIR, "MEMORY.md")
 
-    soul_md, system_rules, memory_md = "", "", ""
+    soul_md, system_rules = "", ""
+    memory_md = (memory_text or "").strip()
 
     try:
         if os.path.exists(soul_path):
@@ -34,9 +33,6 @@ def build_sub_system_prompt(
                 with open(os.path.join(rules_dir, rf), "r", encoding="utf-8") as f:
                     system_rules += f.read().strip() + "\n\n"
             system_rules = system_rules.strip()
-        if os.path.exists(memory_path):
-            with open(memory_path, "r", encoding="utf-8") as f:
-                memory_md = f.read().strip()
     except Exception as e:
         print(f"[Warn.SubAgent] Prompt 构建发生异常: {e}")
 

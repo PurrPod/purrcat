@@ -576,16 +576,14 @@ curl -X POST 'http://127.0.0.1:8000/api/config/mcp/reload'
 | 字段 | 默认 | 范围 | 说明 |
 | --- | --- | --- | --- |
 | `dreaming_enabled` | `false` | 布尔 | 每日自动 Dreaming |
-| `event_retention_days` | `90` | 0–3650 | 旧版事件保留天数，兼容保留 |
-| `decay_half_life_days` | `90.0` | 1–3650 | 旧版置信度衰减半衰期，兼容保留 |
+| `event_retention_days` | `90` | 0–3650 | 事件保留天数，`0` 表示不自动清理 |
 
 **响应**
 
 ```json
 {
   "dreaming_enabled": false,
-  "event_retention_days": 90,
-  "decay_half_life_days": 90.0
+  "event_retention_days": 90
 }
 ```
 
@@ -612,30 +610,30 @@ curl 'http://127.0.0.1:8000/api/config/memory'
 ```json
 {
   "status": "ok",
-  "config": { "event_retention_days": 90, "decay_half_life_days": 60 }
+  "config": { "event_retention_days": 30, "dreaming_enabled": false }
 }
 ```
 
-非法值返回 `400`：`{ "detail": "decay_half_life_days 必须在 1 到 3650 之间" }`
+非法值返回 `400`：`{ "detail": "event_retention_days 必须在 0 到 3650 之间" }`
 
 **示例**
 
 ```bash
 curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
   -H 'Content-Type: application/json' \
-  -d '{"event_retention_days": 30, "decay_half_life_days": 60}'
+  -d '{"event_retention_days": 30}'
 ```
 
 ---
 
 ## GET `/api/config/memory/stats`
 
-统计当前记忆库规模（SQLite 事实源 + 图谱）。
+统计当前 `memory.db` 的事件与画像数量。
 
 **响应**
 
 ```json
-{ "events": 480, "experiences": 558, "graph_nodes": 42, "graph_edges": 96 }
+{ "events": 480, "profiles": 36 }
 ```
 
 ---
@@ -651,7 +649,7 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
   "status": "ok",
   "retention_days": 90,
   "deleted_events": 0,
-  "synced": { "events": 0, "experiences": 0 }
+  "synced": 0
 }
 ```
 
@@ -659,7 +657,7 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
 
 ## POST `/api/config/memory/reconcile`
 
-对账 SQLite 与向量库：删除孤儿向量、为缺失记录补投任务，随后立即执行一次 outbox。
+对账 `memory.db` 与事件向量库：删除孤儿向量、为缺失事件补投任务，随后立即执行一次 outbox。
 
 **响应**
 
@@ -667,10 +665,9 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
 {
   "status": "ok",
   "reconcile": {
-    "events": { "orphans": 0, "missing": 0 },
-    "experiences": { "orphans": 0, "missing": 0 }
+    "events": { "orphans": 0, "missing": 0 }
   },
-  "synced": { "events": 0, "experiences": 0 }
+  "synced": 0
 }
 ```
 
@@ -678,7 +675,7 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
 
 ## POST `/api/config/memory/reindex`
 
-按当前嵌入模型全量重建向量库：清空并重编码事件、经验、图谱节点，完成后写入模型版本标记。
+按当前嵌入模型全量重建事件向量：清空并重编码事件，完成后写入模型版本标记。
 用于更换嵌入模型后（旧向量与新模型不兼容）的一次性重建；数据量大时会阻塞请求数分钟。
 嵌入模型更新任务运行中、或模型目录不是当前版本时返回 409。
 
@@ -689,8 +686,8 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
   "status": "ok",
   "rebuild": {
     "model": "xenova-multilingual-e5-small-int8-v1",
-    "counts": { "events": 1200, "experiences": 80, "graph_nodes": 300 },
-    "marked_collections": ["events", "experiences", "graph_nodes"],
+    "counts": { "events": 1200 },
+    "marked_collections": ["events"],
     "elapsed_seconds": 42.5
   },
   "health": { "ok": true, "index_version": { "status": "current" } }
@@ -731,7 +728,7 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
 ## POST `/api/config/memory/embedding/update`
 
 更新嵌入模型并重建向量库。任务在后台线程执行：模型不是当前版本时先下载到暂存目录并
-原子替换，再重建事件 / 经验 / 图谱向量；模型已是最新时只重建向量。运行中重复调用
+原子替换，再重建事件向量；模型已是最新时只重建向量。运行中重复调用
 返回 409。
 
 **响应**

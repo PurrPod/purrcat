@@ -32,7 +32,7 @@ hooks:                             # 阶段 → hook 列表（必填、非空）
         parameter_check:               # 检查项列表：任一项匹配即算「用了且满足条件」
           - action: "add"              # 一项内多个键需同时满足（精确相等）
         successed_prompt: "记忆已更新。"
-        failed_prompt: "结束前请先用 Memo 记录本轮经验。"
+        failed_prompt: "结束前请先用 Memo 记录本轮事件。"
 ```
 
 ## 顶层字段

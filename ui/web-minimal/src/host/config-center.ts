@@ -2489,7 +2489,7 @@ import { HOST } from './state.js';
       .then(function (r) { return r.json(); })
       .then(function (d) {
         values.events.textContent = String(d.events);
-        values.profiles.textContent = String(d.profiles != null ? d.profiles : d.experiences);
+        values.profiles.textContent = String(d.profiles);
       })
       .catch(function () {
         ['events', 'profiles'].forEach(function (k) { values[k].textContent = '—'; });
@@ -2530,7 +2530,7 @@ import { HOST } from './state.js';
     function watchUpdate(btn: HTMLButtonElement, tip: HTMLElement, modelName: string) {
       btn.disabled = true;
       btn.textContent = '更新中…';
-      tip.textContent = '更新正在后台进行：先下载并替换嵌入模型，再重建事件 / 经验 / 图谱向量。' +
+      tip.textContent = '更新正在后台进行：先下载并替换嵌入模型，再重建事件向量。' +
         '期间请不要退出应用；若中途退出，重新进入后可再次点击更新继续。';
       updateTimer = window.setInterval(function () {
         if (!btn.isConnected) {
@@ -2549,8 +2549,7 @@ import { HOST } from './state.js';
             if (u.state === 'done') {
               values.vector_model.textContent = modelName + '（一致）';
               const counts = (u.report && u.report.counts) || {};
-              btn.textContent = '已更新（事件 ' + (counts.events || 0) + ' / 经验 ' +
-                (counts.experiences || 0) + ' / 节点 ' + (counts.graph_nodes || 0) + '）';
+              btn.textContent = '已更新（事件 ' + (counts.events || 0) + '）';
               btn.disabled = true;
               if (tip.parentNode) tip.parentNode.removeChild(tip);
             } else if (u.state === 'error') {
@@ -2625,13 +2624,13 @@ import { HOST } from './state.js';
               : '嵌入模型缺失';
         const tip = addTip(
           (update.interrupted ? '上次更新未完成。' : '') +
-          '更新会下载 ' + modelName + ' 并重建事件 / 经验 / 图谱三组向量，期间向量检索短暂不可用。'
+          '更新会下载 ' + modelName + ' 并重建事件向量，期间向量检索短暂不可用。'
         );
         const btn = addAction(update.interrupted ? '重试更新嵌入模型' : '更新嵌入模型并重建');
         btn.addEventListener('click', function () {
           openActionModal({
             title: '更新嵌入模型并重建向量库',
-            desc: '将下载并替换嵌入模型，再重建事件 / 经验 / 图谱向量；期间请不要退出应用。',
+            desc: '将下载并替换嵌入模型，再重建事件向量；期间请不要退出应用。',
             action: '开始更新',
             run: function (setText) {
               setText('正在启动更新…');
@@ -2670,7 +2669,7 @@ import { HOST } from './state.js';
 
       const tip = addTip(
         '向量库由旧嵌入模型生成，与当前 ' + v.model_name +
-        ' 不在同一语义空间，检索结果不可用。重建会清空事件 / 经验 / 图谱三组向量并按当前模型重新计算，期间向量检索短暂不可用。'
+        ' 不在同一语义空间，检索结果不可用。重建会清空事件向量并按当前模型重新计算，期间向量检索短暂不可用。'
       );
       const btn = addAction('重建向量库');
       btn.addEventListener('click', function () {

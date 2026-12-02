@@ -60,8 +60,7 @@
 
 ### 2.5 旧轮询下线
 
-- `PurrMemoClient` 不再启动 `MemoryAgent`，pending 目录的五秒扫描停止。
-- 旧 `MemoryAgent` 类与既有测试保留，用于兼容，但不再由客户端自动启动。
+- 旧 `PurrMemoClient` / `MemoryAgent` 已随经验库链路整体删除，pending 目录与五秒扫描不再存在。
 
 ## 3. 验收
 
@@ -70,7 +69,7 @@
 - AC-3：管理员只拿到受限的 FileSystem 与 Memo schema。
 - AC-4：管理员可通过 Memo 更新画像，保留 id 与 created_at，remark 为 `dreaming 整理`。
 - AC-5：无画像时不调用模型，仍记录 last_dreaming_at。
-- AC-6：`PurrMemoClient(auto_start=True)` 不再启动后台扫描线程。
+- AC-6：旧 `PurrMemoClient` 与 pending 轮询已被删除，Dreaming 不依赖后台扫描线程。
 - AC-7：取消后不再执行后续工具调用，摘要为 `Dreaming 已取消`。
 - AC-8：取消事件已置位时，管理员不调用模型直接返回。
 - AC-9：`remark` 只出现在 Dreaming 的 Memo schema；画像 add/update 会把它写入备注。

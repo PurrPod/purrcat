@@ -40,10 +40,6 @@ def test_model_config_covers_main_task_and_vision():
     assert "vision" not in config["vision"]["openai:deepseek-flash"]
 
 
-def test_text_templates_are_valid_json():
-    assert initial_templates.MEMORY_MD_TEMPLATE.startswith("当前阶段")
-
-
 def test_generate_all_configs_is_idempotent(tmp_path, monkeypatch):
     root = tmp_path / "purrcat"
     core = root / "core"
@@ -61,7 +57,6 @@ def test_generate_all_configs_is_idempotent(tmp_path, monkeypatch):
 
     initial._generate_all_configs()
     assert (root / "model.json").exists()
-    assert (core / "MEMORY.md").exists()
     assert (core / "SOUL.md").exists()
 
     (root / "model.json").write_text('{"custom": true}', encoding="utf-8")

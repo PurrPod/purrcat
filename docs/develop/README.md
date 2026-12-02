@@ -18,7 +18,7 @@
 | `src/model/` | 模型门面、Key 分配、并发、用量追踪 |
 | `src/tool/` | Bash / FileSystem / BrainStorm / Task / Search / Fetch / Memo / Request / CallMCP / KernelUpgrade |
 | `src/harness/` | DAG 引擎与节点扩展 |
-| `src/memory/` | PurrMemo（`purrmemo/core/storage/*_engine.py`） |
+| `src/memory/` | 事件与画像记忆（`memory.db` + Chroma `events` 向量） |
 | `src/sensor/` + `src/server/acp/` | Sensor 生命周期、ACP 协议 |
 | `src/server/api/` | 全部 HTTP/WS 路由与插件运行时 |
 | `src/evolve/` | 进化工厂（skill/mcp/sensor/agentloop/graph/ui_plugin） |

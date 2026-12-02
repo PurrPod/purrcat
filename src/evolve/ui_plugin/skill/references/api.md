@@ -44,7 +44,7 @@
 | 任务 | `/api/tasks` | 后台任务生命周期 | `POST /api/tasks/run`、`GET /api/tasks`、`GET /api/tasks/{id}/state`、`GET /api/tasks/{id}/log` |
 | Worker | `/api/workers` | 可派发单元（graph 与 `enable: worker` 的 agentloop） | `GET /api/workers` |
 | 工具 | `/api/tools` | Skill / MCP / 市场安装与卸载 | `GET /api/tools/skills`、`GET /api/tools/mcp`、`POST /api/tools/market/.../install` |
-| 记忆 | `/api/memory` | 事件、画像、梦境、经验、图谱、搜索 | `GET /api/memory/search`、`GET /api/memory/events` |
+| 记忆 | `/api/memory` | 事件、画像、梦境、搜索 | `GET /api/memory/search`、`GET /api/memory/events` |
 | 文件系统 | `/api/filesystem` | 目录树、读写、预览、历史、diff | `GET /api/filesystem/roots`、`GET /api/filesystem/list`、`GET /api/filesystem/read` |
 | Graph | `/api/graphs` | 图列表 / 详情 / 节点 / 保存 | `GET /api/graphs`、`GET /api/graphs/{name}` |
 | 范式（AgentLoop） | `/api/paradigms` | 列表 / 读取 / 保存 / 删除 / 重置 | `GET /api/paradigms`、`GET /api/paradigms/{name}` |

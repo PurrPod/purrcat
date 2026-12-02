@@ -139,16 +139,14 @@ def _set_phase(phase: str, log=print) -> None:
 
 
 def _release_runtime_embedder(log=print) -> None:
-    """清空编码器缓存与常驻检索实例，避免继续使用旧权重。"""
+    """清空编码器缓存与常驻向量引擎，避免继续使用旧权重。"""
     from src.utils.local_embedding import reset_embedder_cache
 
     reset_embedder_cache()
     try:
-        from src.memory.purrmemo.client import get_memory_client
+        from src.memory.purrmemo.core.storage.vector_engine import VectorEngine
 
-        vector_engine = getattr(get_memory_client().search_tool, "vector_engine", None)
-        if vector_engine is not None:
-            vector_engine.reset_embedding_model()
+        VectorEngine().reset_embedding_model()
     except Exception as e:
         log(f"    ! 释放常驻编码器失败（将按需重新加载）: {e}")
 

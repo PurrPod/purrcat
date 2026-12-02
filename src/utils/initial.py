@@ -26,7 +26,6 @@ from src.utils.config import (
 )
 from src.utils.initial_templates import (
     DEFAULT_PARADIGM_YAML,
-    MEMORY_MD_TEMPLATE,
     SOUL_MD_TEMPLATE,
 )
 
@@ -94,8 +93,6 @@ def _generate_all_configs():
     deploy_acp_relay()
 
     # core/ 目录文件
-    if not os.path.exists(os.path.join(AGENT_CORE_DIR, "MEMORY.md")):
-        write_text(os.path.join(AGENT_CORE_DIR, "MEMORY.md"), MEMORY_MD_TEMPLATE)
     if not os.path.exists(SOUL_MD_PATH):
         write_text(SOUL_MD_PATH, SOUL_MD_TEMPLATE)
 

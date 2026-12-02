@@ -204,24 +204,14 @@ def api_update_memory_config(config: Dict[str, Any]):
     return {"status": "ok", "config": normalized}
 
 
-_experience_engine = None
-
-
-def _memory_runtime():
-    """取得当前进程的记忆引擎；向量库不可用时降级为 None。"""
-    global _experience_engine
-
-    from src.memory.purrmemo.core.storage.event_engine import EventEngine
-    from src.memory.purrmemo.core.storage.experience_engine import ExperienceEngine
-    from src.memory.purrmemo.core.storage.vector_engine import VectorEngine
-
-    if _experience_engine is None:
-        _experience_engine = ExperienceEngine()
+def _vector_engine_or_none():
+    """取得当前进程的向量引擎；不可用时降级为 None。"""
     try:
-        vector_engine = VectorEngine()
+        from src.memory.purrmemo.core.storage.vector_engine import VectorEngine
+
+        return VectorEngine()
     except Exception:
-        vector_engine = None
-    return EventEngine(), _experience_engine, vector_engine
+        return None
 
 
 @router.get("/memory/stats")
@@ -229,19 +219,15 @@ def api_get_memory_stats():
     from src.memory import get_store
 
     store = get_store()
-    profiles = store.count_profiles()
     return {
         "events": store.count_events(),
-        "profiles": profiles,
-        "experiences": profiles,
-        "graph_nodes": 0,
-        "graph_edges": 0,
+        "profiles": store.count_profiles(),
     }
 
 
 @router.get("/memory/health")
 def api_get_memory_health():
-    """记忆系统结构与版本检测（配置 / SQLite / 向量库 / 图谱）。"""
+    """记忆系统结构与版本检测（配置 / SQLite / 向量库）。"""
     from src.memory.health import inspect_memory
 
     return inspect_memory()
@@ -263,17 +249,14 @@ def api_migrate_memory():
 @router.post("/memory/cleanup")
 def api_cleanup_memory_events():
     """按配置的保留天数清理过期事件，并立即同步向量索引。"""
-    from src.memory.purrmemo.core.index_worker import process_outbox_once
+    from src.memory import get_store
+    from src.memory.purrmemo.core.index_worker import process_event_outbox
     from src.memory.settings import get_memory_settings
 
     retention_days = get_memory_settings()["event_retention_days"]
-    event_engine, experience_engine, vector_engine = _memory_runtime()
-    deleted = (
-        event_engine.cleanup_old_events(days_threshold=retention_days)
-        if retention_days > 0
-        else 0
-    )
-    synced = process_outbox_once(event_engine, experience_engine, vector_engine)
+    store = get_store()
+    deleted = store.cleanup_events(retention_days) if retention_days > 0 else 0
+    synced = process_event_outbox(store, _vector_engine_or_none())
     return {
         "status": "ok",
         "retention_days": retention_days,
@@ -285,20 +268,22 @@ def api_cleanup_memory_events():
 @router.post("/memory/reconcile")
 def api_reconcile_memory_index():
     """对账 SQLite 与向量库：删除孤儿向量、补齐缺失向量。"""
+    from src.memory import get_store
     from src.memory.purrmemo.core.index_worker import (
-        process_outbox_once,
+        process_event_outbox,
         reconcile,
     )
 
-    event_engine, experience_engine, vector_engine = _memory_runtime()
-    report = reconcile(event_engine, experience_engine, vector_engine)
-    synced = process_outbox_once(event_engine, experience_engine, vector_engine)
+    store = get_store()
+    vector_engine = _vector_engine_or_none()
+    report = reconcile(store, vector_engine)
+    synced = process_event_outbox(store, vector_engine)
     return {"status": "ok", "reconcile": report, "synced": synced}
 
 
 @router.post("/memory/reindex")
 def api_reindex_memory():
-    """按当前嵌入模型全量重建事件 / 经验 / 图谱向量。"""
+    """按当前嵌入模型全量重建事件向量。"""
     from src.memory.embedding_update import embedding_model_state, update_status
     from src.memory.health import inspect_memory
     from src.memory.reindex import rebuild_vector_index

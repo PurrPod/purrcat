@@ -89,7 +89,7 @@ hooks:
 | --- | --- | --- |
 | `skill_info` | `skills`、`type`、`failed_prompt` | 拼装指定技能的知识；`type: info`（默认）只给名称与描述，`type: full` 注入整份 SKILL.md；缺失时给 `failed_prompt` |
 | `mcp_info` | `mcp_servers`、`type`、`failed_prompt` | 拼装指定 MCP 服务器的工具知识；`type: info`（默认）只给工具名，`type: full` 额外给描述与参数 schema；缺失时给 `failed_prompt` |
-| `search` | `query`、`route`、`limit`、`min_score` | 调 Search 工具检索并注入结果；`route` ∈ `skill` / `mcp` / `memory` / `local`（技能+MCP）/ `web` / `all`（并行搜 `local` 与 `memory` 后合并），默认 `local`；`limit` 为每条路由返回条数（默认 5，范围 1–15）；`min_score` 为置信度阈值（默认 0.30，范围 0–1，对全部路由生效；`memory` 会依次过滤事件向量相似度、经验向量相似度与图谱节点相似度） |
+| `search` | `query`、`route`、`limit`、`min_score` | 调 Search 工具检索并注入结果；`route` ∈ `skill` / `mcp` / `memory` / `local`（技能+MCP）/ `web` / `all`（并行搜 `local` 与 `memory` 后合并），默认 `local`；`limit` 为每条路由返回条数（默认 5，范围 1–15）；`min_score` 为置信度阈值（默认 0.30，范围 0–1，对全部路由生效；`memory` 会按事件向量相似度过滤） |
 
 ### 4.3 检查/反馈类
 
@@ -147,7 +147,7 @@ on_input_received:
 | --- | --- |
 | `@RULES` | 系统规则 |
 | `@SOUL` | 人格/灵魂设定 |
-| `@MEMORY` | 记忆 |
+| `@MEMORY` | 用户画像（`memory.db` 的 profiles） |
 | `@MEMO` / `@MEMOn` | 最近 n 条短期记忆与事件（优先 memo.json 的 `short_term` / `event`，缓存无事件时回退事件库），默认 5，最多 30 |
 | `@SYS` | 系统提示 |
 | `@USERQUERY` | 本轮用户输入 |

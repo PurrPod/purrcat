@@ -1,8 +1,6 @@
-import os
 import traceback
-from fastapi import APIRouter, HTTPException, Body
 
-from src.utils.config import AGENT_CORE_DIR
+from fastapi import APIRouter, HTTPException, Body
 
 router = APIRouter(prefix="/api/memory", tags=["Memory System"])
 
@@ -123,28 +121,6 @@ def _update_record(record_id: str, payload: dict):
     return {"status": "success", "item": record}
 
 
-@router.get("/experiences")
-def get_experiences():
-    try:
-        from src.memory import get_recent_experiences
-
-        return get_recent_experiences(limit=30)
-    except Exception:
-        traceback.print_exc()
-        return []
-
-
-@router.get("/graph")
-def get_graph():
-    try:
-        from src.memory import get_memory_graph
-
-        return get_memory_graph()
-    except Exception:
-        traceback.print_exc()
-        return {"nodes": [], "edges": []}
-
-
 @router.get("/search")
 def search(q: str = "", mode: str = "hybrid"):
     if not q:
@@ -157,15 +133,15 @@ def search(q: str = "", mode: str = "hybrid"):
         return {"result": f"搜索失败: {e}"}
 
 
-@router.delete("/experiences/{exp_id}")
-def delete_experience(exp_id: str):
+@router.delete("/profiles/{profile_id}")
+def delete_profile(profile_id: str):
     """删除用户画像记录（SQLite 硬删）"""
     try:
         from src.memory import delete_record
 
-        if delete_record(exp_id):
-            return {"status": "success", "message": "记录已删除"}
-        raise HTTPException(status_code=404, detail="记录不存在")
+        if delete_record(profile_id):
+            return {"status": "success", "message": "画像已删除"}
+        raise HTTPException(status_code=404, detail="画像不存在")
     except HTTPException:
         raise
     except Exception as e:
@@ -187,61 +163,3 @@ def delete_event(event_id: str):
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.delete("/graph/relation")
-def delete_relation(source_node_id: str, target_node_id: str):
-    """物理删除图谱关系边"""
-    try:
-        from src.memory.purrmemo.core.storage.graph_engine import GraphEngine
-
-        engine = GraphEngine()
-        if engine.delete_relation(source_node_id, target_node_id):
-            return {"status": "success", "message": "关系边已删除"}
-        raise HTTPException(status_code=404, detail="未找到该关系边")
-    except HTTPException:
-        raise
-    except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-# ==========================================
-# 🌟 修改后：基于 AGENT_CORE_DIR 的 MEMORY.md 读写 API
-# ==========================================
-
-
-@router.get("/markdown")
-def get_memory_markdown_api():
-    """读取 .purrcat/core/MEMORY.md 文件内容"""
-    try:
-        # 🌟 路径切换为 AGENT_CORE_DIR
-        file_path = os.path.join(AGENT_CORE_DIR, "MEMORY.md")
-        if not os.path.exists(file_path):
-            return {"content": ""}
-
-        with open(file_path, "r", encoding="utf-8") as f:
-            return {"content": f.read()}
-    except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"读取 MEMORY.md 失败: {str(e)}")
-
-
-@router.put("/markdown")
-def update_memory_markdown_api(payload: dict = Body(...)):
-    """保存并覆盖写入 .purrcat/core/MEMORY.md 文件"""
-    try:
-        content = payload.get("content", "")
-        # 🌟 路径切换为 AGENT_CORE_DIR
-        file_path = os.path.join(AGENT_CORE_DIR, "MEMORY.md")
-
-        # 确保父级目录 .purrcat/core 存在
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-
-        with open(file_path, "w", encoding="utf-8") as f:
-            f.write(content)
-
-        return {"status": "success", "message": "MEMORY.md 已成功落盘保存"}
-    except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"保存 MEMORY.md 失败: {str(e)}")

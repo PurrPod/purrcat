@@ -107,12 +107,6 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | PUT | `/api/memory/dreaming` | `{...}` |
 | POST | `/api/memory/dreaming/run` | — |
 | POST | `/api/memory/dreaming/cancel` | — |
-| GET | `/api/memory/experiences` | — |
-| DELETE | `/api/memory/experiences/{exp_id}` | `exp_id*` |
-| GET | `/api/memory/graph` | — |
-| DELETE | `/api/memory/graph/relation` | `?source_node_id*`、`?target_node_id*` |
-| GET | `/api/memory/markdown` | — |
-| PUT | `/api/memory/markdown` | `{...}` |
 
 ## 文件系统
 

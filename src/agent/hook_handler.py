@@ -14,7 +14,6 @@ from src.utils.config import (
     AGENT_VM_DIR,
     SYSTEM_RULES_DIR,
     SOUL_MD_PATH,
-    AGENT_CORE_DIR,
     PARADIGMS_DIR,
     get_model_max_token,
 )
@@ -31,13 +30,13 @@ DEFAULT_PARADIGM_PATH = os.path.join(SYSTEM_RULES_DIR, "default.yaml")  # 仅作
 PATH_ALIASES = {
     "@RULES": os.path.join(SYSTEM_RULES_DIR, "RULES.md"),
     "@SOUL": SOUL_MD_PATH,
-    "@MEMORY": os.path.join(AGENT_CORE_DIR, "MEMORY.md"),
 }
 
 
-# 可以在参数里被展开成「内容」的引用符号（@RULES 这类文件符号 + @SYS + @USERQUERY + @PLAN）
+# 可以在参数里被展开成「内容」的引用符号（@RULES/@SOUL 文件符号 + @MEMORY 画像 + @SYS + ...）
 # @MEMO 支持 @MEMO / @MEMO3 形式，注入最近 n 条 short_term（默认 5）。
 CONTENT_ALIASES = tuple(PATH_ALIASES.keys()) + (
+    "@MEMORY",
     "@SYS",
     "@USERQUERY",
     "@PLAN",
@@ -328,12 +327,15 @@ class HookHandler:
         """取 @引用的展开内容（供非 file_operation 的参数直接引用）。
 
         - @USERQUERY：仅带 received_messages 的钩子展开，指代本批 type=user 的消息
-        - @RULES/@SOUL/@MEMORY：读取对应文件内容
+        - @RULES/@SOUL：读取对应文件内容
+        - @MEMORY：读取 memory.db 中按 created_at 升序拼接的用户画像
         - @SYS：现场生成当前系统信息
         - @PLAN：读取当前会话最近一次 BrainStorm 落盘的总计划
 
         取不到内容时返回 None，参数里的原始 @符号保持不变。
         """
+        if alias == "@MEMORY":
+            return self._memory_profiles_text()
         return resolve_ref_content(
             alias,
             kwargs,
@@ -345,6 +347,17 @@ class HookHandler:
             budget_reader=self._get_context_budget,
             memo_reader=lambda count: self._read_memo_ref(count, kwargs.get("agent")),
         )
+
+    @staticmethod
+    def _memory_profiles_text() -> str:
+        """读取用户画像全文；记忆库不可用时返回空串，不阻断提示词构建。"""
+        try:
+            from src.memory import get_store
+
+            return get_store().profiles_text()
+        except Exception as exc:
+            print(f"[Warn] 读取用户画像失败: {exc}")
+            return ""
 
     @staticmethod
     def _get_context_budget(agent) -> str:
@@ -623,10 +636,10 @@ class HookHandler:
                  （all = 并行搜索 local 与 memory 后合并），默认 local
           limit  每条路由返回的条数，默认 5，范围 1–15
           min_score  置信度阈值，默认 0.30，范围 0–1；对 skill / mcp / local / web
-                 以及 memory（事件/经验/图谱三路）均生效
+                 以及 memory（事件检索）均生效
 
         检索结果（含「未找到」与失败原因）统一作为 inject_prompt 注入，
-        以便 Agent 判断有无对应能力或历史经验。
+        以便 Agent 判断有无对应能力或历史事件。
         """
         query = str(params.get("query") or "").strip()
         route = str(params.get("route") or "local").strip().lower()

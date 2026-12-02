@@ -19,7 +19,7 @@
     draft: false,
     draftParadigm: "",
     draftProjectId: "",
-    // 草稿态所属项目（从项目内新建时携带，用于注入 MEMORY.md 路径）
+    // 草稿态所属项目（从项目内新建时携带）
     plugins: []
     // manifest 注解后的插件列表（供设置面板使用）
   };
@@ -3225,7 +3225,7 @@
       return r.json();
     }).then(function(d) {
       values.events.textContent = String(d.events);
-      values.profiles.textContent = String(d.profiles != null ? d.profiles : d.experiences);
+      values.profiles.textContent = String(d.profiles);
     }).catch(function() {
       ["events", "profiles"].forEach(function(k) {
         values[k].textContent = "\u2014";
@@ -3262,7 +3262,7 @@
     function watchUpdate(btn, tip, modelName) {
       btn.disabled = true;
       btn.textContent = "\u66F4\u65B0\u4E2D\u2026";
-      tip.textContent = "\u66F4\u65B0\u6B63\u5728\u540E\u53F0\u8FDB\u884C\uFF1A\u5148\u4E0B\u8F7D\u5E76\u66FF\u6362\u5D4C\u5165\u6A21\u578B\uFF0C\u518D\u91CD\u5EFA\u4E8B\u4EF6 / \u7ECF\u9A8C / \u56FE\u8C31\u5411\u91CF\u3002\u671F\u95F4\u8BF7\u4E0D\u8981\u9000\u51FA\u5E94\u7528\uFF1B\u82E5\u4E2D\u9014\u9000\u51FA\uFF0C\u91CD\u65B0\u8FDB\u5165\u540E\u53EF\u518D\u6B21\u70B9\u51FB\u66F4\u65B0\u7EE7\u7EED\u3002";
+      tip.textContent = "\u66F4\u65B0\u6B63\u5728\u540E\u53F0\u8FDB\u884C\uFF1A\u5148\u4E0B\u8F7D\u5E76\u66FF\u6362\u5D4C\u5165\u6A21\u578B\uFF0C\u518D\u91CD\u5EFA\u4E8B\u4EF6\u5411\u91CF\u3002\u671F\u95F4\u8BF7\u4E0D\u8981\u9000\u51FA\u5E94\u7528\uFF1B\u82E5\u4E2D\u9014\u9000\u51FA\uFF0C\u91CD\u65B0\u8FDB\u5165\u540E\u53EF\u518D\u6B21\u70B9\u51FB\u66F4\u65B0\u7EE7\u7EED\u3002";
       updateTimer = window.setInterval(function() {
         if (!btn.isConnected) {
           stopPolling();
@@ -3280,7 +3280,7 @@
           if (u.state === "done") {
             values.vector_model.textContent = modelName + "\uFF08\u4E00\u81F4\uFF09";
             const counts = u.report && u.report.counts || {};
-            btn.textContent = "\u5DF2\u66F4\u65B0\uFF08\u4E8B\u4EF6 " + (counts.events || 0) + " / \u7ECF\u9A8C " + (counts.experiences || 0) + " / \u8282\u70B9 " + (counts.graph_nodes || 0) + "\uFF09";
+            btn.textContent = "\u5DF2\u66F4\u65B0\uFF08\u4E8B\u4EF6 " + (counts.events || 0) + "\uFF09";
             btn.disabled = true;
             if (tip.parentNode) tip.parentNode.removeChild(tip);
           } else if (u.state === "error") {
@@ -3354,13 +3354,13 @@
       if (model.status !== "current") {
         values.vector_model.textContent = model.status === "outdated" ? "\u5D4C\u5165\u6A21\u578B\u8FC7\u65F6\uFF08\u68C0\u6D4B\u5230\u5176\u5B83\u7248\u672C\uFF09" : model.status === "partial" ? "\u5D4C\u5165\u6A21\u578B\u4E0B\u8F7D\u4E0D\u5B8C\u6574" : "\u5D4C\u5165\u6A21\u578B\u7F3A\u5931";
         const tip2 = addTip(
-          (update.interrupted ? "\u4E0A\u6B21\u66F4\u65B0\u672A\u5B8C\u6210\u3002" : "") + "\u66F4\u65B0\u4F1A\u4E0B\u8F7D " + modelName + " \u5E76\u91CD\u5EFA\u4E8B\u4EF6 / \u7ECF\u9A8C / \u56FE\u8C31\u4E09\u7EC4\u5411\u91CF\uFF0C\u671F\u95F4\u5411\u91CF\u68C0\u7D22\u77ED\u6682\u4E0D\u53EF\u7528\u3002"
+          (update.interrupted ? "\u4E0A\u6B21\u66F4\u65B0\u672A\u5B8C\u6210\u3002" : "") + "\u66F4\u65B0\u4F1A\u4E0B\u8F7D " + modelName + " \u5E76\u91CD\u5EFA\u4E8B\u4EF6\u5411\u91CF\uFF0C\u671F\u95F4\u5411\u91CF\u68C0\u7D22\u77ED\u6682\u4E0D\u53EF\u7528\u3002"
         );
         const btn2 = addAction(update.interrupted ? "\u91CD\u8BD5\u66F4\u65B0\u5D4C\u5165\u6A21\u578B" : "\u66F4\u65B0\u5D4C\u5165\u6A21\u578B\u5E76\u91CD\u5EFA");
         btn2.addEventListener("click", function() {
           openActionModal({
             title: "\u66F4\u65B0\u5D4C\u5165\u6A21\u578B\u5E76\u91CD\u5EFA\u5411\u91CF\u5E93",
-            desc: "\u5C06\u4E0B\u8F7D\u5E76\u66FF\u6362\u5D4C\u5165\u6A21\u578B\uFF0C\u518D\u91CD\u5EFA\u4E8B\u4EF6 / \u7ECF\u9A8C / \u56FE\u8C31\u5411\u91CF\uFF1B\u671F\u95F4\u8BF7\u4E0D\u8981\u9000\u51FA\u5E94\u7528\u3002",
+            desc: "\u5C06\u4E0B\u8F7D\u5E76\u66FF\u6362\u5D4C\u5165\u6A21\u578B\uFF0C\u518D\u91CD\u5EFA\u4E8B\u4EF6\u5411\u91CF\uFF1B\u671F\u95F4\u8BF7\u4E0D\u8981\u9000\u51FA\u5E94\u7528\u3002",
             action: "\u5F00\u59CB\u66F4\u65B0",
             run: function(setText) {
               setText("\u6B63\u5728\u542F\u52A8\u66F4\u65B0\u2026");
@@ -3401,7 +3401,7 @@
       }
       values.vector_model.textContent = "\u9700\u91CD\u5EFA\uFF08\u65E7\u6A21\u578B\uFF1A" + models + "\uFF09";
       const tip = addTip(
-        "\u5411\u91CF\u5E93\u7531\u65E7\u5D4C\u5165\u6A21\u578B\u751F\u6210\uFF0C\u4E0E\u5F53\u524D " + v.model_name + " \u4E0D\u5728\u540C\u4E00\u8BED\u4E49\u7A7A\u95F4\uFF0C\u68C0\u7D22\u7ED3\u679C\u4E0D\u53EF\u7528\u3002\u91CD\u5EFA\u4F1A\u6E05\u7A7A\u4E8B\u4EF6 / \u7ECF\u9A8C / \u56FE\u8C31\u4E09\u7EC4\u5411\u91CF\u5E76\u6309\u5F53\u524D\u6A21\u578B\u91CD\u65B0\u8BA1\u7B97\uFF0C\u671F\u95F4\u5411\u91CF\u68C0\u7D22\u77ED\u6682\u4E0D\u53EF\u7528\u3002"
+        "\u5411\u91CF\u5E93\u7531\u65E7\u5D4C\u5165\u6A21\u578B\u751F\u6210\uFF0C\u4E0E\u5F53\u524D " + v.model_name + " \u4E0D\u5728\u540C\u4E00\u8BED\u4E49\u7A7A\u95F4\uFF0C\u68C0\u7D22\u7ED3\u679C\u4E0D\u53EF\u7528\u3002\u91CD\u5EFA\u4F1A\u6E05\u7A7A\u4E8B\u4EF6\u5411\u91CF\u5E76\u6309\u5F53\u524D\u6A21\u578B\u91CD\u65B0\u8BA1\u7B97\uFF0C\u671F\u95F4\u5411\u91CF\u68C0\u7D22\u77ED\u6682\u4E0D\u53EF\u7528\u3002"
       );
       const btn = addAction("\u91CD\u5EFA\u5411\u91CF\u5E93");
       btn.addEventListener("click", function() {

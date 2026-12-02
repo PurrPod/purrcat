@@ -22,13 +22,13 @@ hooks:
     - injection:
         content: |-
           收到用户输入，
-          任务开始前应当检索记忆探寻以往是否有相关的经验、本地有没有任务需要用到的工具
+          任务开始前应当检索记忆探寻以往是否有相关的事件、本地有没有任务需要用到的工具
           如果涉及复杂场景讲解、展示、数据等，请调用purrcat-genui技能进行可视化展示；
           如果遇到复杂任务，请先提问用户对齐需求后再规划好计划，适当利用worker并行执行；
   on_loop_epoch:
     - injection:
         delay: 5
-        content: "[system regular hint]在执行任务前可使用 Search 工具和 Memo 工具搜索有无对应的能力与历史经验"
+        content: "[system regular hint]在执行任务前可使用 Search 工具和 Memo 工具搜索有无对应的能力与历史事件"
     - injection:
         interval: 10
         content: "当前上下文使用量达到：@BUDGET"
@@ -41,4 +41,4 @@ hooks:
         name: "Memo"
         parameter_check:
           - action: "add"
-        failed_prompt: "检查到本轮对话你未调用 Memo 工具进行记忆总结，最好总结一下，让你的能力随记忆系统的丰富而增强，如无经验更新，可添加短期记忆以免会话切换时失忆。补充（非强制）：添加记忆后可按需整理本次会话调用到的经验，并在必要时及时整理project记忆方便随时任务交接。"
+        failed_prompt: "检查到本轮对话你未调用 Memo 工具进行记忆总结，最好总结一下，让你的能力随记忆系统的丰富而增强，如无事件更新，可添加短期记忆以免会话切换时失忆。补充（非强制）：添加记忆后可按需整理本次会话调用到的能力，并在必要时及时整理project记忆方便随时任务交接。"

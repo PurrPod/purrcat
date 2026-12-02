@@ -1521,14 +1521,12 @@
     if (action === 'add' && a.memo_data && typeof a.memo_data === 'object') {
       var d = a.memo_data, parts = [];
       if (d.short_term) parts.push('【短期记忆】\n' + d.short_term);
-      if (Array.isArray(d.work_exp) && d.work_exp.length) parts.push('【工作经验】\n' + d.work_exp.map(function (x) { return '- ' + x; }).join('\n'));
       if (Array.isArray(d.user_profile) && d.user_profile.length) parts.push('【用户画像】\n' + d.user_profile.map(function (x) { return '- ' + x; }).join('\n'));
       if (Array.isArray(d.events) && d.events.length) {
         parts.push('【事件】\n' + d.events.map(function (e) {
           return '- ' + ((e && e.time ? e.time + ' ' : '') + (e && e.event ? e.event : ''));
         }).join('\n'));
       }
-      if (Array.isArray(d.cognition) && d.cognition.length) parts.push('【认知】\n' + d.cognition.map(function (x) { return '- ' + x; }).join('\n'));
       if (parts.length) return parts.join('\n\n');
     }
     if (action === 'replace' && a.content) return String(a.content);

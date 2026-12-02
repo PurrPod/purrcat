@@ -6,7 +6,6 @@ from types import SimpleNamespace
 
 from src.memory import dreaming
 from src.memory.store import MemoryStore
-from src.memory.purrmemo.client import PurrMemoClient
 
 
 def _response(content=None, calls=None):
@@ -111,13 +110,6 @@ def test_dreaming_filesystem_uses_tool_route(monkeypatch):
 
     assert result == "路由结果"
     assert calls == {"tool": "filesystem", "available": dreaming.MAX_TOOL_RESULT_TOKENS}
-
-
-def test_purrmemo_client_no_longer_starts_pending_worker():
-    client = PurrMemoClient(search_tool=object(), auto_start=True)
-
-    assert client.init() is True
-    assert not hasattr(client, "_daemon_started")
 
 
 def test_dreaming_memo_uses_remark_as_evidence(tmp_path):

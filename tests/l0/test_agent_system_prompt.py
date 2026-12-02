@@ -14,11 +14,10 @@ def _workspace(tmp_path):
     (rules / "b.md").write_text("规则B", encoding="utf-8")
     (rules / "a.md").write_text("规则A", encoding="utf-8")
     (core / "SOUL.md").write_text("灵魂", encoding="utf-8")
-    (core / "MEMORY.md").write_text("长期记忆", encoding="utf-8")
     return {
         "rules_dir": str(rules),
         "soul_path": str(core / "SOUL.md"),
-        "memory_path": str(core / "MEMORY.md"),
+        "memory_text": "长期记忆",
     }
 
 
@@ -39,7 +38,7 @@ def test_missing_material_produces_empty_prompt(tmp_path):
     prompt = build_sub_system_prompt(
         rules_dir=str(tmp_path / "rules"),
         soul_path=str(tmp_path / "soul.md"),
-        memory_path=str(tmp_path / "memory.md"),
+        memory_text="",
     )
 
     assert prompt == ""

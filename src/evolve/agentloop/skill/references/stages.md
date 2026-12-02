@@ -33,7 +33,7 @@
 | `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用`（`@MEMO` / `@MEMO3` 注入最近 n 条短期记忆与事件，默认 5） |
 | `skill_info` | `skills` | 拼装指定技能的知识；`type: info`（默认）只给名称与描述，`type: full` 注入整份 SKILL.md；缺失时给 `failed_prompt` |
 | `mcp_info` | `mcp_servers` | 拼装指定 MCP 服务器的工具知识；`type: info`（默认）只给工具名，`type: full` 额外给描述与参数 schema；缺失时给 `failed_prompt` |
-| `search` | `query` | 调 Search 检索并注入结果，`route` ∈ `skill`/`mcp`/`memory`/`local`/`web`/`all`（并行搜 local 与 memory 后合并）；`limit` 为每条路由返回条数（默认 5，范围 1–15）；`min_score` 为置信度阈值（默认 0.30，范围 0–1，所有路由生效；`memory` 会过滤事件融合分、经验相似度与图谱置信度） |
+| `search` | `query` | 调 Search 检索并注入结果，`route` ∈ `skill`/`mcp`/`memory`/`local`/`web`/`all`（并行搜 local 与 memory 后合并）；`limit` 为每条路由返回条数（默认 5，范围 1–15）；`min_score` 为置信度阈值（默认 0.30，范围 0–1，所有路由生效；`memory` 会过滤事件融合分） |
 | `tool_use_check` | `name` | 检查本轮是否调用**原生工具** `name`（可要求 `parameter_check`）；`on_tools_executed` 只配 `successed_prompt`（使用提示），`on_loop_end` 只配 `failed_prompt` 与 `max_count`；检查 MCP 工具须用 `CallMCP` 的参数检查（见下方「工具使用检查的语义」） |
 | `keyword_check` | `keyword` | in检查：看本批输入里有没有 `keyword`，`type` 只检查该类型的消息（留空不限）。只在 `on_input_received` 上有意义，且只做提示注入、不拦截输入（见下方「in检查的语义」）|
 | `file_operation` | `action` | 文件检查/操作，`action` ∈ `read`/`exist_check`/`write_in`/`add_in`/`delete` |

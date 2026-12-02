@@ -108,6 +108,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **AgentLoop top-level `path`**: the `path` field is removed from the AgentLoop YAML; workspace paths come from the session, and the validator warns when the field is present.
 - **`command_on` action**: removed the `command_on` hook action; `command_run` (with `command` + `args`) is the only way to run commands.
 - **MCP `structuredContent` fallback cards**: tool messages no longer persist or render `mcp_data`; only tools exposing a `ui://` resource render an MCP App, so raw JSON/table result cards are gone.
+- **Legacy experience library and cognitive graph**: removed the unused `/api/memory/experiences`, `/api/memory/graph`, `/api/memory/markdown` and `/api/memory/graph/relation` routes, along with `ExperienceEngine` / `GraphEngine` / `EventEngine`, `RAGSearchTool`, the memory worker, graph visualisation and the v2 migration script; reindex, cleanup, reconcile, health and stats now operate only on `memory.db` events plus their vectors.
 
 ### Fixed
 

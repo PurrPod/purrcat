@@ -158,10 +158,12 @@ def test_memo_ref_accepts_explicit_count(monkeypatch):
     assert "片段5" not in out
 
 
-def test_memory_file_ref_is_not_shadowed_by_memo_ref(monkeypatch, tmp_path):
-    memory = tmp_path / "MEMORY.md"
-    memory.write_text("画像内容", encoding="utf-8")
-    monkeypatch.setitem(hook_mod.PATH_ALIASES, "@MEMORY", str(memory))
+def test_memory_ref_reads_profiles_and_is_not_shadowed_by_memo_ref(monkeypatch):
+    class _Store:
+        def profiles_text(self):
+            return "画像内容"
+
+    monkeypatch.setattr("src.memory.get_store", lambda: _Store())
     handler = _handler(
         {"on_build_system_prompt": [{"injection": {"content": "@MEMORY"}}]}
     )

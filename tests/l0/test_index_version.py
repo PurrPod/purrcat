@@ -31,8 +31,7 @@ def test_missing_chroma_dir_is_not_a_rebuild_signal(tmp_path):
 
 def test_empty_collections_are_not_stale(tmp_path):
     client = _client(tmp_path)
-    for name in ("events", "experiences", "graph_nodes"):
-        _collection(client, name, "old-model")
+    _collection(client, "events", "old-model")
     client = None
 
     info = index_version.read_index_version(str(tmp_path))
@@ -67,6 +66,20 @@ def test_current_tag_is_healthy(tmp_path):
     assert info["needs_rebuild"] is False
 
 
+def test_collection_filter_ignores_legacy_collections(tmp_path):
+    client = _client(tmp_path)
+    events = _collection(client, "events", MODEL_TAG)
+    events.upsert(ids=["e1"], embeddings=[[1.0, 0.0]], documents=["a"])
+    legacy = _collection(client, "experiences", "old-model")
+    legacy.upsert(ids=["x1"], embeddings=[[1.0, 0.0]], documents=["b"])
+    del client
+
+    info = index_version.read_index_version(str(tmp_path), "events")
+
+    assert info["status"] == index_version.CURRENT
+    assert [item["name"] for item in info["collections"]] == ["events"]
+
+
 class _FakeCollection:
     def __init__(self, name, metadata=None):
         self.name = name
@@ -78,9 +91,7 @@ class _FakeCollection:
 
 class _FakeVectorEngine:
     def __init__(self):
-        self.collection = _FakeCollection("experiences", {"hnsw:space": "cosine"})
-        self.events_collection = _FakeCollection("events")
-        self.graph_collection = _FakeCollection("graph_nodes")
+        self.events_collection = _FakeCollection("events", {"hnsw:space": "cosine"})
 
 
 def test_mark_index_model_drops_index_config():
@@ -88,9 +99,8 @@ def test_mark_index_model_drops_index_config():
 
     marked = index_version.mark_index_model(engine)
 
-    assert marked == ["experiences", "events", "graph_nodes"]
+    assert marked == ["events"]
     # hnsw:* 创建后不可修改，写标记时必须剔除
-    assert engine.collection.metadata == {
+    assert engine.events_collection.metadata == {
         index_version.INDEX_MODEL_KEY: MODEL_TAG,
     }
-    assert engine.events_collection.metadata[index_version.INDEX_MODEL_KEY] == MODEL_TAG

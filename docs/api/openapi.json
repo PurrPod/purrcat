@@ -2009,7 +2009,7 @@
     },
     "/api/config/memory/health": {
       "get": {
-        "description": "记忆系统结构与版本检测（配置 / SQLite / 向量库 / 图谱）。",
+        "description": "记忆系统结构与版本检测（配置 / SQLite / 向量库）。",
         "operationId": "api_get_memory_health_api_config_memory_health_get",
         "responses": {
           "200": {
@@ -2069,7 +2069,7 @@
     },
     "/api/config/memory/reindex": {
       "post": {
-        "description": "按当前嵌入模型全量重建事件 / 经验 / 图谱向量。",
+        "description": "按当前嵌入模型全量重建事件向量。",
         "operationId": "api_reindex_memory_api_config_memory_reindex_post",
         "responses": {
           "200": {
@@ -4561,195 +4561,6 @@
         ]
       }
     },
-    "/api/memory/experiences": {
-      "get": {
-        "operationId": "get_experiences_api_memory_experiences_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Experiences",
-        "tags": [
-          "Memory System"
-        ]
-      }
-    },
-    "/api/memory/experiences/{exp_id}": {
-      "delete": {
-        "description": "删除用户画像记录（SQLite 硬删）",
-        "operationId": "delete_experience_api_memory_experiences__exp_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "exp_id",
-            "required": true,
-            "schema": {
-              "title": "Exp Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Experience",
-        "tags": [
-          "Memory System"
-        ]
-      }
-    },
-    "/api/memory/graph": {
-      "get": {
-        "operationId": "get_graph_api_memory_graph_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Graph",
-        "tags": [
-          "Memory System"
-        ]
-      }
-    },
-    "/api/memory/graph/relation": {
-      "delete": {
-        "description": "物理删除图谱关系边",
-        "operationId": "delete_relation_api_memory_graph_relation_delete",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "source_node_id",
-            "required": true,
-            "schema": {
-              "title": "Source Node Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "target_node_id",
-            "required": true,
-            "schema": {
-              "title": "Target Node Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Relation",
-        "tags": [
-          "Memory System"
-        ]
-      }
-    },
-    "/api/memory/markdown": {
-      "get": {
-        "description": "读取 .purrcat/core/MEMORY.md 文件内容",
-        "operationId": "get_memory_markdown_api_api_memory_markdown_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Memory Markdown Api",
-        "tags": [
-          "Memory System"
-        ]
-      },
-      "put": {
-        "description": "保存并覆盖写入 .purrcat/core/MEMORY.md 文件",
-        "operationId": "update_memory_markdown_api_api_memory_markdown_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": true,
-                "title": "Payload",
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Memory Markdown Api",
-        "tags": [
-          "Memory System"
-        ]
-      }
-    },
     "/api/memory/profiles": {
       "get": {
         "description": "分页读取用户画像。",
@@ -4803,6 +4614,45 @@
       }
     },
     "/api/memory/profiles/{profile_id}": {
+      "delete": {
+        "description": "删除用户画像记录（SQLite 硬删）",
+        "operationId": "delete_profile_api_memory_profiles__profile_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Profile",
+        "tags": [
+          "Memory System"
+        ]
+      },
       "put": {
         "description": "更新画像正文；ID、来源与创建时间保持不变。",
         "operationId": "update_profile_api_memory_profiles__profile_id__put",

@@ -1,4 +1,4 @@
-"""记忆子系统共享的时间原语（SPEC-012）。"""
+"""记忆子系统共享的时间原语（SPEC-049）。"""
 
 from __future__ import annotations
 
@@ -13,12 +13,6 @@ def now_iso() -> str:
 def parse_iso(value: str) -> datetime:
     """解析 ISO 时间字符串；格式非法时由调用方处理异常。"""
     return datetime.fromisoformat(value)
-
-
-def days_since(value: str, now: datetime | None = None) -> int:
-    """返回 ``value`` 距 ``now`` 的整天数。"""
-    current = now or datetime.now()
-    return (current - parse_iso(value)).days
 
 
 def iso_days_ago(days: int, now: datetime | None = None) -> str:

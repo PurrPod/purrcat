@@ -27,8 +27,12 @@ def _open_ro(path: str) -> sqlite3.Connection:
     return sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)
 
 
-def read_index_version(chroma_dir: str) -> dict:
-    """只读检测向量库的模型版本；返回每个 collection 的标记与向量数。"""
+def read_index_version(chroma_dir: str, collection_name: str | None = None) -> dict:
+    """只读检测向量库的模型版本；返回每个 collection 的标记与向量数。
+
+    ``collection_name`` 非空时只统计该集合，避免旧版本遗留 collection 让
+    健康检查误判为“模型过期”。
+    """
     path = os.path.join(chroma_dir, "chroma.sqlite3")
     info = {
         "path": path,
@@ -70,7 +74,9 @@ def read_index_version(chroma_dir: str) -> dict:
         return info
 
     info["collections"] = [
-        {"name": row[0], "model": row[1] or "", "vectors": row[2]} for row in rows
+        {"name": row[0], "model": row[1] or "", "vectors": row[2]}
+        for row in rows
+        if collection_name is None or row[0] == collection_name
     ]
     info["models"] = sorted({row[1] for row in rows if row[1]})
     info["vectors"] = sum(row[2] for row in rows)
@@ -90,13 +96,9 @@ def read_index_version(chroma_dir: str) -> dict:
 
 
 def mark_index_model(vector_engine) -> list:
-    """把当前模型 tag 写入三个 collection 的 metadata，返回成功的集合名。"""
+    """把当前模型 tag 写入事件 collection 的 metadata，返回成功的集合名。"""
     marked = []
-    collections = (
-        vector_engine.collection,
-        vector_engine.events_collection,
-        vector_engine.graph_collection,
-    )
+    collections = (vector_engine.events_collection,)
     for collection in collections:
         try:
             # hnsw:* 属于索引配置，创建后不允许改动；只写业务标记

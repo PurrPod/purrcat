@@ -1,98 +1,126 @@
 # 记忆 `/api/memory`
 
-> 源码：`src/server/api/memory.py` ｜ 前缀：`/api/memory` ｜ 端点：16 个
+> 源码：`src/server/api/memory.py` ｜ 前缀：`/api/memory` ｜ 端点：11 个
 
-记忆系统接口：事件（SQLite + FTS5）、用户画像、工作经验（SQLite 事实源 + Chroma 向量索引）、记忆图谱（GraphEngine）的读取与删除，Dreaming 记忆管理员的开关与触发，以及 `MEMORY.md` 的读写。
+记忆系统接口：事件与用户画像的读取、更新与删除（`memory.db` SQLite + FTS5），事件检索，以及 Dreaming 记忆管理员的开关与触发。
 
 ---
 
 ## GET `/api/memory/events`
 
-获取最近事件列表（SQLite + FTS5），固定取最近 30 条；读取异常时返回空数组。
+分页读取事件记忆，按创建时间倒序。
 
 **请求**
 
-无请求参数。
-
-**响应**
-
-```json
-[
-  { "id": "evt_a1b2c3", "content": "示例事件内容", "timestamp": "2026-10-14T10:00:00" }
-]
-```
-
-事件字段结构由事件引擎决定，此处为示意；无数据时为 `[]`。
-
-**示例**
-
-```bash
-curl 'http://127.0.0.1:8000/api/memory/events'
-```
-
----
-
-## GET `/api/memory/experiences`
-
-获取最近工作经验列表（SQLite 事实源），固定取最近 30 条；`confidence` 为按衰减锚点惰性计算出的有效置信度；读取异常时返回空数组。
-
-**请求**
-
-无请求参数。
-
-**响应**
-
-```json
-[
-  {
-    "exp_id": "exp_x9y8z7",
-    "content": "……",
-    "confidence": 0.6,
-    "timestamp": "2026-10-14T10:00:00"
-  }
-]
-```
-
-无数据时为 `[]`。
-
-**示例**
-
-```bash
-curl 'http://127.0.0.1:8000/api/memory/experiences'
-```
-
----
-
-## GET `/api/memory/graph`
-
-获取记忆图谱，返回节点与边；读取异常时返回 `{"nodes": [], "edges": []}`。
-
-**请求**
-
-无请求参数。
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| offset | query | integer | 否 | 起始偏移，默认 0 |
+| limit | query | integer | 否 | 每页条数，默认 20，范围 1–200 |
 
 **响应**
 
 ```json
 {
-  "nodes": [ { "id": "n1", "label": "示例节点" } ],
-  "edges": [ { "source": "n1", "target": "n2" } ]
+  "items": [
+    {
+      "event_id": "evt_a1b2c3",
+      "content": "示例事件内容",
+      "remark": "来源于 session_abc",
+      "created_at": "2026-10-14T10:00:00",
+      "reuse_score": 0.6,
+      "reuse_updated_at": "2026-10-14T10:00:00"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
 }
 ```
 
-节点/边字段结构由图谱引擎决定，此处为示意。
+读取异常时返回空列表与 `total: 0`。
 
 **示例**
 
 ```bash
-curl 'http://127.0.0.1:8000/api/memory/graph'
+curl 'http://127.0.0.1:8000/api/memory/events?offset=0&limit=20'
+```
+
+---
+
+## GET `/api/memory/profiles`
+
+分页读取用户画像，按创建时间倒序。
+
+**请求**
+
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| offset | query | integer | 否 | 起始偏移，默认 0 |
+| limit | query | integer | 否 | 每页条数，默认 20，范围 1–200 |
+
+**响应**
+
+```json
+{
+  "items": [
+    {
+      "profile_id": "prf_a1b2c3",
+      "content": "用户喜欢蓝色",
+      "remark": "来源于 session_abc",
+      "created_at": "2026-10-14T10:00:00"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+---
+
+## PUT `/api/memory/events/{event_id}`
+
+更新事件正文；ID、来源与创建时间保持不变。
+
+**请求**
+
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| event_id | path | string | 是 | 事件 ID |
+| content | body | string | 是 | 新正文 |
+
+**响应**
+
+```json
+{ "status": "success", "item": { "event_id": "evt_a1b2c3", "content": "新正文" } }
+```
+
+内容为空或与其它事件重复返回 400，事件不存在返回 404。
+
+---
+
+## PUT `/api/memory/profiles/{profile_id}`
+
+更新画像正文；ID、来源与创建时间保持不变。
+
+**请求**
+
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| profile_id | path | string | 是 | 画像 ID |
+| content | body | string | 是 | 新正文 |
+
+**响应**
+
+```json
+{ "status": "success", "item": { "profile_id": "prf_a1b2c3", "content": "新正文" } }
 ```
 
 ---
 
 ## GET `/api/memory/search`
 
-按关键词搜索记忆。`q` 为空时直接返回空结果；搜索异常时以文本形式返回失败原因。
+按关键词检索事件。`q` 为空时直接返回空结果；搜索异常时以文本形式返回失败原因。
 
 **请求**
 
@@ -115,40 +143,33 @@ curl 'http://127.0.0.1:8000/api/memory/graph'
 curl 'http://127.0.0.1:8000/api/memory/search?q=项目配置'
 curl 'http://127.0.0.1:8000/api/memory/search?q=端口|失败&mode=regex'
 curl 'http://127.0.0.1:8000/api/memory/search?q=2026-12-02&mode=date'
-curl 'http://127.0.0.1:8000/api/memory/search?q=2026-12-02%2018:00&mode=date'
 ```
 
 ---
 
-## DELETE `/api/memory/experiences/{exp_id}`
+## DELETE `/api/memory/profiles/{profile_id}`
 
-删除一条工作经验：SQLite 硬删除并写入可恢复快照，同时登记向量删除，由索引器异步清理 Chroma。
+删除一条用户画像（SQLite 硬删除）。
 
 **请求**
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| exp_id | path | string | 是 | 工作经验 ID |
+| profile_id | path | string | 是 | 画像 ID |
 
 **响应**
 
 ```json
-{ "status": "success", "message": "经验已删除" }
+{ "status": "success", "message": "画像已删除" }
 ```
 
-经验不存在返回 404，其它异常返回 500。
-
-**示例**
-
-```bash
-curl -X DELETE 'http://127.0.0.1:8000/api/memory/experiences/exp_x9y8z7'
-```
+画像不存在返回 404，其它异常返回 500。
 
 ---
 
 ## DELETE `/api/memory/events/{event_id}`
 
-删除一条事件（SQLite + FTS5）。
+删除一条事件（SQLite + FTS5），并登记向量删除由索引器异步清理。
 
 **请求**
 
@@ -163,39 +184,6 @@ curl -X DELETE 'http://127.0.0.1:8000/api/memory/experiences/exp_x9y8z7'
 ```
 
 事件不存在返回 404，其它异常返回 500。
-
-**示例**
-
-```bash
-curl -X DELETE 'http://127.0.0.1:8000/api/memory/events/evt_a1b2c3'
-```
-
----
-
-## DELETE `/api/memory/graph/relation`
-
-物理删除图谱关系边（由源节点与目标节点标识）。
-
-**请求**
-
-| 参数 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| source_node_id | query | string | 是 | 源节点 ID |
-| target_node_id | query | string | 是 | 目标节点 ID |
-
-**响应**
-
-```json
-{ "status": "success", "message": "关系边已删除" }
-```
-
-未找到该关系边返回 404，其它异常返回 500。
-
-**示例**
-
-```bash
-curl -X DELETE 'http://127.0.0.1:8000/api/memory/graph/relation?source_node_id=n1&target_node_id=n2'
-```
 
 ---
 
@@ -270,44 +258,4 @@ curl -X POST 'http://127.0.0.1:8000/api/memory/dreaming/run'
 
 ```bash
 curl -X POST 'http://127.0.0.1:8000/api/memory/dreaming/cancel'
-```
-
----
-
-## GET / PUT `/api/memory/markdown`
-
-读取或覆盖写入 `.purrcat/core/MEMORY.md` 文件内容（基于 `AGENT_CORE_DIR`）。
-
-**请求**
-
-| 参数 | 位置 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- | --- |
-| content | body | string | 否 | PUT 时的写入内容，默认空字符串 |
-
-GET 无参数；PUT 请求体为 `{ "content": "<Markdown 文本>" }`。
-
-**响应**
-
-GET 返回文件内容：
-
-```json
-{ "content": "# 记忆\n……" }
-```
-
-文件不存在时 `content` 为空字符串。PUT 返回保存结果：
-
-```json
-{ "status": "success", "message": "MEMORY.md 已成功落盘保存" }
-```
-
-读写失败均返回 500（`detail` 携带具体原因）。
-
-**示例**
-
-```bash
-curl 'http://127.0.0.1:8000/api/memory/markdown'
-
-curl -X PUT 'http://127.0.0.1:8000/api/memory/markdown' \
-  -H 'Content-Type: application/json' \
-  -d '{"content": "# 记忆\n新的内容"}'
 ```

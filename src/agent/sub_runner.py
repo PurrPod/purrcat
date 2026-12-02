@@ -145,7 +145,14 @@ class SubAgentRunner:
 
     def _build_system_prompt(self):
         """🌟 为主模型动态重建系统提示词的方法，保持最新规则与技能/作坊状态同步"""
-        return build_sub_system_prompt()
+        try:
+            from src.memory import get_store
+
+            profiles = get_store().profiles_text()
+        except Exception as e:
+            print(f"[Warn.SubAgent] 读取用户画像失败: {e}")
+            profiles = ""
+        return build_sub_system_prompt(memory_text=profiles)
 
     async def _truncate_memory_if_needed(self, force: bool = False, reason="auto"):
         """🌟 SubAgent 专属记忆总结压缩机制（异步阻塞式拦截与严格校验）"""

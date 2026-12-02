@@ -334,7 +334,7 @@ class AgentManager:
             if base and base.lower() not in ("default", "paradigm"):
                 inherit_paradigm = base
 
-        # 分支留在源会话所属项目（系统提示已随历史一并继承，不再重复注入 MEMORY.md）
+        # 分支留在源会话所属项目（系统提示已随历史一并继承，不再重复注入记忆块）
         source_project = SessionStore.get_session_project(self._agent.session_id)
 
         # 未显式命名时，分支沿用源会话在列表里的名字并追加「（分支）」

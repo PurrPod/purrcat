@@ -1,10 +1,8 @@
-"""检索结果的纯过滤与查询构造（SPEC-012 / SPEC-020）。"""
+"""事件检索的纯过滤与查询构造（SPEC-049）。"""
 
 from __future__ import annotations
 
 from datetime import datetime
-
-from .schema import MIN_VECTOR_SCORE
 
 _jieba_module = None
 
@@ -22,18 +20,6 @@ def _jieba():
 def clamp_top_k(top_k: int, available: int) -> int:
     """请求条数不超过底层集合实际数量。"""
     return min(top_k, available)
-
-
-def filter_by_time_range(items, start_time, end_time):
-    """保留 ``data.timestamp`` 落在闭区间内的事件结果。"""
-    return [
-        item for item in items if start_time <= item["data"]["timestamp"] <= end_time
-    ]
-
-
-def filter_experiences_by_score(items, min_score=MIN_VECTOR_SCORE):
-    """按相似度阈值过滤经验结果。"""
-    return [item for item in items if item["score"] >= min_score]
 
 
 def tokenize_for_fts(text: str) -> str:
