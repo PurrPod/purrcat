@@ -46,16 +46,16 @@ def Bash(command: str, timeout: int = 30, session_id: str = "default", **kwarg) 
             return warning_response(content_str, snip)
 
     except DockerNotRunningError:
-        # 处理 Docker 未启动/连接异常
+        # 处理 Docker 未安装/未启动/连接异常
         return error_response(
-            "Docker未连接，可能是用户没有开启Docker Desktop，请通知用户检查Docker状态",
+            "检测到Docker沙盒没启动，请提醒用户安装或启动桌面版Docker",
             "环境异常",
         )
 
     except DockerImageNotFoundError:
         # 处理镜像缺失/构建启动异常
         return error_response(
-            "Docker启动或构建容器异常，请提醒用户进行相关操作", "环境异常"
+            "检测到镜像/沙盒容器不存在，请提醒用户部署沙盒", "环境异常"
         )
 
     except BashTimeoutError as e:

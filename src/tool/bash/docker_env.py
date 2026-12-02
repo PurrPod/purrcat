@@ -71,7 +71,7 @@ def _resolve_docker_cmd() -> str:
     if _DOCKER_CMD is None:
         path = shutil.which("docker")
         if not path:
-            raise RuntimeError(
+            raise DockerNotRunningError(
                 "未检测到 docker 命令，请先安装 Docker Desktop。\n"
                 "安装指引: https://docs.docker.com/get-docker/"
             )

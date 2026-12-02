@@ -180,3 +180,31 @@ def test_start_recovers_from_dead_docker_pipe(monkeypatch):
     mgr._start_with_recovery()
 
     assert calls == {"start": 2, "reset": 1}
+
+
+def test_bash_reports_docker_not_running(monkeypatch):
+    from src.tool.bash import bash as bash_mod
+    from src.tool.bash.exceptions import DockerNotRunningError
+
+    def _raise():
+        raise DockerNotRunningError("not running")
+
+    monkeypatch.setattr(bash_mod, "get_docker_manager", _raise)
+
+    out = bash_mod.Bash("echo hi")
+
+    assert "检测到Docker沙盒没启动，请提醒用户安装或启动桌面版Docker" in out["content"]
+
+
+def test_bash_reports_missing_sandbox_image(monkeypatch):
+    from src.tool.bash import bash as bash_mod
+    from src.tool.bash.exceptions import DockerImageNotFoundError
+
+    def _raise():
+        raise DockerImageNotFoundError("missing image")
+
+    monkeypatch.setattr(bash_mod, "get_docker_manager", _raise)
+
+    out = bash_mod.Bash("echo hi")
+
+    assert "检测到镜像/沙盒容器不存在，请提醒用户部署沙盒" in out["content"]
