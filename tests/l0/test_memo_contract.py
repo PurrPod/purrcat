@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from src.tool.memo import memo as memo_module
 from src.tool.memo.schema import MEMO_TOOL_SCHEMA
 
@@ -165,6 +167,88 @@ def test_search_without_query_returns_only_latest_cache(monkeypatch):
         assert entry["short_term"] in result
 
 
+def test_schema_exposes_retrieval_mode():
+    """SPEC-059 AC-7：search 的 query 暴露五种检索方式，默认 hybrid。"""
+    query = MEMO_TOOL_SCHEMA["function"]["parameters"]["properties"]["query"]
+    mode = query["properties"]["mode"]
+
+    assert mode["enum"] == ["hybrid", "semantic", "bm25", "regex", "date"]
+    assert mode.get("default") == "hybrid"
+    assert "date" not in query["properties"]
+
+
+def test_search_forwards_mode_filter(monkeypatch):
+    """SPEC-059 AC-7：Memo 把 mode 透传给事件检索。"""
+    captured = {}
+
+    def fake_search_events(query="", filters=None):
+        captured.update({"query": query, "filters": filters})
+        return []
+
+    monkeypatch.setattr(memo_module, "search_events", fake_search_events)
+
+    memo_module.Memo(
+        action="search", query=json.dumps({"prompt": "端口", "mode": "regex"})
+    )
+
+    assert captured["query"] == "端口"
+    assert captured["filters"]["mode"] == "regex"
+
+
+def test_regex_mode_requires_prompt():
+    """SPEC-059 AC-4：正则模式必须提供模式串。"""
+
+    result = _content(
+        memo_module.Memo(action="search", query=json.dumps({"mode": "regex"}))
+    )
+
+    assert "prompt" in result or "pattern" in result
+
+
+def test_date_mode_forwards_prompt_as_date(monkeypatch):
+    """SPEC-059：mode=date 时 prompt 即日期。"""
+    captured = {}
+
+    def fake_search_events(query="", filters=None):
+        captured.update({"query": query, "filters": filters})
+        return []
+
+    monkeypatch.setattr(memo_module, "search_events", fake_search_events)
+
+    memo_module.Memo(action="search", query={"prompt": "2026-02-02", "mode": "date"})
+
+    assert captured["query"] == "2026-02-02"
+    assert captured["filters"]["mode"] == "date"
+
+
+def test_date_mode_accepts_minute(monkeypatch):
+    """SPEC-059：mode=date 允许精确到分钟。"""
+    captured = {}
+
+    def fake_search_events(query="", filters=None):
+        captured.update({"query": query, "filters": filters})
+        return []
+
+    monkeypatch.setattr(memo_module, "search_events", fake_search_events)
+
+    memo_module.Memo(
+        action="search", query={"prompt": "2026-02-02 12:30", "mode": "date"}
+    )
+
+    assert captured["query"] == "2026-02-02 12:30"
+
+
+def test_date_mode_rejects_invalid_minute():
+    result = _content(
+        memo_module.Memo(
+            action="search",
+            query={"prompt": "2026-02-02 25:00", "mode": "date"},
+        )
+    )
+
+    assert "YYYY-MM-DD" in result
+
+
 def test_search_with_query_only_formats_events(monkeypatch):
     calls = []
 
@@ -185,7 +269,7 @@ def test_search_with_query_only_formats_events(monkeypatch):
         memo_module.Memo(action="search", query={"prompt": "登录", "top_k": 3})
     )
 
-    assert calls == [("登录", {"top_k": 3})]
+    assert calls == [("登录", {"top_k": 3, "mode": "hybrid"})]
     assert "## 历史事件" in result
     assert "evt_1" in result
     assert "用户完成了登录" in result
@@ -199,10 +283,13 @@ def test_search_rejects_empty_query_object():
 
 def test_search_rejects_invalid_date():
     result = _content(
-        memo_module.Memo(action="search", query={"prompt": "x", "date": "2026-02-30"})
+        memo_module.Memo(
+            action="search",
+            query={"prompt": "2026-02-30", "mode": "date"},
+        )
     )
 
-    assert "date" in result
+    assert "date" in result or "YYYY-MM-DD" in result
 
 
 def test_delete_reports_success_and_missing(monkeypatch):

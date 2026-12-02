@@ -5,11 +5,39 @@ MCP 与 Skill 共用同一套公式，唯一差异是 BM25 负分是否截断。
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 
 from .semantic_utils import hybrid_tokenize
 
 BM25_WEIGHT = 0.03
+RETRIEVAL_MODES = ("hybrid", "semantic", "bm25", "regex")
+DEFAULT_RETRIEVAL_MODE = "hybrid"
+REGEX_PATTERN_MAX_LEN = 200
+
+
+def normalize_mode(raw) -> str:
+    """未知或空值回退默认混合检索。"""
+    mode = str(raw or "").strip().lower()
+    return mode if mode in RETRIEVAL_MODES else DEFAULT_RETRIEVAL_MODE
+
+
+def compile_pattern(raw):
+    """编译用户正则；超长或非法时返回 ``None``，不抛异常。"""
+    if not raw or len(raw) > REGEX_PATTERN_MAX_LEN:
+        return None
+    try:
+        return re.compile(raw, re.IGNORECASE)
+    except re.error:
+        return None
+
+
+def regex_top_k(pattern, corpus: list[str], k: int) -> list[int]:
+    """按正则过滤语料，返回命中的下标（保持语料顺序）。"""
+    if pattern is None:
+        return []
+    return [idx for idx, text in enumerate(corpus) if pattern.search(text)][:k]
 
 
 def build_bm25(corpus: list[str]):
@@ -54,11 +82,27 @@ def skill_document_text(name: str, description: str, content: str) -> str:
 
 
 def score_top_k(
-    embedding_searcher, query: str, matrix, bm25, k: int, *, clamp_negative: bool
+    embedding_searcher,
+    query: str,
+    matrix,
+    bm25,
+    k: int,
+    *,
+    clamp_negative: bool,
+    mode: str = DEFAULT_RETRIEVAL_MODE,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """编码查询并完成 dense + BM25 混合打分与 TopK 截断。"""
+    """按 mode 打分并完成 TopK 截断。"""
+    mode = normalize_mode(mode)
+
+    if mode == "bm25":
+        scores = np.asarray(bm25.get_scores(hybrid_tokenize(query)), dtype=float)
+        return scores, top_k_indices(scores, k)
+
     query_vector = embedding_searcher.encode([query])
     dense_scores = embedding_searcher.calculate_similarity(query_vector, matrix)
+    if mode == "semantic":
+        return dense_scores, top_k_indices(dense_scores, k)
+
     raw_bm25_scores = bm25.get_scores(hybrid_tokenize(query))
     scores = hybrid_scores(dense_scores, raw_bm25_scores, clamp_negative=clamp_negative)
     return scores, top_k_indices(scores, k)

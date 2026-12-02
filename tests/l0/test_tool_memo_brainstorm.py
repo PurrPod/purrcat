@@ -37,6 +37,16 @@ def test_validate_date_format_requires_real_calendar_date():
     assert not memo_shared.validate_date_format("")
 
 
+def test_validate_date_or_minute_format():
+    """SPEC-059：mode=date 支持精确到分钟的时间。"""
+    assert memo_shared.validate_date_or_minute_format("2026-11-10")
+    assert memo_shared.validate_date_or_minute_format("2026-11-10 14:30")
+    assert memo_shared.validate_date_or_minute_format("2026-11-10T14:30")
+    assert not memo_shared.validate_date_or_minute_format("2026-11-10 25:00")
+    assert not memo_shared.validate_date_or_minute_format("2026-02-30 10:00")
+    assert not memo_shared.validate_date_or_minute_format("2026-11-10 14")
+
+
 def test_format_cached_memo_renders_yaml_or_placeholder():
     """SPEC-022 AC-3：缓存记忆以 YAML 输出，空缓存给出固定文案。"""
     assert memo_shared.format_cached_memo([]) == "当前无缓存记忆"

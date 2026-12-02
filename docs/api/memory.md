@@ -99,6 +99,7 @@ curl 'http://127.0.0.1:8000/api/memory/graph'
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
 | q | query | string | 否 | 搜索关键词；为空时返回 `{"result": ""}` |
+| mode | query | string | 否 | 检索方式，默认 `hybrid`：`hybrid`（向量 + FTS 融合）、`semantic`（仅向量）、`bm25`（仅关键词）、`regex`（`q` 作为正则表达式）、`date`（`q` 作为 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:MM`，列出当天截至该分钟的事件）；非法值回退 `hybrid` |
 
 **响应**
 
@@ -112,6 +113,9 @@ curl 'http://127.0.0.1:8000/api/memory/graph'
 
 ```bash
 curl 'http://127.0.0.1:8000/api/memory/search?q=项目配置'
+curl 'http://127.0.0.1:8000/api/memory/search?q=端口|失败&mode=regex'
+curl 'http://127.0.0.1:8000/api/memory/search?q=2026-12-02&mode=date'
+curl 'http://127.0.0.1:8000/api/memory/search?q=2026-12-02%2018:00&mode=date'
 ```
 
 ---

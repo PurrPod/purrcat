@@ -4,6 +4,7 @@ import json
 import traceback
 from typing import Dict, Any
 
+from src.tool.search import _shared
 from src.tool.search.mcp_search import mcp_search
 from src.tool.search.skill_search import search_skills
 from src.tool.search.web_search import web_search
@@ -27,6 +28,7 @@ def raw_search(
     query: str,
     topk: int = 5,
     min_score: float = DEFAULT_MIN_SCORE,
+    mode: str = "hybrid",
     **kwargs,
 ) -> Dict[str, Any]:
     """
@@ -80,27 +82,37 @@ def raw_search(
             }
 
         # ---- 路由 2, 3, 4: 本地能力搜索 (支持单查与混查) ----
+        mode = _shared.normalize_mode(mode)
+        if mode == "regex" and _shared.compile_pattern(query) is None:
+            return {
+                "status": "warning",
+                "message": "正则表达式无效或过长（上限 200 字符）",
+                "route": route,
+                "data": {"skills": [], "mcp_tools": []},
+            }
+
         skill_results, skill_err = [], None
         mcp_results, mcp_err = [], None
         threshold = parse_min_score(min_score)
 
         if route in ["local", "skill"]:
-            skill_results, skill_err = search_skills(query, topk)
+            skill_results, skill_err = search_skills(query, topk, mode)
 
         if route in ["local", "mcp"]:
-            mcp_results, mcp_err = mcp_search(query, topk)
+            mcp_results, mcp_err = mcp_search(query, topk, mode)
 
-        # 置信度过滤：只保留达到阈值的条目（web 无相似度分数，不参与过滤）
-        skill_results = [
-            item
-            for item in (skill_results or [])
-            if float(item.get("score") or 0) >= threshold
-        ]
-        mcp_results = [
-            item
-            for item in (mcp_results or [])
-            if float(item.get("score") or 0) >= threshold
-        ]
+        # 置信度过滤：只对 hybrid / semantic 的相似度分数生效
+        if mode in ("hybrid", "semantic"):
+            skill_results = [
+                item
+                for item in (skill_results or [])
+                if float(item.get("score") or 0) >= threshold
+            ]
+            mcp_results = [
+                item
+                for item in (mcp_results or [])
+                if float(item.get("score") or 0) >= threshold
+            ]
 
         # 检查是否全部失败
         if (
@@ -140,6 +152,7 @@ def Search(
     query: str,
     topk: int = 5,
     min_score: float = DEFAULT_MIN_SCORE,
+    mode: str = "hybrid",
     **kwargs,
 ) -> str:
     """
@@ -147,8 +160,11 @@ def Search(
     内部调用 raw_search API，将结构化数据转为模型可读内容：web 路由返回结构化 JSON，
     其余路由返回压缩 Markdown 文本。
     min_score 为本地能力（skill/mcp/local）的置信度阈值，默认 0.30。
+    mode 为检索方式：hybrid（默认）/ semantic / bm25 / regex；regex 时 query 即正则。
     """
-    api_response = raw_search(route, query, topk, min_score=min_score, **kwargs)
+    api_response = raw_search(
+        route, query, topk, min_score=min_score, mode=mode, **kwargs
+    )
 
     status = api_response["status"]
     message = api_response["message"]

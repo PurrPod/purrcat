@@ -24,9 +24,15 @@ MCPS = [
 
 def _patch(monkeypatch, skills=None, mcps=None):
     monkeypatch.setattr(
-        search_mod, "search_skills", lambda q, k: (list(skills or []), None)
+        search_mod,
+        "search_skills",
+        lambda q, k, mode="hybrid": (list(skills or []), None),
     )
-    monkeypatch.setattr(search_mod, "mcp_search", lambda q, k: (list(mcps or []), None))
+    monkeypatch.setattr(
+        search_mod,
+        "mcp_search",
+        lambda q, k, mode="hybrid": (list(mcps or []), None),
+    )
 
 
 def test_default_threshold_is_035():
@@ -134,3 +140,33 @@ def test_web_route_returns_structured_json(monkeypatch):
         {"title": "标题", "url": "https://example.com/a", "snippet": "摘要"}
     ]
     assert payload["hint"]
+
+
+def test_search_schema_exposes_retrieval_mode():
+    """SPEC-059 AC-7：Search 暴露四种检索方式，默认 hybrid。"""
+    from src.tool.search.schema import SEARCH_TOOL_SCHEMA
+
+    mode = SEARCH_TOOL_SCHEMA["function"]["parameters"]["properties"]["mode"]
+
+    assert mode["enum"] == ["hybrid", "semantic", "bm25", "regex"]
+    assert mode.get("default") == "hybrid"
+
+
+def test_mode_is_forwarded_by_search_wrapper(monkeypatch):
+    """SPEC-059 AC-6：Search 包装层把 mode 透传给 raw_search。"""
+    captured = {}
+
+    def fake_raw(route, query, topk=5, min_score=DEFAULT_MIN_SCORE, **kwargs):
+        captured.update(kwargs)
+        return {
+            "status": "success",
+            "message": "",
+            "route": "skill",
+            "data": {"skills": [], "mcp_tools": []},
+        }
+
+    monkeypatch.setattr(search_mod, "raw_search", fake_raw)
+
+    Search("skill", "q", mode="regex")
+
+    assert captured["mode"] == "regex"

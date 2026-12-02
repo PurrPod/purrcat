@@ -50,20 +50,32 @@ MEMO_TOOL_SCHEMA = {
                     "type": "object",
                     "description": (
                         "搜索参数（action=search 时使用）。不传则返回最近三次缓存记忆；"
-                        "传了必须包含 prompt 或 date 之一。只检索事件库。"
+                        "传了必须提供 prompt。只检索事件库。"
                     ),
                     "properties": {
                         "prompt": {
                             "type": "string",
-                            "description": "全局搜索关键词，不限日期",
-                        },
-                        "date": {
-                            "type": "string",
-                            "description": "日期过滤，格式 YYYY-MM-DD",
+                            "description": (
+                                "检索词；mode=date 时填写日期或日期+分钟"
+                                "（YYYY-MM-DD / YYYY-MM-DD HH:MM）；"
+                                "mode=regex 时填写正则表达式"
+                            ),
                         },
                         "top_k": {
                             "type": "integer",
                             "description": "返回结果数量，默认 5",
+                        },
+                        "mode": {
+                            "type": "string",
+                            "enum": ["hybrid", "semantic", "bm25", "regex", "date"],
+                            "default": "hybrid",
+                            "description": (
+                                "检索方式：hybrid=向量+FTS 融合（默认），"
+                                "semantic=仅语义，bm25=仅关键词，"
+                                "regex=把 prompt 当作正则表达式（忽略大小写），"
+                                "date=把 prompt 当作日期（可精确到分钟），"
+                                "列出当天截至该时间的事件"
+                            ),
                         },
                     },
                 },

@@ -150,7 +150,7 @@ def test_search_events_filters_by_created_date(store):
     new = store.add_event("新事件", created_at="2026-02-02T10:00:00")
 
     results = search_events(
-        "事件", {"date": "2026-02-02"}, store=store, vector_engine=_NoVector()
+        "2026-02-02", {"mode": "date"}, store=store, vector_engine=_NoVector()
     )
 
     assert [item["event_id"] for item in results] == [new["event_id"]]

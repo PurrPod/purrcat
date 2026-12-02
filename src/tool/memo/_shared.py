@@ -20,6 +20,18 @@ def validate_date_format(date_str: str) -> bool:
         return False
 
 
+def validate_date_or_minute_format(value: str) -> bool:
+    """验证 YYYY-MM-DD 或 YYYY-MM-DD HH:MM（也接受 T 分隔）。"""
+    text = str(value or "").strip().replace("T", " ")
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", text):
+        try:
+            datetime.strptime(text, "%Y-%m-%d %H:%M")
+            return True
+        except ValueError:
+            return False
+    return validate_date_format(text)
+
+
 def format_cached_memo(memo_list: Any) -> str:
     """无查询参数时返回的缓存记忆文本。"""
     if not memo_list:

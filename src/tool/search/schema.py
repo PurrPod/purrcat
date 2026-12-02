@@ -19,6 +19,16 @@ SEARCH_TOOL_SCHEMA = {
                     "minimum": 1,
                     "maximum": 20,
                 },
+                "mode": {
+                    "type": "string",
+                    "enum": ["hybrid", "semantic", "bm25", "regex"],
+                    "default": "hybrid",
+                    "description": (
+                        "本地能力检索方式：hybrid=向量+BM25 融合（默认），"
+                        "semantic=仅语义，bm25=仅关键词，regex=把 query 当作正则表达式；"
+                        "bm25/regex 不受 min_score 过滤，web 路由忽略该参数"
+                    ),
+                },
             },
             "required": ["route", "query"],
             "additionalProperties": False,

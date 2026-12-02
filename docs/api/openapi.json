@@ -4856,6 +4856,16 @@
               "title": "Q",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "hybrid",
+              "title": "Mode",
+              "type": "string"
+            }
           }
         ],
         "responses": {

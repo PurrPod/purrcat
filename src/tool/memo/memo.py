@@ -13,7 +13,10 @@ from src.memory import (
     format_event_results,
     search_events,
 )
-from src.tool.memo._shared import format_cached_memo, validate_date_format
+from src.tool.memo._shared import (
+    format_cached_memo,
+    validate_date_or_minute_format,
+)
 from src.tool.utils.format import error_response, text_response
 
 _ALLOWED_ACTIONS = ("add", "search", "delete", "compact", "get_budget")
@@ -156,26 +159,24 @@ def _handle_search(query: dict = None) -> str:
         )
 
     prompt = str(query.get("prompt") or "").strip()
-    date_filter = query.get("date")
     top_k = query.get("top_k", 5)
+    mode = str(query.get("mode") or "hybrid").strip().lower()
 
-    if not prompt and not date_filter:
+    if not prompt:
         return error_response(
-            "参数缺失: search 操作如果要做全局检索，请在 query 中提供 prompt 或 date；"
+            "参数缺失: 请在 query.prompt 中提供检索词；"
+            "mode=date 时填写日期（YYYY-MM-DD）。"
             "如果想获取最近缓存记忆，请不要传递 query 字段。",
             "搜索参数校验失败",
         )
 
-    if date_filter and not validate_date_format(date_filter):
+    if mode == "date" and not validate_date_or_minute_format(prompt):
         return error_response(
-            "参数格式错误: date 日期格式不正确，应为 YYYY-MM-DD", "参数格式错误"
+            "参数格式错误: mode=date 时 prompt 应为 YYYY-MM-DD 或 YYYY-MM-DD HH:MM",
+            "参数格式错误",
         )
 
-    filters = {"top_k": top_k}
-    if date_filter:
-        filters["date"] = date_filter
-
-    result = search_events(query=prompt, filters=filters)
+    result = search_events(query=prompt, filters={"top_k": top_k, "mode": mode})
     return text_response(format_event_results(result), "事件检索成功")
 
 

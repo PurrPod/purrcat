@@ -76,14 +76,18 @@ class SkillSearcher:
             print("[+] 正在扫描本地文件，重载 SkillSearcher 内存索引...")
             self._initialize(skill_dir)
 
-    def search(self, query: str, top_k: int = 3) -> List[Dict]:
+    def search(self, query: str, top_k: int = 3, mode: str = "hybrid") -> List[Dict]:
         """执行搜索并返回匹配度最高的前 K 个技能"""
+        mode = _shared.normalize_mode(mode)
         # 修复加锁防止查询时遭遇热更新导致数据结构断裂
         with self._lock:
             if not self.corpus:
                 return []
 
-            if self.corpus_matrix is None or self.bm25 is None:
+            if mode == "bm25":
+                if self.bm25 is None:
+                    self.bm25 = _shared.build_bm25(self.corpus)
+            elif mode != "regex" and (self.corpus_matrix is None or self.bm25 is None):
                 print("[+] 检测到索引未就绪，正在强制同步构建...")
                 self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
                     self.embedding_searcher, self.corpus
@@ -94,6 +98,14 @@ class SkillSearcher:
             current_matrix = self.corpus_matrix
             current_bm25 = self.bm25
             current_skills = self.skills
+            current_corpus = self.corpus
+
+        if mode == "regex":
+            pattern = _shared.compile_pattern(query)
+            return [
+                {"score": 1.0, "skill": current_skills[idx]}
+                for idx in _shared.regex_top_k(pattern, current_corpus, top_k)
+            ]
 
         # 优化相似度计算可以在锁外执行（使用局部变量快照）
         final_scores, top_k_indices = _shared.score_top_k(
@@ -103,13 +115,15 @@ class SkillSearcher:
             current_bm25,
             top_k,
             clamp_negative=True,
+            mode=mode,
         )
 
         results = []
         for idx in top_k_indices:
             score = float(final_scores[idx])
-            if score > 0:
-                results.append({"score": round(score, 4), "skill": current_skills[idx]})
+            if mode != "bm25" and score <= 0:
+                continue
+            results.append({"score": round(score, 4), "skill": current_skills[idx]})
 
         return results
 
@@ -216,20 +230,21 @@ def rebuild_skill_vectors_async():
     threading.Thread(target=_worker, daemon=True, name="Skill-Vector-Build").start()
 
 
-def search_skills(query: str, top_k: int = 3) -> tuple:
+def search_skills(query: str, top_k: int = 3, mode: str = "hybrid") -> tuple:
     """
     搜索技能
 
     Args:
-        query: 搜索查询词
+        query: 搜索查询词；mode=regex 时作为正则表达式
         top_k: 返回前 K 个结果
+        mode: hybrid / semantic / bm25 / regex
 
     Returns:
         (results, error_message)
     """
     try:
         skill_searcher = SkillSearcher(SKILL_DIR)
-        results = skill_searcher.search(query, top_k)
+        results = skill_searcher.search(query, top_k, mode)
         return results, None
     except Exception as e:
         return [], f"Skill搜索异常: {e}"

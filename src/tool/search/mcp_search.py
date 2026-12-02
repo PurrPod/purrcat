@@ -74,14 +74,20 @@ class MCPSearcher:
             print("正在从本地缓存重载 MCPSearcher 内存索引...")
             self._initialize()
 
-    def search(self, query: str, max_results: int = 5) -> List[Dict]:
+    def search(
+        self, query: str, max_results: int = 5, mode: str = "hybrid"
+    ) -> List[Dict]:
         # 修复加锁防止查询时遭遇热更新导致数据结构断裂
         # 使用局部变量快照，将计算密集型操作移到锁外
+        mode = _shared.normalize_mode(mode)
         with self._lock:
             if not self.corpus:
                 return []
 
-            if self.corpus_matrix is None or self.bm25 is None:
+            if mode == "bm25":
+                if self.bm25 is None:
+                    self.bm25 = _shared.build_bm25(self.corpus)
+            elif mode != "regex" and (self.corpus_matrix is None or self.bm25 is None):
                 print("[JIT] 检测到索引未就绪，正在强制同步构建...")
                 self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
                     self.embedding_searcher, self.corpus
@@ -92,6 +98,16 @@ class MCPSearcher:
             current_matrix = self.corpus_matrix
             current_bm25 = self.bm25
             current_tools = self.tools
+            current_corpus = self.corpus
+
+        if mode == "regex":
+            pattern = _shared.compile_pattern(query)
+            results = []
+            for idx in _shared.regex_top_k(pattern, current_corpus, max_results):
+                result_item = current_tools[idx].copy()
+                result_item["score"] = 1.0
+                results.append(result_item)
+            return results
 
         # 优化相似度计算可以在锁外执行（使用局部变量快照）
         final_scores, top_k_indices = _shared.score_top_k(
@@ -101,15 +117,17 @@ class MCPSearcher:
             current_bm25,
             max_results,
             clamp_negative=False,
+            mode=mode,
         )
 
         results = []
         for idx in top_k_indices:
             score = float(final_scores[idx])
-            if score > 0:
-                result_item = current_tools[idx].copy()
-                result_item["score"] = round(score, 4)
-                results.append(result_item)
+            if mode != "bm25" and score <= 0:
+                continue
+            result_item = current_tools[idx].copy()
+            result_item["score"] = round(score, 4)
+            results.append(result_item)
 
         return results
 
@@ -222,11 +240,11 @@ class MCPSearcher:
         }
 
 
-def mcp_search(query: str, max_results: int = 5) -> tuple:
-    """外部调用的门面函数"""
+def mcp_search(query: str, max_results: int = 5, mode: str = "hybrid") -> tuple:
+    """外部调用的门面函数；mode=regex 时 query 作为正则表达式。"""
     try:
         searcher = MCPSearcher()
-        results = searcher.search(query, max_results)
+        results = searcher.search(query, max_results, mode)
         return results, None
     except Exception as e:
         return [], f"MCP搜索异常: {e}"

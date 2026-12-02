@@ -146,13 +146,13 @@ def get_graph():
 
 
 @router.get("/search")
-def search(q: str = ""):
+def search(q: str = "", mode: str = "hybrid"):
     if not q:
         return {"result": ""}
     try:
         from src.memory import search_memory
 
-        return {"result": search_memory(query=q)}
+        return {"result": search_memory(query=q, filters={"mode": mode})}
     except Exception as e:
         return {"result": f"搜索失败: {e}"}
 
