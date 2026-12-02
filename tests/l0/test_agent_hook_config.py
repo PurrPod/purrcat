@@ -36,7 +36,7 @@ def test_inline_config_dict_uses_hooks_without_loading_file():
 
 
 def test_load_config_reads_yaml_config_and_hooks(tmp_path):
-    path = tmp_path / "PARADIGM.yaml"
+    path = tmp_path / "default.yaml"
     path.write_text(YAML_TEXT, encoding="utf-8")
     handler = _handler()
 
@@ -57,7 +57,7 @@ def test_load_config_missing_file_resets_config_and_hooks(tmp_path):
 
 
 def test_get_state_and_load_state_restore_paradigm_path(tmp_path):
-    path = tmp_path / "PARADIGM.yaml"
+    path = tmp_path / "default.yaml"
     path.write_text(YAML_TEXT, encoding="utf-8")
     source = _handler()
     source.load_config(str(path))
@@ -70,7 +70,7 @@ def test_get_state_and_load_state_restore_paradigm_path(tmp_path):
 
 
 def test_default_paradigm_path_prefers_existing_user_file(tmp_path, monkeypatch):
-    user_path = tmp_path / "PARADIGM.yaml"
+    user_path = tmp_path / "default.yaml"
     user_path.write_text("hooks: {}\n", encoding="utf-8")
     monkeypatch.setattr(hook_mod, "USER_PARADIGM_PATH", str(user_path))
     monkeypatch.setattr(hook_mod, "PARADIGMS_DIR", str(tmp_path))
@@ -82,7 +82,7 @@ def test_default_paradigm_path_prefers_existing_user_file(tmp_path, monkeypatch)
 
 
 def test_default_paradigm_path_writes_template_when_missing(tmp_path, monkeypatch):
-    user_path = tmp_path / "config" / "PARADIGM.yaml"
+    user_path = tmp_path / "config" / "default.yaml"
     monkeypatch.setattr(hook_mod, "USER_PARADIGM_PATH", str(user_path))
     monkeypatch.setattr(hook_mod, "PARADIGMS_DIR", str(user_path.parent))
     monkeypatch.setattr(
@@ -100,7 +100,7 @@ def test_default_paradigm_path_falls_back_when_template_cannot_be_written(
     blocked = tmp_path / "blocked"
     blocked.write_text("not a directory", encoding="utf-8")
     monkeypatch.setattr(hook_mod, "PARADIGMS_DIR", str(blocked))
-    monkeypatch.setattr(hook_mod, "USER_PARADIGM_PATH", str(blocked / "PARADIGM.yaml"))
+    monkeypatch.setattr(hook_mod, "USER_PARADIGM_PATH", str(blocked / "default.yaml"))
     fallback = tmp_path / "fallback.yaml"
     monkeypatch.setattr(hook_mod, "DEFAULT_PARADIGM_PATH", str(fallback))
 

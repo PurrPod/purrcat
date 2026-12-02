@@ -6,11 +6,11 @@
 
 | 阶段 | 时机 | 典型 hook |
 | --- | --- | --- |
-| `on_build_system_prompt` | 构建系统提示时 | `injection` |
+| `on_build_system_prompt` | 构建系统提示时 | `injection`、`skill_info`、`mcp_info` |
 | `on_input_received` | 收到用户输入时（携带本批 received_messages） | `keyword_check`、`injection`、`search` |
 | `on_loop_start` | 一轮循环开始时 | `injection`、`skill_info`、`file_operation` |
 | `on_loop_epoch` | 循环内每个 epoch（每次模型调用）前 | `injection`、`file_operation`、`command_run` |
-| `on_tool_calling` | 即将调用工具时 | `tool_use_check`、`injection` |
+| `on_tools_executed` | 本批工具执行完成后 | `tool_use_check`、`injection` |
 | `on_loop_end` | 一轮循环结束判定时 | `tool_use_check`、`file_operation` |
 
 > `keyword_check`（in检查）只检查「本批收到的输入」是否含关键词，因此仅在带 `received_messages` 的
@@ -31,15 +31,18 @@
 | action | 必填参数 | 说明 |
 | --- | --- | --- |
 | `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用`（含 `@MEMO` / `@MEMO3` 注入最近 n 条短期记忆，默认 5） |
-| `skill_info` | `skills` | 拼装指定技能的描述提示；缺失时给 `failed_prompt` |
+| `skill_info` | `skills` | 拼装指定技能的知识；`type: info`（默认）只给名称与描述，`type: full` 注入整份 SKILL.md；缺失时给 `failed_prompt` |
+| `mcp_info` | `mcp_servers` | 拼装指定 MCP 服务器的工具知识；`type: info`（默认）只给工具名，`type: full` 额外给描述与参数 schema；缺失时给 `failed_prompt` |
 | `search` | `query` | 调 Search 检索并注入结果，`route` ∈ `skill`/`mcp`/`memory`/`local`/`web`/`all`（并行搜 local 与 memory 后合并）；`limit` 为每条路由返回条数（默认 5，范围 1–15）；`min_score` 为置信度阈值（默认 0.30，范围 0–1，所有路由生效；`memory` 会过滤事件融合分、经验相似度与图谱置信度） |
-| `tool_use_check` | `name` | 检查本轮是否调用**原生工具** `name`（可要求 `parameter_check`），据此放行或回打；检查 MCP 工具须用 `CallMCP` 的参数检查（见下方「工具使用检查的语义」） |
+| `tool_use_check` | `name` | 检查本轮是否调用**原生工具** `name`（可要求 `parameter_check`）；`on_tools_executed` 只配 `successed_prompt`（使用提示），`on_loop_end` 只配 `failed_prompt` 与 `max_count`；检查 MCP 工具须用 `CallMCP` 的参数检查（见下方「工具使用检查的语义」） |
 | `keyword_check` | `keyword` | in检查：看本批输入里有没有 `keyword`，`type` 只检查该类型的消息（留空不限）。只在 `on_input_received` 上有意义，且只做提示注入、不拦截输入（见下方「in检查的语义」）|
 | `file_operation` | `action` | 文件检查/操作，`action` ∈ `read`/`exist_check`/`write_in`/`add_in`/`delete` |
-| `command_run` | `command` | 执行命令并按结果判定（`on_loop_epoch` 常用） |
+| `command_run` | `command`、`args` | 把命令交给常驻终端执行（与「文件管理」终端共用 shell）：`command` 是可执行文件，`args` 是字符串数组；不截获输出、不参与通过/不通过，也不注入提示 |
 
-**通用可选参数**：`delay`（仅第 `delay` 个 epoch 执行）、`interval`（每 `interval` 个 epoch 执行一次）、
-`expect`（仅 `on_loop_end`：取 `false` 或 `"fail"` 时，表示该检查“未满足”才算通过，用以放行跳出循环）。
+**通用可选参数**：`delay`（仅第 `delay` 个 epoch 执行一次）、`interval`（每 `interval` 个 epoch 执行一次；
+`delay` 与 `interval` 互斥，同时写判 error）、
+`max_count`（仅 `on_loop_end` 的检查类动作：一轮内允许不通过的最大次数，
+默认 `1`；超过后放弃拦截，避免同一条件无限反复报错）。
 
 ## 周期性提醒的注入规则（禁止每轮都注入）
 
@@ -54,7 +57,7 @@
   ```
 
 - **禁止在 `on_loop_epoch` 不写 `interval` / `delay` 直接 `injection`**：那等于每一轮、每次模型调用前都把
-  同一段话塞进上下文，既挤占上下文又严重干扰任务执行。
+  同一段话塞进上下文，既挤占上下文又严重干扰任务执行。`delay` 与 `interval` 只能二选一，同时写会判 error。
 - 如果某段提示确实“每一轮都必须存在”，说明它属于**系统的常驻约束**，应该放进 `on_build_system_prompt`，
   而不是在循环里重复注入。
 - 只在第 N 轮注入一次（开局交底、中途某轮才提醒）用 `delay: N`。
@@ -62,42 +65,29 @@
 ## 检查类动作的通用语义（提示词才是产出）
 
 - 检查类动作——`tool_use_check`、`keyword_check`、`file_operation` 的 `read`/`exist_check`/`delete`、
-  `command_run`、`skill_info`——只做两件事：**判断通过 / 不通过**，并把 `successed_prompt` / `failed_prompt`
-  以 role=user 的提示消息注入回历史给模型看。
+  `skill_info`、`mcp_info`——负责**判断通过 / 不通过**，并在需要时注入提示。
+  `command_run` 不属于检查类，只负责执行，不产生提示。
+  `file_operation` 只使用 `failed_prompt`；`tool_use_check` / `keyword_check` 可用 `successed_prompt`。
 - 因此**不写提示词的检查等于白写**：条件不通过时既没有回打理由，也没有任何内容注入给模型。
-  除「纯放行的闸门」外，检查类动作都应写出 `failed_prompt`（告诉模型“你漏了什么、该补什么”）。
+  除「纯放行的闸门」和 `on_tools_executed` 的 `tool_use_check` 外，检查类动作都应写出 `failed_prompt`（告诉模型“你漏了什么、该补什么”）。
 - 各阶段「不通过」的后果不同，写提示词前先想清楚这个检查归谁管：
 
   | 阶段 | 不通过时的后果 | 提示词效果 |
   | --- | --- | --- |
-  | `on_tool_calling` | 拦下本次工具调用的后续流程、继续循环 | 注入 `failed_prompt`，模型据此重来 |
-  | `on_loop_end` | 未达 `loop_end_max_retry` 上限时整轮打回重试（系统另附一条「未满足结束循环条件，已自动打回」）| 注入 `failed_prompt`；**通过时 `successed_prompt` 不生效**（结束即静默放行）|
+  | `on_tools_executed` | 工具已执行完；失败只追加提示并继续循环，不能撤销本次调用 | 其它检查注入 `failed_prompt`；`tool_use_check` 未命中时静默放行 |
+  | `on_loop_end` | 未达 `loop_end_max_retry` 上限时整轮打回重试（系统另附一条「未满足结束循环条件，已自动打回」）| 注入 `failed_prompt`；通过时静默放行 |
   | `on_input_received` | **不拦不挡，只做提示**（不决定循环能否结束）| 命中注入 `successed_prompt`，未命中注入 `failed_prompt` |
 
 - 结论：挂在 `on_input_received` 上的检查**价值 100% 体现在提示词上**，只写检查条件、两个提示词都留空，
   是最典型的“写了但没用”的写法。
 
-## 退出期望 `expect`（只对 `on_loop_end` 生效）
+## 退出检查只有“期望成功”
 
-- **不写 `expect` ＝ 期望成功（默认玩法）**：该检查条件**满足**才允许结束这一轮循环。
-  绝大多数检查都属于这一类，所以 `on_loop_end` 里没写 `expect` 不是漏项，而是默认就按“期望成功”跑。
-- **写 `expect: false`（等价于 `"fail"`）＝ 期望失败**：该条件**不满足**才算通过、才允许结束循环。
-  用于“看到某现象就继续干、看不到才收工”的反向看门逻辑，例如“结束时草稿文件必须已被清理”。
-- 注意事项：
-  - `expect` **只对 `on_loop_end` 生效**，挂在其他阶段会被忽略；
-  - 期望失败时，“条件满足”反而成了拦下循环的原因，所以此时的 `failed_prompt` 要写成
-    “条件出现了，必须继续处理”的提示，而不是普通的“你漏了某步”。
-- 典型写法（期望失败）：
+`on_loop_end` 的检查统一按**条件满足才允许结束**处理：满足即放行，不满足就注入 `failed_prompt`
+并打回重试。没有反向的 `expect` 字段，也不需要为此维护两套提示词。
 
-  ```yaml
-  on_loop_end:
-    # 期望失败：草稿还没被删除（exist_check 仍成立）就继续干活，删掉了才允许收工
-    - file_operation:
-        action: exist_check
-        path: agent_vm/output/draft.md
-        expect: false
-        failed_prompt: "草稿文件仍在，说明还没收尾，请处理干净后再结束。"
-  ```
+需要“看到某现象就不能收工”的反向逻辑，请写成正向检查（例如把 `exist_check` 换成 `delete` 后的
+`exist_check`，或直接检查目标产物是否已存在）。
 
 ## in检查（`keyword_check`）的语义
 
@@ -127,6 +117,10 @@
 
 - **外部拓展工具（MCP）不是原生工具**，模型是通过原生工具 `CallMCP(server_name, tool_name, arguments)` 间接调用的。
   所以**要检查「是否用了某个 MCP 工具」，必须检查 `CallMCP` 的入参**，而不是把 MCP 工具名直接写进 `name`（那样永远匹配不到）：
+- `on_tools_executed` 只拿到**当前这批**工具调用，且只用于提示「已使用该工具」：
+  命中时注入 `successed_prompt`，未命中时静默放行，不配 `failed_prompt` / `max_count`。
+- `on_loop_end` 拿到的是**整轮累计**，用于决定能否结束；未命中时注入 `failed_prompt` 并打回，
+  可配 `max_count` 兜底。
 
   ```yaml
   - tool_use_check:
@@ -137,19 +131,25 @@
       failed_prompt: "结束前请先用 CallMCP 调用 chrome_navigate。"
   ```
 
-- **skill 与 MCP 都必须真实存在于宿主机**才能被检查或注入：`skill_info.skills`、`search(route='mcp')` 等注入动作，
+- **skill 与 MCP 都必须真实存在于宿主机**才能被检查或注入：`skill_info.skills`、`mcp_info.mcp_servers`、`search(route='mcp')` 等注入动作，
   以及上面的 `CallMCP` 参数检查，都只有在宿主机确实装了这个 skill / 配了这个 MCP 时才成立；
   不存在时注入会走 `failed_prompt`，`CallMCP` 也会直接报「不在配置里」。
   **因此写这些名字之前必须先用 `Search` 工具查证**（`route="skill"` / `route="mcp"` / `route="local"`），
   确认存在再写；搜不到就不写，不要凭印象编造技能名或 MCP 工具名。
 
+- `tool_use_check` 在 `on_tools_executed` 命中时不会静默：没写 `successed_prompt` 时默认注入
+  「已检测到工具调用：X」；有 `parameter_check` 时说明「参数条件已满足」。未命中时不注入任何提示。
+- 挂在 `on_loop_end` 时只做放行/打回：通过即静默放行（`successed_prompt` 不生效），
+  未通过才注入 `failed_prompt`。
 - `parameter_check` 的匹配语义：拿**本轮实际调用 `name` 工具时的入参**逐项比对；一项内多个键需**同时**命中（值精确相等），
   多项之间为**或**——任一项命中即视为「用了且满足条件」。
 
 ## `@引用` 符号
 
 `injection.content` 内可直接使用：
-`@RULES`、`@SOUL`、`@MEMORY`、`@SYS`、`@USERQUERY`、`@TASKSPACE`、`@PLAN`。
+`@RULES`、`@SOUL`、`@MEMORY`、`@MEMO` / `@MEMO3`（最近 n 条短期记忆）、`@SYS`、`@USERQUERY`、`@TASKSPACE`、`@PLAN`、`@BUDGET`。
 
+> `@TASKSPACE` 只在 `enable` 含 `worker` 的范式里有效；`enable` 含 `main`（或省略，默认 main）时校验器会直接报错。
+>
 > `@PLAN` 展开为**当前会话最近一次 BrainStorm 落盘的总计划**（主干 Main 纲要 + 后台支线任务明细）。
 > BrainStorm 每次被调用都会整体刷新这份计划；会话尚无计划时展开为「暂无 BrainStorm 计划」。

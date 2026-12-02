@@ -160,7 +160,7 @@ def test_tool_batch_runs_after_assistant_is_persisted(monkeypatch):
         "model:stream",
         "phase:processing",
         "tool:Bash",
-        "on_tool_calling",
+        "on_tools_executed",
         "on_loop_epoch",
         "phase:thinking",
         "model:stream",

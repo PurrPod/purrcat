@@ -2,7 +2,7 @@
 
 > 源码：`src/server/api/paradigms.py` ｜ 前缀：`/api/paradigms` ｜ 端点：5 个
 
-PARADIGM（Agent Loop）配置文件管理接口。所有配置存放于 `~/.purrcat/paradigms/` 下，一个文件一个 loop：`PARADIGM.yaml` 为默认 Agent Loop，其它文件为可切换编辑的备选 loop。
+AgentLoop（paradigm）配置文件管理接口。所有配置存放于 `~/.purrcat/paradigms/` 下，一个文件一个 loop：`default.yaml` 为默认 Agent Loop，其它文件为可切换编辑的备选 loop。
 
 **约定**
 
@@ -24,15 +24,15 @@ PARADIGM（Agent Loop）配置文件管理接口。所有配置存放于 `~/.pur
 
 ```json
 {
-  "default": "PARADIGM",
+  "default": "default",
   "files": [
-    { "name": "PARADIGM", "is_default": true, "description": "default system loop" },
+    { "name": "default", "is_default": true, "description": "default system loop" },
     { "name": "coding", "is_default": false, "description": "代码任务专用循环" }
   ]
 }
 ```
 
-`default` 为默认棱式的 base 名；`files` 列出目录下 `enable` 含 `main` 的 `.yaml` 文件（默认文件排在首位）；`description` 取 YAML 顶层字段，缺省为空串；`enable: worker` 的 Worker 不在此列表，见 [workers.md](workers.md)。列出前会确保默认 `PARADIGM.yaml` 存在。
+`default` 为默认棱式的 base 名；`files` 列出目录下 `enable` 含 `main` 的 `.yaml` 文件（默认文件排在首位）；`description` 取 YAML 顶层字段，缺省为空串；`enable: worker` 的 Worker 不在此列表，见 [workers.md](workers.md)。列出前会确保默认 `default.yaml` 存在。
 
 **示例**
 
@@ -44,7 +44,7 @@ curl 'http://127.0.0.1:8000/api/paradigms'
 
 ## POST `/api/paradigms/reset`
 
-把默认 `PARADIGM.yaml` 覆盖为随包模板 `src/agent/system_rules/PARADIGM.yaml`，用于「恢复默认」。同目录下其它自定义 loop 不受影响。
+把默认 `default.yaml` 覆盖为随包模板 `src/agent/system_rules/default.yaml`，用于「恢复默认」。同目录下其它自定义 loop 不受影响。
 
 **请求**
 
@@ -56,8 +56,8 @@ curl 'http://127.0.0.1:8000/api/paradigms'
 ```json
 {
   "ok": true,
-  "name": "PARADIGM",
-  "path": "/abs/path/paradigms/PARADIGM.yaml"
+  "name": "default",
+  "path": "/abs/path/paradigms/default.yaml"
 }
 ```
 
@@ -83,7 +83,7 @@ curl -X POST 'http://127.0.0.1:8000/api/paradigms/reset'
 
 ```json
 {
-  "name": "PARADIGM",
+  "name": "default",
   "data": {}
 }
 ```
@@ -93,7 +93,7 @@ curl -X POST 'http://127.0.0.1:8000/api/paradigms/reset'
 **示例**
 
 ```bash
-curl 'http://127.0.0.1:8000/api/paradigms/PARADIGM'
+curl 'http://127.0.0.1:8000/api/paradigms/default'
 ```
 
 ---
@@ -133,7 +133,7 @@ curl -X POST 'http://127.0.0.1:8000/api/paradigms/coding' \
 
 ## DELETE `/api/paradigms/{name}`
 
-删除指定 paradigm（默认 `PARADIGM.yaml` 除外）。
+删除指定 paradigm（默认 `default.yaml` 除外）。
 
 **请求**
 
@@ -150,7 +150,7 @@ curl -X POST 'http://127.0.0.1:8000/api/paradigms/coding' \
 }
 ```
 
-尝试删除默认 `PARADIGM` 或名称不合法时返回 `400`。
+尝试删除默认 `default`（旧名 `PARADIGM` 仍受保护）或名称不合法时返回 `400`。
 
 **示例**
 

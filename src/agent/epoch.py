@@ -113,13 +113,13 @@ def run_epoch(
         agent._record_usage(usage)
     has_tools = agent._process_assistant_message(msg_resp)
 
-    # 本次消息发起的那一批工具调用（on_tool_calling 的 tool_use_check 只查这一批）
+    # 本次消息发起的那一批工具调用（on_tools_executed 的 tool_use_check 只查这一批）
     current_tools = record_tool_usage(msg_resp.tool_calls, used_tools)
 
     if has_tools:
         should_pause = agent._execute_tool_calls(msg_resp.tool_calls)
         all_tool_success = agent._inject_hook_results(
-            "on_tool_calling",
+            "on_tools_executed",
             epoch=loop_epoch,
             used_tools=current_tools,  # 只看本次调用的工具
         )

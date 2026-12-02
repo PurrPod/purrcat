@@ -14,6 +14,7 @@
 
 import json
 import os
+import re
 import sys
 
 try:
@@ -33,20 +34,26 @@ STAGES = {
     "on_input_received",
     "on_loop_start",
     "on_loop_epoch",
-    "on_tool_calling",
+    "on_tools_executed",
     "on_loop_end",
 }
+
+# 旧阶段名 → 新阶段名；校验时按新名处理并提示迁移
+STAGE_ALIASES = {"on_tool_calling": "on_tools_executed"}
+
+# 会拦住循环结束、max_count 有意义的阶段（只有退出检查）
+BLOCKING_STAGES = {"on_loop_end"}
 
 # 每条 hook 的键 = 动作名（action） → 必填参数列表
 ACTIONS = {
     "injection": ["content"],
     "skill_info": ["skills"],
+    "mcp_info": ["mcp_servers"],
     "search": ["query"],
     "tool_use_check": ["name"],
     "keyword_check": ["keyword"],
     "file_operation": ["action"],
     "command_run": ["command"],
-    "command_on": ["command"],  # 旧版命名，兼容
 }
 
 # file_operation 的 action 取值白名单
@@ -79,12 +86,14 @@ REF_ALIASES = {
     "@USERQUERY",
     "@TASKSPACE",
     "@PLAN",
+    "@BUDGET",
+    "@MEMO",
 }
 
 # 顶层必填字段（硬性）：缺失直接判 error
 REQUIRED_TOP = ["name", "hooks"]
 # 顶层建议字段（软性）：缺失只判 warn
-RECOMMENDED_TOP = ["description", "path"]
+RECOMMENDED_TOP = ["description"]
 # enable 取值白名单：main（聊天范式）/ worker（后台派发）
 ENABLE_MODES = {"main", "worker"}
 
@@ -123,6 +132,15 @@ def validate_agentloop_doc(doc, expected_name=None):
         if key not in doc:
             _check(checks, f"建议字段 `{key}` 存在", False, "warn", f"建议补齐 `{key}`")
 
+    if "path" in doc:
+        _check(
+            checks,
+            "顶层 `path` 已移除",
+            False,
+            "warn",
+            "path 不再参与 AgentLoop 执行，请删除该字段（文件操作里的 path 不受影响）。",
+        )
+
     name = doc.get("name")
     if expected_name and name and str(name) != expected_name:
         _check(
@@ -136,8 +154,23 @@ def validate_agentloop_doc(doc, expected_name=None):
         _check(checks, "name 与文件名一致", True, "error")
 
     retry = doc.get("loop_end_max_retry")
-    if retry is not None and not isinstance(retry, int):
-        _check(checks, "loop_end_max_retry 为整数", False, "warn", f"当前 {retry!r}")
+    if retry is not None:
+        if not isinstance(retry, int) or isinstance(retry, bool):
+            _check(
+                checks,
+                "loop_end_max_retry 为整数",
+                False,
+                "warn",
+                f"当前 {retry!r}",
+            )
+        elif retry < 0:
+            _check(
+                checks,
+                "loop_end_max_retry 为非负整数",
+                False,
+                "error",
+                f"当前 {retry!r}；负数会让第一次失败就被强制放行",
+            )
 
     enable = doc.get("enable")
     if enable is not None:
@@ -175,7 +208,27 @@ def validate_agentloop_doc(doc, expected_name=None):
         return _report(checks)
     _check(checks, "hooks 为非空映射", True, "error")
 
-    for stage, actions in hooks.items():
+    enable_modes = _enable_modes(enable)
+    if "main" in enable_modes and _uses_ref(hooks, "@TASKSPACE"):
+        _check(
+            checks,
+            "@TASKSPACE 仅适用于 worker",
+            False,
+            "error",
+            "enable 含 main（或省略，默认 main）时无法解析 @TASKSPACE；"
+            "该引用只在后台 Worker 的专属工作目录里有效。请改为 worker，或移除该引用。",
+        )
+
+    for raw_stage, actions in hooks.items():
+        stage = STAGE_ALIASES.get(raw_stage, raw_stage)
+        if raw_stage != stage:
+            _check(
+                checks,
+                f"阶段 `{raw_stage}` 已改名",
+                False,
+                "warn",
+                f"请改用 `{stage}`；旧名本次按新名处理。",
+            )
         if stage not in STAGES:
             _check(
                 checks,
@@ -246,6 +299,97 @@ def validate_agentloop_doc(doc, expected_name=None):
                         f"{tname!r} 不是宿主原生工具；外部 MCP 工具请改用 name='CallMCP' 并检查其 tool_name 参数"
                         f"（合法值：{sorted(NATIVE_TOOLS)}）",
                     )
+                if stage == "on_tools_executed" and (
+                    "failed_prompt" in params or "max_count" in params
+                ):
+                    _check(
+                        checks,
+                        "on_tools_executed 的 tool_use_check 只注入使用提示",
+                        False,
+                        "warn",
+                        "该阶段不拦截循环；failed_prompt / max_count 不会生效，请删除，"
+                        "用 successed_prompt 说明检测到的工具调用。",
+                    )
+                if stage == "on_loop_end" and "successed_prompt" in params:
+                    _check(
+                        checks,
+                        "on_loop_end 的 tool_use_check 通过即静默放行",
+                        False,
+                        "warn",
+                        "该阶段通过时会清空提示；successed_prompt 不会生效，请改用 failed_prompt。",
+                    )
+
+            if action in ("skill_info", "mcp_info"):
+                mode = params.get("type")
+                if mode is not None and mode not in ("info", "full"):
+                    _check(
+                        checks,
+                        f"{action}.type 属于 info / full",
+                        False,
+                        "error",
+                        f"未知 type={mode!r}，合法值：info（描述/工具名）、full（全文/工具详情）",
+                    )
+
+            if "delay" in params and "interval" in params:
+                _check(
+                    checks,
+                    f"{action}.delay 与 interval 互斥",
+                    False,
+                    "error",
+                    f"delay={params.get('delay')!r}、interval={params.get('interval')!r}；"
+                    "一个动作只能选一种触发方式",
+                )
+
+            if action == "command_run":
+                if "args" in params:
+                    raw_args = params.get("args")
+                    valid_args = isinstance(raw_args, list) and all(
+                        isinstance(item, str) for item in raw_args
+                    )
+                    _check(
+                        checks,
+                        f"{action}.args 为字符串数组",
+                        valid_args,
+                        "error",
+                        f'args 必须是 JSON 字符串数组（如 ["--flag", "value"]），'
+                        f"收到: {raw_args!r}",
+                    )
+                for legacy in ("return_log", "failed_prompt", "successed_prompt"):
+                    if legacy in params:
+                        _check(
+                            checks,
+                            f"{action}.{legacy} 已移除",
+                            False,
+                            "warn",
+                            "command_run 只负责把命令交给终端执行，不再回传输出，"
+                            "也不参与通过/不通过判断；该字段不会生效，请删除。",
+                        )
+
+            if "max_count" in params:
+                raw_max = params.get("max_count")
+                valid_max = (
+                    isinstance(raw_max, int)
+                    and not isinstance(raw_max, bool)
+                    and raw_max >= 0
+                ) or (isinstance(raw_max, str) and raw_max.isdigit())
+                _check(
+                    checks,
+                    f"{action}.max_count 为非负整数",
+                    valid_max,
+                    "error",
+                    f"未知 max_count={raw_max!r}；它表示一轮内允许检查不通过的最大次数，"
+                    "默认 1，超过即放弃拦截",
+                )
+                valid_position = stage in BLOCKING_STAGES and _is_check_action(
+                    action, params
+                )
+                _check(
+                    checks,
+                    f"{action}.max_count 用在会拦流程的检查动作上",
+                    valid_position,
+                    "warn",
+                    "max_count 仅在 on_loop_end 的检查动作上生效；当前位置会被忽略",
+                )
 
             if action == "file_operation":
                 op = params.get("action")
@@ -265,17 +409,36 @@ def validate_agentloop_doc(doc, expected_name=None):
                         "warn",
                         "缺少 path，运行时会退化到空路径",
                     )
+                if "successed_prompt" in params:
+                    _check(
+                        checks,
+                        "file_operation.successed_prompt 已移除",
+                        False,
+                        "warn",
+                        "file_operation 只在失败时注入 failed_prompt，成功提示会被忽略；请删除该字段。",
+                    )
 
-            # 检查类动作：产出就是提示词，缺 failed_prompt 等于白写
-            if _is_prompt_less_check(action, params):
+            # 检查类动作：产出就是提示词
+            prompt_key = _required_prompt_key(action, params, stage)
+            if prompt_key and not _has_text(params.get(prompt_key)):
                 _check(
                     checks,
-                    f"检查类动作 `{action}` 写了 failed_prompt",
+                    f"检查类动作 `{action}` 写了 {prompt_key}",
                     False,
                     "warn",
                     f"{action} 未写 failed_prompt：检查不通过时不会有任何提示注入给模型"
                     "（挂在 on_input_received 上更是毫无效果）。"
-                    "除非它只当「纯放行的闸门」用，否则请补 failed_prompt（必要时再补 successed_prompt）",
+                    "除非它只当「纯放行的闸门」用，否则请补 failed_prompt",
+                )
+
+            if "expect" in params:
+                _check(
+                    checks,
+                    f"{action}.expect 已废弃",
+                    False,
+                    "warn",
+                    "检查类动作统一按“期望成功”处理；expect 会被忽略。请删除该字段，"
+                    "把逆向结束条件改写成正向检查。",
                 )
 
             # 关键词汇：@引用 符号白名单
@@ -296,46 +459,72 @@ def _has_text(value):
     return bool(str(value or "").strip())
 
 
-def _is_prompt_less_check(action, params):
-    """检查类动作是否漏写了提示词（检查只有配上提示词才对模型可见）。
+def _enable_modes(raw):
+    """归一 enable；省略时按默认 main 处理。"""
+    if raw is None:
+        return {"main"}
+    values = raw if isinstance(raw, (list, tuple, set)) else [raw]
+    modes = {str(value) for value in values if isinstance(value, str)}
+    return modes or {"main"}
 
-    - tool_use_check / keyword_check：看 failed_prompt；
-    - file_operation：仅 read / exist_check / delete 属于检查，看 failed_prompt；
-    - command_run / command_on：return_log 为真时会回传命令输出，此时不再要求 failed_prompt。
-    """
-    if action in ("tool_use_check", "keyword_check"):
-        return not _has_text(params.get("failed_prompt"))
+
+def _is_check_action(action, params):
+    """动作是否属于“通过/不通过 + 提示词”一类检查。"""
+    if action in ("tool_use_check", "keyword_check", "skill_info", "mcp_info"):
+        return True
     if action == "file_operation":
-        return params.get("action") in FILE_CHECK_OPS and not _has_text(
-            params.get("failed_prompt")
-        )
-    if action in ("command_run", "command_on"):
-        return not bool(params.get("return_log")) and not _has_text(
-            params.get("failed_prompt")
-        )
+        return params.get("action") in FILE_CHECK_OPS
     return False
+
+
+def _required_prompt_key(action, params, stage=None):
+    """检查类动作真正会生效的提示字段；非检查动作返回 None。
+
+    `on_tools_executed` 的 tool_use_check 只注入「已使用该工具」的成功提示，
+    不要求 failed_prompt（未命中时静默放行）。
+    """
+    if action == "tool_use_check" and stage == "on_tools_executed":
+        return None
+    return "failed_prompt" if _is_check_action(action, params) else None
+
+
+def _refs_in(value):
+    """收集参数值里形如 @XXX 的引用符号。"""
+    refs = set()
+
+    def walk(item):
+        if isinstance(item, str):
+            for token in item.replace("\n", " ").split():
+                if token.startswith("@"):
+                    base = token.split("/")[0].split("\\")[0].strip(",.;:，。：；")
+                    if base:
+                        refs.add(base)
+        elif isinstance(item, dict):
+            for child in item.values():
+                walk(child)
+        elif isinstance(item, list):
+            for child in item:
+                walk(child)
+
+    walk(value)
+    return refs
+
+
+def _uses_ref(value, alias):
+    return alias in _refs_in(value)
 
 
 def _unknown_refs(params):
     """在参数值里扫描形如 @XXX 的引用，返回未登记符号的集合。"""
-    found = set()
-
-    def walk(v):
-        if isinstance(v, str):
-            for tok in v.replace("\n", " ").split():
-                if tok.startswith("@"):
-                    base = tok.split("/")[0].split("\\")[0].strip(",.;:，。：；")
-                    if base and base not in REF_ALIASES:
-                        found.add(base)
-        elif isinstance(v, dict):
-            for x in v.values():
-                walk(x)
-        elif isinstance(v, list):
-            for x in v:
-                walk(x)
-
-    walk(params)
-    return found
+    unknown = set()
+    for ref in _refs_in(params):
+        if ref in REF_ALIASES:
+            continue
+        # @MEMO3 / @MEMO10 这类带条数的短期记忆引用
+        if re.fullmatch(r"@MEMO\d{1,2}", ref):
+            continue
+        unknown.add(ref)
+    return unknown
 
 
 def _report(checks):

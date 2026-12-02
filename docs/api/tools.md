@@ -642,7 +642,7 @@ curl -X POST 'http://127.0.0.1:8000/api/tools/market/agentloops/install' -H 'Con
 
 ## POST `/api/tools/market/agentloops/uninstall`
 
-卸载 AgentLoop：删除 `paradigms` 目录下对应的 YAML（默认 `PARADIGM` 除外）。
+卸载 AgentLoop：删除 `paradigms` 目录下对应的 YAML（默认 `default` 除外）。
 
 **请求**
 
@@ -656,7 +656,7 @@ curl -X POST 'http://127.0.0.1:8000/api/tools/market/agentloops/install' -H 'Con
 { "status": "success", "message": "AgentLoop 'demo' 已删除" }
 ```
 
-未安装该 AgentLoop 时返回 `404`；名称为 `PARADIGM`（大小写不敏感）或含 `/`、`\`、`..` 时返回 `400`。
+未安装该 AgentLoop 时返回 `404`；名称为 `default`、旧名 `PARADIGM`（均大小写不敏感）或含 `/`、`\`、`..` 时返回 `400`。
 
 **示例**
 

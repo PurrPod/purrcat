@@ -25,11 +25,11 @@ multiprocessing.freeze_support()
 
 ```text
 on_loop_start → while: on_loop_epoch → 调模型
-  ├─ 有 tool_calls → 执行 → on_tool_calling
+  ├─ 有 tool_calls → 执行 → on_tools_executed
   └─ 无 → on_loop_end → 通过则结束；否则注入 workflow_hint 重试
 ```
 
-Hook 阶段固定为 `on_build_system_prompt / on_loop_start / on_loop_epoch / on_tool_calling / on_loop_end / on_input_received`，由范式（AgentLoop）声明。范式存于 `~/.purrcat/paradigms/*.yaml`，会话可在 `meta.json` 绑定并热切换（不重建系统提示，保 KV Cache）。细节见 [AgentLoop 开发](../plugins/agentloop.md)。
+Hook 阶段固定为 `on_build_system_prompt / on_loop_start / on_loop_epoch / on_tools_executed / on_loop_end / on_input_received`，由范式（AgentLoop）声明。范式存于 `~/.purrcat/paradigms/*.yaml`，会话可在 `meta.json` 绑定并热切换（不重建系统提示，保 KV Cache）。细节见 [AgentLoop 开发](../plugins/agentloop.md)。
 
 ## 会话存储
 

@@ -1,7 +1,6 @@
 name: "default_worker"
 description: "默认通用后台 Worker：有 Spec 时按 Spec 执行并回写进度，无 Spec 时直接执行 prompt"
 enable: worker
-loop_end_max_retry: 3
 hooks:
   on_build_system_prompt:
     - injection:

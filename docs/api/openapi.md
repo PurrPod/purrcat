@@ -281,7 +281,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | alias | string | 否 | 会话显示名称 |
-| paradigm | string | 否 | paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 PARADIGM.yaml |
+| paradigm | string | 否 | paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 default.yaml |
 | project_id | string | 否 | 所属项目 id；非空时新建在项目内，并注入该项目的文档库位置与 git 交接约定 |
 | draft | boolean | 否 | 草稿会话：先落盘空会话，首条消息到达后再构建系统提示 |
 
@@ -410,7 +410,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 **标题**：Get Session Paradigm Api
 
-读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 PARADIGM。
+读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 default。
 
 #### 参数
 
@@ -443,7 +443,7 @@ SSE：按 ACP session 订阅对应 purrcat 会话的事件流
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| paradigm | string | 否 | 要切换到的 AgentLoop 名；为空恢复默认 PARADIGM |
+| paradigm | string | 否 | 要切换到的 AgentLoop 名；为空恢复默认 Agent Loop（default.yaml） |
 
 #### 响应
 
@@ -1952,7 +1952,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 **标题**：Reset Paradigm Api
 
-把默认 PARADIGM.yaml 覆盖为随包模板（其它自定义 loop 不受影响）。
+把默认 default.yaml 覆盖为随包模板（其它自定义 loop 不受影响）。
 
 #### 响应
 
@@ -2006,7 +2006,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 **标题**：Delete Paradigm Api
 
-删除指定 paradigm（默认 PARADIGM.yaml 除外）。
+删除指定 paradigm（默认 default.yaml 除外）。
 
 #### 参数
 
@@ -2570,7 +2570,7 @@ Dreaming 开关、上次执行时间与运行状态。
 
 **标题**：Uninstall Agentloop Api
 
-卸载 AgentLoop：删除 paradigms 目录下对应的 YAML（默认 PARADIGM 除外）。
+卸载 AgentLoop：删除 paradigms 目录下对应的 YAML（默认 default 除外）。
 
 #### 请求体
 

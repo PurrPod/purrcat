@@ -496,7 +496,7 @@
           },
           "paradigm": {
             "default": "",
-            "description": "paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 PARADIGM.yaml",
+            "description": "paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 default.yaml",
             "title": "Paradigm",
             "type": "string"
           },
@@ -549,7 +549,7 @@
         "properties": {
           "paradigm": {
             "default": "",
-            "description": "要切换到的 AgentLoop 名；为空恢复默认 PARADIGM",
+            "description": "要切换到的 AgentLoop 名；为空恢复默认 Agent Loop（default.yaml）",
             "title": "Paradigm",
             "type": "string"
           }
@@ -5040,7 +5040,7 @@
     },
     "/api/paradigms/reset": {
       "post": {
-        "description": "把默认 PARADIGM.yaml 覆盖为随包模板（其它自定义 loop 不受影响）。",
+        "description": "把默认 default.yaml 覆盖为随包模板（其它自定义 loop 不受影响）。",
         "operationId": "reset_paradigm_api_api_paradigms_reset_post",
         "responses": {
           "200": {
@@ -5064,7 +5064,7 @@
     },
     "/api/paradigms/{name}": {
       "delete": {
-        "description": "删除指定 paradigm（默认 PARADIGM.yaml 除外）。",
+        "description": "删除指定 paradigm（默认 default.yaml 除外）。",
         "operationId": "delete_paradigm_api_api_paradigms__name__delete",
         "parameters": [
           {
@@ -5823,7 +5823,7 @@
     },
     "/api/sessions/{session_id}/paradigm": {
       "get": {
-        "description": "读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 PARADIGM。",
+        "description": "读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 default。",
         "operationId": "get_session_paradigm_api_api_sessions__session_id__paradigm_get",
         "parameters": [
           {
@@ -6957,7 +6957,7 @@
     },
     "/api/tools/market/agentloops/uninstall": {
       "post": {
-        "description": "卸载 AgentLoop：删除 paradigms 目录下对应的 YAML（默认 PARADIGM 除外）。",
+        "description": "卸载 AgentLoop：删除 paradigms 目录下对应的 YAML（默认 default 除外）。",
         "operationId": "uninstall_agentloop_api_api_tools_market_agentloops_uninstall_post",
         "requestBody": {
           "content": {

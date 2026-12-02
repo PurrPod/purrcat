@@ -44,7 +44,7 @@ curl 'http://127.0.0.1:8000/api/sessions'
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
 | `alias` | body | string | 否 | 会话别名，默认 `New Session` |
-| `paradigm` | body | string | 否 | `paradigms/` 下的文件名（不带 `.yaml`）；为空则用默认 `PARADIGM.yaml` |
+| `paradigm` | body | string | 否 | `paradigms/` 下的文件名（不带 `.yaml`）；为空则用默认 `default.yaml` |
 | `project_id` | body | string | 否 | 项目 id；非空时把该项目文档库的位置与 git 交接约定注入系统提示，并写入会话归属 |
 | `draft` | body | boolean | 否 | `true` 时先落盘一个空会话并标记 `draft`，系统提示词延迟到首条消息到达时构建；默认 `false`（立即构建） |
 
@@ -257,7 +257,7 @@ curl -X POST 'http://127.0.0.1:8000/api/sessions/session_xxx/branch' -H 'Content
 
 ## GET `/api/sessions/{session_id}/paradigm`
 
-读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 `PARADIGM.yaml`。
+读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 `default.yaml`。
 
 **请求**
 
@@ -288,7 +288,7 @@ curl 'http://127.0.0.1:8000/api/sessions/session_xxx/paradigm'
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
 | `session_id` | path | string | 是 | 会话 id |
-| `paradigm` | body | string | 否 | 目标 paradigm 名；为空表示恢复默认 `PARADIGM.yaml` |
+| `paradigm` | body | string | 否 | 目标 paradigm 名；为空表示恢复默认 `default.yaml` |
 
 **响应**
 

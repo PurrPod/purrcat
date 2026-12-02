@@ -81,6 +81,17 @@ def get_skill_content(skill_name: str) -> str:
     return parsed_data["content"]
 
 
+def get_skill_markdown(skill_name: str) -> str:
+    """读取 SKILL.md 原文（含 frontmatter），供 full 模式整体注入。"""
+    md_file, _ = _find_skill_md_file(skill_name)
+    if not md_file.exists():
+        return ""
+    try:
+        return md_file.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
 def get_skill_info(skill_name: str) -> dict:
     md_file, sandbox_dir = _find_skill_md_file(skill_name)
     if not md_file.exists():

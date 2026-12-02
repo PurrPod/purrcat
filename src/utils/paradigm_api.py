@@ -1,9 +1,9 @@
-"""PARADIGM（Agent Loop）配置文件的读写工具。
+"""Agent Loop 配置文件的读写工具。
 
 所有 Agent Loop 配置存放于 ~/.purrcat/paradigms/ 下，一个文件一个 loop：
-  - PARADIGM.yaml 为默认 Agent Loop；
+  - default.yaml 为默认 Agent Loop；
   - 其它文件为可切换编辑的备选 loop。
-首次访问时若无 PARADIGM.yaml，用 src/utils/initial.py 里的默认模板就地生成一份再读取。
+首次访问时若无 default.yaml，用 src/utils/initial.py 里的默认模板就地生成一份再读取。
 """
 
 import os
@@ -13,25 +13,31 @@ import yaml
 
 from src.utils.config import PARADIGMS_DIR
 
-DEFAULT_FILE_NAME = "PARADIGM.yaml"
-DEFAULT_FILE_BASE = "PARADIGM"  # 前端展示/路由用的 base 名
+DEFAULT_FILE_NAME = "default.yaml"
+DEFAULT_FILE_BASE = "default"  # 前端展示/路由用的 base 名
+LEGACY_DEFAULT_FILE_NAME = "PARADIGM.yaml"  # 旧默认文件名，仅用于一次性迁移
 
 # 顶层 enable 取值；缺省按 main（聊天范式）处理
 MODE_MAIN = "main"
 MODE_WORKER = "worker"
 BUILTIN_WORKER_NAME = "default_worker"
+# 内置 Worker 模板：目标名（paradigms/<name>.yaml）→ 随包模板文件名
+BUILTIN_WORKERS = (
+    (BUILTIN_WORKER_NAME, "DEFAULT_WORKER.yaml"),
+    ("visual_worker", "VISUAL_WORKER.yaml"),
+)
 
 # 仅限制危险字符，允许中文等普通文件名
 _INVALID_NAME = re.compile(r"[/\\:\x00-\x1f]")
 
 
-def _worker_template_path() -> str:
-    """内置 default_worker 模板与 PARADIGM.yaml 同目录，随包分发。"""
+def _worker_template_path(filename: str = "DEFAULT_WORKER.yaml") -> str:
+    """内置 worker 模板与 default.yaml 同目录，随包分发。"""
     return os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "agent",
         "system_rules",
-        "DEFAULT_WORKER.yaml",
+        filename,
     )
 
 
@@ -73,25 +79,33 @@ def assert_chat_paradigm(name) -> None:
         )
 
 
-def builtin_worker_text() -> str:
-    """读取内置 default_worker 的 YAML 模板文本。"""
-    with open(_worker_template_path(), "r", encoding="utf-8") as f:
+def builtin_worker_text(filename: str = "DEFAULT_WORKER.yaml") -> str:
+    """读取内置 worker 的 YAML 模板文本。"""
+    with open(_worker_template_path(filename), "r", encoding="utf-8") as f:
         return f.read()
 
 
-def ensure_builtin_worker_paradigm() -> str:
-    """缺失时把内置 default_worker 播种到 paradigms 目录，已存在则不覆盖。"""
+def ensure_builtin_worker_paradigms() -> list[str]:
+    """缺失时把内置 worker 播种到 paradigms 目录，已存在则不覆盖。"""
     os.makedirs(PARADIGMS_DIR, exist_ok=True)
-    target = os.path.join(PARADIGMS_DIR, f"{BUILTIN_WORKER_NAME}.yaml")
-    if not os.path.exists(target):
-        with open(target, "w", encoding="utf-8") as f:
-            f.write(builtin_worker_text())
-        print(f"[+] 内置 Worker 范式已同步: {target}")
-    return target
+    paths = []
+    for name, filename in BUILTIN_WORKERS:
+        target = os.path.join(PARADIGMS_DIR, f"{name}.yaml")
+        if not os.path.exists(target):
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(builtin_worker_text(filename))
+            print(f"[+] 内置 Worker 范式已同步: {target}")
+        paths.append(target)
+    return paths
+
+
+def ensure_builtin_worker_paradigm() -> str:
+    """兼容入口：确保全部内置 worker 已播种，返回 default_worker 路径。"""
+    return ensure_builtin_worker_paradigms()[0]
 
 
 def reset_default_paradigm() -> str:
-    """把默认 PARADIGM.yaml 覆盖为随包模板，返回路径（用户其它 loop 不受影响）。"""
+    """把默认 default.yaml 覆盖为随包模板，返回路径（用户其它 loop 不受影响）。"""
     os.makedirs(PARADIGMS_DIR, exist_ok=True)
     target = os.path.join(PARADIGMS_DIR, DEFAULT_FILE_NAME)
     # 模板定义在 initial.py（懒加载，避免 import 环）
@@ -103,15 +117,19 @@ def reset_default_paradigm() -> str:
 
 
 def ensure_default_paradigm() -> str:
-    """确保 paradigms 目录与默认 PARADIGM.yaml 存在（缺失时用随包模板生成），返回其路径。"""
+    """确保 paradigms 目录与默认 default.yaml 存在，返回其路径。"""
     target = os.path.join(PARADIGMS_DIR, DEFAULT_FILE_NAME)
+    legacy = os.path.join(PARADIGMS_DIR, LEGACY_DEFAULT_FILE_NAME)
+    # 旧版本把默认范式写成 PARADIGM.yaml；保留用户改动，直接改名迁移
+    if not os.path.exists(target) and os.path.exists(legacy):
+        os.replace(legacy, target)
     if not os.path.exists(target):
         return reset_default_paradigm()
     return target
 
 
 def resolve_paradigm_path(name=None) -> str:
-    """把范式名（不带 .yaml）解析为绝对路径；name 为空或缺文件时回落到默认 PARADIGM.yaml。"""
+    """把范式名（不带 .yaml）解析为绝对路径；name 为空或缺文件时回落到默认 default.yaml。"""
     if name:
         try:
             base = _safe_name(name)
@@ -138,7 +156,11 @@ safe_name = _safe_name  # 对外公开的别名，避免 API 层触碰私有函�
 
 
 def _path_of(name: str) -> str:
-    return os.path.join(PARADIGMS_DIR, f"{_safe_name(name)}.yaml")
+    base = _safe_name(name)
+    # 旧会话可能仍绑定 "PARADIGM"；统一落回新的默认文件
+    if base.lower() == "paradigm":
+        base = DEFAULT_FILE_BASE
+    return os.path.join(PARADIGMS_DIR, f"{base}.yaml")
 
 
 def _is_chat_paradigm(base: str) -> bool:
@@ -219,8 +241,8 @@ def save_paradigm(name: str, data: dict) -> str:
 
 def delete_paradigm(name: str) -> None:
     base = _safe_name(name)
-    if base == DEFAULT_FILE_BASE:
-        raise ValueError("默认 PARADIGM.yaml 不允许删除")
+    if base.lower() in (DEFAULT_FILE_BASE, "paradigm"):
+        raise ValueError("默认 default.yaml 不允许删除")
     path = _path_of(base)
     if os.path.exists(path):
         os.remove(path)

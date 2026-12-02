@@ -12,7 +12,6 @@ def test_default_paradigm_template_is_unchanged():
     text = initial_templates.DEFAULT_PARADIGM_YAML
 
     assert 'name: "default"' in text
-    assert "loop_end_max_retry: 3" in text
     assert "@RULES" in text and "@SOUL" in text
 
 

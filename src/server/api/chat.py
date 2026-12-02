@@ -29,7 +29,7 @@ class NewSessionReq(BaseModel):
     alias: str = Field(default="New Session", description="会话显示名称")
     paradigm: str = Field(
         default="",
-        description="paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 PARADIGM.yaml",
+        description="paradigms/ 下的文件名（不带 .yaml）；为空则使用默认 default.yaml",
     )
     project_id: str = Field(
         default="",
@@ -43,7 +43,8 @@ class NewSessionReq(BaseModel):
 
 class ParadigmSwitchReq(BaseModel):
     paradigm: str = Field(
-        default="", description="要切换到的 AgentLoop 名；为空恢复默认 PARADIGM"
+        default="",
+        description="要切换到的 AgentLoop 名；为空恢复默认 Agent Loop（default.yaml）",
     )
 
 
@@ -230,7 +231,7 @@ def create_new_session(req: NewSessionReq):
 
 @router.get("/sessions/{session_id}/paradigm")
 def get_session_paradigm_api(session_id: str):
-    """读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 PARADIGM。"""
+    """读取某会话当前绑定的 Agent Loop（paradigm）；空串表示使用默认 default。"""
     import json
     import os
 

@@ -560,12 +560,12 @@ def install_agentloop_api(req: InstallAgentloopReq):
 
 @router.post("/market/agentloops/uninstall")
 def uninstall_agentloop_api(req: UninstallAgentloopReq):
-    """卸载 AgentLoop：删除 paradigms 目录下对应的 YAML（默认 PARADIGM 除外）。"""
+    """卸载 AgentLoop：删除 paradigms 目录下对应的 YAML（默认 default 除外）。"""
     try:
         name = require_plain_name(req.name, "非法的 AgentLoop name")
-        if name.lower() == "paradigm":
+        if name.lower() in ("default", "paradigm"):
             raise HTTPException(
-                status_code=400, detail="默认 AgentLoop（PARADIGM）不可删除"
+                status_code=400, detail="默认 AgentLoop（default）不可删除"
             )
 
         target = os.path.join(PARADIGMS_DIR, f"{name}.yaml")

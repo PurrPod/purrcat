@@ -65,7 +65,7 @@ class AgentManager:
         ):
             history.pop()
 
-        # 恢复该会话绑定的范式（未绑定则回落默认 PARADIGM.yaml）
+        # 恢复该会话绑定的范式（未绑定则回落默认 default.yaml）
         paradigm_path = None
         stored_paradigm = all_sessions.get(session_id, {}).get("paradigm")
         if stored_paradigm:
@@ -195,7 +195,7 @@ class AgentManager:
             draft=SessionStore.is_session_draft(target_session_id),
         )
 
-        # 载入该会话绑定的范式（未绑定则回落默认 PARADIGM.yaml）
+        # 载入该会话绑定的范式（未绑定则回落默认 default.yaml）
         from src.utils.paradigm_api import resolve_paradigm_path
 
         stored_paradigm = all_sessions.get(target_session_id, {}).get("paradigm")
@@ -271,7 +271,7 @@ class AgentManager:
 
         self._adopt_session(new_id, clean_history, 0, 0, draft=False)
 
-        # 新会话立刻按所选范式工作（未选则默认 PARADIGM.yaml）
+        # 新会话立刻按所选范式工作（未选则默认 default.yaml）
         self._agent.hook_handler.load_config(paradigm_path)
 
         self._agent.model.bind_task(new_id, "AgentMain")
@@ -324,7 +324,7 @@ class AgentManager:
         )
         if current_path:
             base = os.path.splitext(os.path.basename(current_path))[0]
-            if base and base.lower() != "paradigm":
+            if base and base.lower() not in ("default", "paradigm"):
                 inherit_paradigm = base
 
         # 分支留在源会话所属项目（系统提示已随历史一并继承，不再重复注入 MEMORY.md）

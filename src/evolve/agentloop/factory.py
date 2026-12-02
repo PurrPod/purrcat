@@ -151,8 +151,8 @@ def agentloop_request_handle(workplace_root: str, name: str, is_approved: bool) 
     commit_paths(PARADIGMS_DIR, [f"{base}.yaml"], commit_msg)
 
     default_note = (
-        "\n⚠️ 你覆盖的是**默认范式 PARADIGM.yaml**，它会在新会话立即生效；若行为异常请在沙盒回滚。"
-        if base.lower() == "paradigm"
+        "\n⚠️ 你覆盖的是**默认范式 default.yaml**，它会在新会话立即生效；若行为异常请在沙盒回滚。"
+        if base.lower() in ("default", "paradigm")
         else ""
     )
     return (

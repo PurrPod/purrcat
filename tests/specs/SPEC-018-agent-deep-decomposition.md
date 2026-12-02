@@ -12,7 +12,7 @@
 拆分后对外行为完全不变，尤其是：
 
 - 主 Agent 消息顺序：`on_loop_epoch` → 模型调用 → assistant 落盘 →
-  `on_tool_calling`/工具执行 → `on_loop_end` → 打回提示。
+  `on_tools_executed`/工具执行 → `on_loop_end` → 打回提示。
 - 工具批次顺序：同批工具按原顺序执行，BrainStorm(create) 延后到批次末尾；人类打断时
   仍写入配对的 tool 响应并终止后续工具。
 - 压缩重建顺序：`[system 新提示, system_event(总结)]`。

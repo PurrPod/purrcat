@@ -117,13 +117,14 @@ def test_hook_default_min_score_matches_search_tool():
     assert _parse_search_min_score(None) == DEFAULT_MIN_SCORE
 
 
-def test_default_template_searches_memory_on_input():
+def test_default_template_prompts_memory_search_on_input():
+    """默认范式不再强制检索记忆，改为注入主动检索提示（避免每轮固定注入检索结果）。"""
     text = initial_templates.DEFAULT_PARADIGM_YAML
 
     assert "on_input_received:" in text
-    assert 'query: "@USERQUERY"' in text
-    assert 'route: "memory"' in text
-    assert 'route: "all"' not in text
+    assert "任务开始前应当检索记忆" in text
+    assert 'route: "memory"' not in text
+    assert 'query: "@USERQUERY"' not in text
 
 
 def test_memory_route_passes_min_score(monkeypatch):

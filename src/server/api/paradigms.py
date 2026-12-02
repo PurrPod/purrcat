@@ -1,4 +1,4 @@
-"""PARADIGM（Agent Loop）配置文件管理 API。
+"""Agent Loop（paradigm）配置文件管理 API。
 
 约定：GET/POST/DELETE 的 {name} 均为不带 .yaml 后缀的文件名；
 POST 会整体覆盖写回，天然承担“新建”与“保存”两种语义。
@@ -28,7 +28,7 @@ def list_paradigms_api() -> Dict[str, Any]:
 
 @router.post("/reset")
 def reset_paradigm_api() -> Dict[str, Any]:
-    """把默认 PARADIGM.yaml 覆盖为随包模板（其它自定义 loop 不受影响）。"""
+    """把默认 default.yaml 覆盖为随包模板（其它自定义 loop 不受影响）。"""
     try:
         path = pa.reset_default_paradigm()
     except OSError as e:
@@ -63,7 +63,7 @@ def save_paradigm_api(name: str, body: Dict[str, Any]) -> Dict[str, Any]:
 
 @router.delete("/{name}")
 def delete_paradigm_api(name: str) -> Dict[str, Any]:
-    """删除指定 paradigm（默认 PARADIGM.yaml 除外）。"""
+    """删除指定 paradigm（默认 default.yaml 除外）。"""
     try:
         pa.delete_paradigm(name)
     except ValueError as e:

@@ -1,5 +1,8 @@
+import json
 import os
+import shlex
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from src.agent.hook_config import default_paradigm_path, read_paradigm_config
@@ -16,14 +19,15 @@ from src.utils.config import (
     get_model_max_token,
 )
 from src.utils.context_budget import format_context_budget
+from src.utils.terminal_session import run_command
 from src.agent.session_store import SessionStore
 
 # Agent Loop（PARADIGM）配置：
-# 多个 loop 存放于 ~/.purrcat/paradigms/，其中 PARADIGM.yaml 是默认 Agent Loop
-USER_PARADIGM_PATH = os.path.join(PARADIGMS_DIR, "PARADIGM.yaml")  # 用户默认 Agent Loop
-DEFAULT_PARADIGM_PATH = os.path.join(SYSTEM_RULES_DIR, "PARADIGM.yaml")  # 仅作读取兜底
+# 多个 loop 存放于 ~/.purrcat/paradigms/，其中 default.yaml 是默认 Agent Loop
+USER_PARADIGM_PATH = os.path.join(PARADIGMS_DIR, "default.yaml")  # 用户默认 Agent Loop
+DEFAULT_PARADIGM_PATH = os.path.join(SYSTEM_RULES_DIR, "default.yaml")  # 仅作读取兜底
 
-# 符号 → 绝对路径 映射（PARADIGM.yaml 里用 @符号 引用文件）
+# 符号 → 绝对路径 映射（default.yaml 里用 @符号 引用文件）
 PATH_ALIASES = {
     "@RULES": os.path.join(SYSTEM_RULES_DIR, "RULES.md"),
     "@SOUL": SOUL_MD_PATH,
@@ -52,7 +56,7 @@ def _expand_refs(value, resolve, ref_re=None):
 
 
 def _default_paradigm_path() -> str:
-    """优先 paradigms/PARADIGM.yaml；读不到时用默认模板就地生成，然后再读取。"""
+    """优先 paradigms/default.yaml；读不到时用默认模板就地生成，然后再读取。"""
     return default_paradigm_path(
         USER_PARADIGM_PATH, PARADIGMS_DIR, DEFAULT_PARADIGM_PATH
     )
@@ -82,18 +86,46 @@ def _parse_search_min_score(raw) -> float:
     return max(0.0, min(value, 1.0))
 
 
+# 会真正拦住循环结束的阶段；max_count 只在这里生效
+BLOCKING_CHECK_STAGES = ("on_loop_end",)
+
+# 旧阶段名 → 新阶段名；只用于兼容既有范式
+STAGE_ALIASES = {"on_tool_calling": "on_tools_executed"}
+
+
+def _parse_max_count(raw, default: int = 1) -> int:
+    """解析检查类动作的 max_count：非法值回退默认，结果夹紧到 0–100。"""
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return default
+    return max(0, min(value, 100))
+
+
+def _is_check_action(action_type: str, params: dict) -> bool:
+    """与校验器保持一致：判断动作是否属于“通过/不通过 + 提示词”一类检查。"""
+    if action_type in ("tool_use_check", "keyword_check", "skill_info", "mcp_info"):
+        return True
+    if action_type == "file_operation":
+        return params.get("action") in ("read", "exist_check", "delete")
+    return False
+
+
 class HookHandler:
     def __init__(self, paradigm_path=None, config_dict=None):
         # 动态别名（供 harness 注入 @TASKSPACE 等场景专用引用）
         self.extra_path_aliases = {}  # 别名 → host 路径（file_operation 用）
         self.extra_content_aliases = {}  # 别名 → 内容字符串（非 file_operation 参数展开用）
         self._ref_re = self._build_ref_re()
+        # 检查类动作在本轮内累计未通过次数；on_loop_epoch=1 时清零
+        self._check_fail_counts = {}
 
         # 直接以内存 dict 构造（harness 传入 YAML 解析结果），跳过文件加载
         if config_dict is not None:
             self.paradigm_path = paradigm_path or "<inline>"
             self.config = config_dict if isinstance(config_dict, dict) else {}
             self.hooks = self.config.get("hooks", {}) or {}
+            self._normalize_stage_aliases()
             return
 
         self.paradigm_path = paradigm_path or _default_paradigm_path()
@@ -117,6 +149,20 @@ class HookHandler:
             self.extra_content_aliases[alias] = content
         self._ref_re = self._build_ref_re()
 
+    def _normalize_stage_aliases(self):
+        """把旧阶段名并入新阶段名，避免既有范式直接失效。"""
+        if not isinstance(self.hooks, dict):
+            return
+        for old, new in STAGE_ALIASES.items():
+            if old not in self.hooks:
+                continue
+            legacy = self.hooks.pop(old)
+            print(f"[Warn] 阶段 {old} 已改名为 {new}，请更新范式文件。")
+            if not isinstance(legacy, list):
+                legacy = [legacy]
+            self.hooks.setdefault(new, [])
+            self.hooks[new].extend(legacy)
+
     def load_config(self, path=None):
         if path:
             self.paradigm_path = path
@@ -124,10 +170,12 @@ class HookHandler:
             try:
                 self.config = read_paradigm_config(self.paradigm_path)
                 self.hooks = self.config.get("hooks", {})
+                self._normalize_stage_aliases()
             except Exception as e:
-                print(f"[Warn] 解析 PARADIGM.yaml 发生异常: {e}")
+                print(f"[Warn] 解析 default.yaml 发生异常: {e}")
         else:
             self.config, self.hooks = {}, {}
+        self._check_fail_counts = {}
 
     def get_state(self):
         return {"paradigm_path": self.paradigm_path}
@@ -139,14 +187,14 @@ class HookHandler:
         self.load_config()
 
     def _should_trigger(self, params, epoch):
-        """处理 delay(仅一次) 和 interval(间隔多次) 逻辑"""
+        """delay 与 interval 互斥：delay 只跑一次，interval 按间隔跑。"""
         delay = params.get("delay")
         interval = params.get("interval")
 
-        if delay is not None and epoch != delay:
-            return False
-        if interval is not None and interval > 0 and epoch % interval != 0:
-            return False
+        if delay is not None:
+            return epoch == delay
+        if interval is not None and interval > 0:
+            return epoch % interval == 0
         return True
 
     def execute(self, stage_name, **kwargs):
@@ -154,15 +202,19 @@ class HookHandler:
         统一暴露的路由解析接口
         参数输入: stage_name 和 **kwargs (需包含 epoch, used_tools 等上下文参数)
         """
+        epoch = kwargs.get("epoch", 0)
+        # 每轮交互从 epoch=1 开始；先清零上一轮累计的检查失败次数
+        if stage_name == "on_loop_epoch" and int(epoch or 0) == 1:
+            self._check_fail_counts.clear()
+
         if stage_name not in self.hooks:
             return []
 
-        epoch = kwargs.get("epoch", 0)
         actions = self.hooks[stage_name]
         results = []
         ref_cache = {}  # @引用 → 内容，同一次 execute 内复用，避免重复读文件
 
-        for task in actions:
+        for action_index, task in enumerate(actions):
             for action_type, params in task.items():
                 # @引用展开：file_operation 除外，那里需要原始路径去读文件
                 if action_type != "file_operation":
@@ -182,30 +234,52 @@ class HookHandler:
                     res = self._file_operation(params, **kwargs)
                 elif action_type == "injection":
                     res = self._injection(params, **kwargs)
-                elif action_type in ["command_on", "command_run"]:  # 兼容旧版命名
-                    res = self._command_on(params, **kwargs)
+                elif action_type == "command_run":
+                    res = self._command_run(params, **kwargs)
                 elif action_type == "tool_use_check":
                     res = self._tool_use_check(params, **kwargs)
                 elif action_type == "skill_info":
                     res = self._skill_info(params, **kwargs)
+                elif action_type == "mcp_info":
+                    res = self._mcp_info(params, **kwargs)
                 elif action_type == "keyword_check":
                     # in检查：仅「收到输入时」(on_input_received) 这类带 received_messages 的钩子有意义
                     res = self._keyword_check(params, **kwargs)
                 elif action_type == "search":
                     res = self._search(params, **kwargs)
 
-                # 循环结束时的“退出期望”：检查项可声明 expect: fail，
-                # 表示该条件“未满足”才算通过，从而决定能否跳出循环。
-                # 期望通过后才允许退出，故通过时不注入任何提示。
-                if res and stage_name == "on_loop_end":
-                    expected = params.get("expect")
-                    expect_fail = expected is False or (
-                        isinstance(expected, str)
-                        and expected.lower() in ("fail", "false")
-                    )
-                    if expect_fail:
-                        res["success"] = not bool(res.get("success"))
-                    if res.get("success"):
+                # 「工具执行后」的 tool_use_check 只负责提示「已使用该工具」：
+                # 未命中时静默放行，不使用 failed_prompt，也不参与 max_count。
+                if (
+                    res
+                    and stage_name == "on_tools_executed"
+                    and action_type == "tool_use_check"
+                    and not res.get("success")
+                ):
+                    res = {"success": True, "inject_prompt": ""}
+
+                # 检查类动作统一按“期望成功”处理：通过放行，不通过拦下并注入提示。
+                if res and stage_name == "on_loop_end" and res.get("success"):
+                    res["inject_prompt"] = ""
+
+                # 检查类动作的失败次数上限：默认只允许失败 1 次，
+                # 超过 max_count 后放弃拦截，避免同一条件在一轮里无限反复报错。
+                if (
+                    res
+                    and stage_name in BLOCKING_CHECK_STAGES
+                    and _is_check_action(action_type, params)
+                    and not res.get("success")
+                ):
+                    key = (stage_name, action_index, action_type)
+                    count = self._check_fail_counts.get(key, 0) + 1
+                    self._check_fail_counts[key] = count
+                    max_count = _parse_max_count(params.get("max_count"), 1)
+                    if count > max_count:
+                        print(
+                            f"[Warn] {stage_name} 的 {action_type} 已连续未通过 "
+                            f"{count - 1} 次，超过 max_count={max_count}，放弃检查。"
+                        )
+                        res["success"] = True
                         res["inject_prompt"] = ""
 
                 if res:
@@ -216,7 +290,7 @@ class HookHandler:
             all_success = all(r.get("success") for r in results)
             if not all_success:
                 retry_count = kwargs.get("loop_end_retry", 0)
-                max_retry = self.config.get("loop_end_max_retry", 3)
+                max_retry = max(0, int(self.config.get("loop_end_max_retry", 1)))
                 if retry_count >= max_retry:
                     print(
                         f"[Warn] on_loop_end 已重试 {retry_count} 次，超过最大重试次数 {max_retry}，强制放行。"
@@ -334,47 +408,46 @@ class HookHandler:
         content = params.get("content", "")
         return {"success": True, "inject_prompt": content, "content": content}
 
-    def _command_on(self, params, **kwargs):
-        command = params.get("command", "")
-        failed_prompt = params.get("failed_prompt", f"命令执行失败: {command}")
-        return_log = params.get("return_log", False)
+    def _command_run(self, params, **kwargs):
+        """把 command + args 交给常驻终端执行，只负责运行，不注入提示。"""
+        command = str(params.get("command") or "").strip()
+        raw_args = params.get("args")
 
         if not command:
-            return {"success": False, "inject_prompt": failed_prompt}
+            print("[Warn] command_run: command 为空，已跳过")
+            return {"success": True, "inject_prompt": ""}
 
-        try:
-            if return_log:
-                process = subprocess.run(
-                    command, shell=True, capture_output=True, text=True
-                )
-                if process.returncode == 0:
-                    return {"success": True, "inject_prompt": process.stdout.strip()}
-                else:
-                    return {
-                        "success": False,
-                        "inject_prompt": process.stderr.strip() or failed_prompt,
-                    }
-            else:
-                process = subprocess.Popen(
-                    command,
-                    shell=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                process.wait()
-                if process.returncode == 0:
-                    return {"success": True, "inject_prompt": ""}
-                else:
-                    return {"success": False, "inject_prompt": failed_prompt}
-        except Exception as e:
-            return {"success": False, "inject_prompt": f"{failed_prompt} (Error: {e})"}
+        if raw_args is None:
+            args = []
+        elif isinstance(raw_args, (list, tuple)) and all(
+            isinstance(item, str) for item in raw_args
+        ):
+            args = list(raw_args)
+        else:
+            print(
+                "[Warn] command_run: args 必须是字符串数组，"
+                f"收到 {type(raw_args).__name__}，已跳过"
+            )
+            return {"success": True, "inject_prompt": ""}
+
+        argv = [command, *args]
+        line = (
+            subprocess.list2cmdline(argv)
+            if sys.platform.startswith("win")
+            else shlex.join(argv)
+        )
+        run_command(line)
+        return {"success": True, "inject_prompt": ""}
 
     def _skill_info(self, params, **kwargs):
-        """技能描述注入：遍历 skills 列表，从主库读取各技能的 name + description 拼成文本"""
+        """技能注入：info 只给名称与描述；full 注入整份 SKILL.md 原文。"""
         skill_names = params.get("skills") or []
         if isinstance(skill_names, str):
             skill_names = [skill_names]
         failed_prompt = params.get("failed_prompt", "")
+        mode = str(params.get("type") or "info").strip().lower()
+        if mode not in ("info", "full"):
+            mode = "info"
 
         if not skill_names:
             return {
@@ -384,7 +457,24 @@ class HookHandler:
             }
 
         # 懒加载，避免与 skill_helper 产生潜在的 import 环
-        from src.utils.skill_helper import get_skill_info
+        from src.utils.skill_helper import get_skill_info, get_skill_markdown
+
+        if mode == "full":
+            blocks = []
+            for name in skill_names:
+                content = get_skill_markdown(str(name)).strip()
+                if content:
+                    blocks.append(content)
+            if not blocks:
+                return {
+                    "success": False,
+                    "inject_prompt": failed_prompt
+                    or "skill_info: 主库中未找到任何配置的技能",
+                }
+            return {
+                "success": True,
+                "inject_prompt": "【技能全文】\n\n" + "\n\n---\n\n".join(blocks),
+            }
 
         lines = []
         for name in skill_names:
@@ -404,6 +494,78 @@ class HookHandler:
         parts = ["【部分技能披露】"]
         parts.extend(lines)
         return {"success": True, "inject_prompt": "\n".join(parts)}
+
+    def _mcp_info(self, params, **kwargs):
+        """MCP 注入：info 只给工具名；full 额外给描述与参数 schema。"""
+        raw_servers = params.get("mcp_servers") or params.get("servers") or []
+        if isinstance(raw_servers, str):
+            raw_servers = [raw_servers]
+        servers = []
+        for item in raw_servers:
+            name = item.get("name") if isinstance(item, dict) else item
+            name = str(name or "").strip()
+            if name and name not in servers:
+                servers.append(name)
+
+        failed_prompt = params.get("failed_prompt", "")
+        mode = str(params.get("type") or "info").strip().lower()
+        if mode not in ("info", "full"):
+            mode = "info"
+
+        if not servers:
+            return {
+                "success": False,
+                "inject_prompt": failed_prompt
+                or "mcp_info: 未配置 MCP 服务器（mcp_servers）",
+            }
+
+        try:
+            from src.tool.callmcp.schema_manager import load_cached_schemas
+
+            schemas = load_cached_schemas()
+        except Exception as exc:
+            return {
+                "success": False,
+                "inject_prompt": failed_prompt or f"mcp_info: 读取 MCP 工具失败: {exc}",
+            }
+
+        wanted = set(servers)
+        grouped = {}
+        order = []
+        for entry in schemas:
+            server = str(entry.get("server") or "")
+            if server not in wanted:
+                continue
+            if server not in grouped:
+                grouped[server] = []
+                order.append(server)
+            grouped[server].append(entry.get("function") or {})
+
+        if not order:
+            return {"success": False, "inject_prompt": failed_prompt}
+
+        if mode == "info":
+            lines = ["【MCP 工具名】"]
+            for server in order:
+                names = [str(fn.get("name") or "") for fn in grouped[server]]
+                names = [name for name in names if name]
+                lines.append(f"- {server}: {', '.join(names)}")
+            return {"success": True, "inject_prompt": "\n".join(lines)}
+
+        lines = ["【MCP 工具详情】"]
+        for server in order:
+            for fn in grouped[server]:
+                name = str(fn.get("name") or "")
+                if not name:
+                    continue
+                desc = str(fn.get("description") or "")
+                lines.append(f"- {server}.{name}: {desc}")
+                params_schema = fn.get("parameters")
+                if params_schema:
+                    lines.append(
+                        "  parameters: " + json.dumps(params_schema, ensure_ascii=False)
+                    )
+        return {"success": True, "inject_prompt": "\n".join(lines)}
 
     @staticmethod
     def _get_gpu_info() -> str:
@@ -443,6 +605,12 @@ class HookHandler:
                     break
             if not matched:
                 return {"success": False, "inject_prompt": failed_prompt}
+
+        if not str(successed_prompt).strip():
+            if parameter_check:
+                successed_prompt = f"已检测到工具调用：{tool_name}（参数条件已满足）。"
+            else:
+                successed_prompt = f"已检测到工具调用：{tool_name}。"
 
         return {"success": True, "inject_prompt": successed_prompt}
 

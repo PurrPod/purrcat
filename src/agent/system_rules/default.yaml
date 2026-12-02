@@ -1,7 +1,5 @@
 name: "default"
 description: "default system loop"
-path: "agent_vm"
-loop_end_max_retry: 3
 hooks:
   on_build_system_prompt:
     - injection:
@@ -14,12 +12,16 @@ hooks:
         content: "@MEMO5"
     - injection:
         content: "@SYS"
+    - skill_info:
+        skills: ["purrcat-genui"]
+        type: "full"
+    - mcp_info:
+        mcp_servers: ["chrome-devtools"]
+        type: "info"
   on_input_received:
-    # 只检索记忆（事件/经验/图谱）；能力检索交给模型按需调用 Search
-    - search:
-        query: "@USERQUERY"
-        route: "memory"
-        limit: 3
+    # 不强制检索：只提示模型在动手前主动查经验与本地工具
+    - injection:
+        content: "任务开始前应当检索记忆探寻以往是否有相关的经验、本地有没有任务需要用到的工具"
   on_loop_start:
     - injection:
         content: "如遇复杂任务，请先编排好主线路的执行计划，先规划TODO后执行"

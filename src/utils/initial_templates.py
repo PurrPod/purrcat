@@ -2,14 +2,14 @@
 
 import os
 
-# 默认 Agent Loop（PARADIGM.yaml）模板与读取兜底共用 src/agent/system_rules 下的
+# 默认 Agent Loop（default.yaml）模板与读取兜底共用 src/agent/system_rules 下的
 # 同一份文件：首启播种、恢复默认、兜底读取都从这里取，避免多份文本各自漂移。
 # 该文件由 collect_all('src') 随包分发，打包后仍可按此路径读取。
 PARADIGM_TEMPLATE_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "agent",
     "system_rules",
-    "PARADIGM.yaml",
+    "default.yaml",
 )
 
 

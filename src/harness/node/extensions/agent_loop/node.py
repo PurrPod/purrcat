@@ -31,7 +31,7 @@ class Node(AgentNode):
     """范式（agentloop）驱动的智能体循环，与 src/agent 主循环语义对齐。
 
     - 输入一个符合 YAML 格式的 agentloop（也可传范式名或绝对路径），按 hook 驱动执行；
-    - 循环终止：模型不再调用工具且 on_loop_end 全部通过（尊重 expect: fail 与 loop_end_max_retry）；
+    - 循环终止：模型不再调用工具且 on_loop_end 全部通过（检查统一期望成功，尊重 loop_end_max_retry）；
     - summary：优先读取 @TASKSPACE/<summary_file>，缺失回退最后一条 assistant 文本。
     """
 
@@ -226,7 +226,7 @@ class Node(AgentNode):
 
                 await self._fire_hooks(
                     handler,
-                    "on_tool_calling",
+                    "on_tools_executed",
                     messages,
                     context,
                     epoch=loop_epoch,

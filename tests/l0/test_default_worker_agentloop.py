@@ -35,25 +35,25 @@ def test_ensure_builtin_worker_seeds_once(tmp_path, monkeypatch):
 
 def test_list_paradigms_exposes_yaml_description(tmp_path, monkeypatch):
     monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
-    (tmp_path / "PARADIGM.yaml").write_text(
-        'name: main\ndescription: "默认循环"\n', encoding="utf-8"
+    (tmp_path / "default.yaml").write_text(
+        'name: default\ndescription: "默认循环"\n', encoding="utf-8"
     )
     (tmp_path / "coding.yaml").write_text("name: coding\n", encoding="utf-8")
 
     files = {item["name"]: item for item in paradigm_api.list_paradigms()}
 
-    assert files["PARADIGM"]["description"] == "默认循环"
+    assert files["default"]["description"] == "默认循环"
     assert files["coding"]["description"] == ""
 
 
 def test_worker_agentloop_is_hidden_from_chat_paradigm_list(tmp_path, monkeypatch):
     monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
-    (tmp_path / "PARADIGM.yaml").write_text("name: main\n", encoding="utf-8")
+    (tmp_path / "default.yaml").write_text("name: default\n", encoding="utf-8")
     paradigm_api.ensure_builtin_worker_paradigm()
 
     names = [item["name"] for item in paradigm_api.list_paradigms()]
 
-    assert names == ["PARADIGM"]
+    assert names == ["default"]
 
 
 def test_worker_agentloop_cannot_be_selected_for_chat(tmp_path, monkeypatch):
@@ -67,7 +67,7 @@ def test_worker_agentloop_cannot_be_selected_for_chat(tmp_path, monkeypatch):
     else:  # pragma: no cover
         raise AssertionError("worker 范式不应允许作为聊天范式")
     # 普通范式不受影响
-    paradigm_api.assert_chat_paradigm("PARADIGM")
+    paradigm_api.assert_chat_paradigm("default")
 
 
 def test_worker_seed_resolves_as_default_executor(tmp_path, monkeypatch):
