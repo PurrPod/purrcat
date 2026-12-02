@@ -30,7 +30,7 @@
 
 | action | 必填参数 | 说明 |
 | --- | --- | --- |
-| `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用`（含 `@MEMO` / `@MEMO3` 注入最近 n 条短期记忆，默认 5） |
+| `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用`（`@MEMO` / `@MEMO3` 注入最近 n 条短期记忆与事件，默认 5） |
 | `skill_info` | `skills` | 拼装指定技能的知识；`type: info`（默认）只给名称与描述，`type: full` 注入整份 SKILL.md；缺失时给 `failed_prompt` |
 | `mcp_info` | `mcp_servers` | 拼装指定 MCP 服务器的工具知识；`type: info`（默认）只给工具名，`type: full` 额外给描述与参数 schema；缺失时给 `failed_prompt` |
 | `search` | `query` | 调 Search 检索并注入结果，`route` ∈ `skill`/`mcp`/`memory`/`local`/`web`/`all`（并行搜 local 与 memory 后合并）；`limit` 为每条路由返回条数（默认 5，范围 1–15）；`min_score` 为置信度阈值（默认 0.30，范围 0–1，所有路由生效；`memory` 会过滤事件融合分、经验相似度与图谱置信度） |
@@ -147,7 +147,7 @@
 ## `@引用` 符号
 
 `injection.content` 内可直接使用：
-`@RULES`、`@SOUL`、`@MEMORY`、`@MEMO` / `@MEMO3`（最近 n 条短期记忆）、`@SYS`、`@USERQUERY`、`@TASKSPACE`、`@PLAN`、`@BUDGET`。
+`@RULES`、`@SOUL`、`@MEMORY`、`@MEMO` / `@MEMO3`（最近 n 条短期记忆与事件）、`@SYS`、`@USERQUERY`、`@TASKSPACE`、`@PLAN`、`@BUDGET`。
 
 > `@TASKSPACE` 只在 `enable` 含 `worker` 的范式里有效；`enable` 含 `main`（或省略，默认 main）时校验器会直接报错。
 >
