@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>文件管理</title>
+<link rel="stylesheet" href="/minimal/shared/xterm/6.0.0/xterm.css" />
 <link rel="stylesheet" href="./preview.css" />
 </head>
 <body>
@@ -80,6 +81,9 @@
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
         </button>
         <div class="tab-list" id="tabList"></div>
+        <button class="tab-new" id="tabTerm" type="button" title="终端">
+          <svg viewBox="0 0 24 24"><path d="M4 6l5 6-5 6"/><path d="M12 18h8"/></svg>
+        </button>
         <button class="tab-new" id="tabNew" type="button" title="新建标签页">
           <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
         </button>
@@ -115,10 +119,13 @@
   </div>
 
 <script src="/minimal/shared/marked/12.0.2/marked.min.js"></script>
+<script src="/minimal/shared/xterm/6.0.0/xterm.js"></script>
+<script src="/minimal/shared/xterm-addon-fit/0.11.0/addon-fit.js"></script>
 <script src="./markdown.js"></script>
 <script src="./files.js"></script>
 <script src="./fm.js"></script>
 <script src="./tree.js"></script>
+<script src="./term.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

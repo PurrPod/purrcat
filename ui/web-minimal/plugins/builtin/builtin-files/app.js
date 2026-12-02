@@ -22,6 +22,7 @@
 
   var tabsEl = document.getElementById('tabList');
   var tabNewBtn = document.getElementById('tabNew');
+  var tabTermBtn = document.getElementById('tabTerm');
   var emptyNewBtn = document.getElementById('emptyNew');
   var viewsEl = document.getElementById('views');
   var emptyEl = document.getElementById('empty');
@@ -86,7 +87,7 @@
       if (t.kind !== 'blank') {
         var badge = document.createElement('span');
         badge.className = 'tab-badge k-' + t.kind;
-        badge.textContent = PreviewFile.badge(t.kind, t.path);
+        badge.textContent = t.kind === 'term' ? '>_' : PreviewFile.badge(t.kind, t.path);
         el.appendChild(badge);
       }
       var title = document.createElement('span');
@@ -127,9 +128,10 @@
   function syncToolbar() {
     var t = activeTab();
     emptyEl.style.display = tabs.length ? 'none' : 'flex';
-    toolbarEl.hidden = !t || t.kind === 'blank';
+    var plain = !t || t.kind === 'blank' || t.kind === 'term';
+    toolbarEl.hidden = plain;
     renderCrumb(t);
-    if (!t || t.kind === 'blank') {
+    if (plain) {
       segEl.hidden = true;
       saveBtn.hidden = true;
       reloadBtn.disabled = true;
@@ -162,6 +164,7 @@
     if (idx < 0) return;
     var tab = tabs[idx];
     releaseObjectUrl(tab);
+    if (tab.kind === 'term' && window.TerminalView) window.TerminalView.dispose(tab.view);
     if (tab.view && tab.view.parentNode) tab.view.parentNode.removeChild(tab.view);
     tabs.splice(idx, 1);
     if (activeId === id) {
@@ -616,7 +619,30 @@
     renderTab(tab);
   }
 
+  function openTerminal() {
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].kind === 'term') { activate(tabs[i].id); return; }
+    }
+    var tab = {
+      id: 't' + (++tabSeq),
+      path: '',
+      name: '终端',
+      kind: 'term',
+      mode: 'preview',
+      dirty: false
+    };
+    var view = document.createElement('div');
+    view.className = 'file-view term-view';
+    view.dataset.id = tab.id;
+    tab.view = view;
+    viewsEl.appendChild(view);
+    tabs.push(tab);
+    activate(tab.id);
+    if (window.TerminalView) window.TerminalView.mount(view);
+  }
+
   tabNewBtn.addEventListener('click', newBlankTab);
+  if (tabTermBtn) tabTermBtn.addEventListener('click', openTerminal);
   if (emptyNewBtn) emptyNewBtn.addEventListener('click', newBlankTab);
   segEl.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('button[data-mode]') : null;
@@ -657,7 +683,10 @@
           sessionStorage.setItem(RESTORE_KEY, JSON.stringify({ path: cur.path, mode: cur.mode, ts: Date.now() }));
         } catch (_) { /* 隐私模式等场景忽略 */ }
       }
-      tabs.forEach(releaseObjectUrl);
+      tabs.forEach(function (t) {
+        if (t.kind === 'term' && window.TerminalView) window.TerminalView.dispose(t.view);
+        releaseObjectUrl(t);
+      });
       tabs = [];
       activeId = null;
       viewsEl.innerHTML = '';
@@ -700,5 +729,5 @@
     if (!document.hidden) consumePending();
   });
   window.addEventListener('focus', consumePending);
-  window.PreviewApp = { toast: toast };
+  window.PreviewApp = { toast: toast, openTerminal: openTerminal };
 })();

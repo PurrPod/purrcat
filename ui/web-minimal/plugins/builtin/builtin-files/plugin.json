@@ -6,5 +6,9 @@
   "slot": { "area": "panel" },
   "entry": "index.html",
   "filePreview": true,
-  "requires": [{ "name": "marked", "range": "^12" }]
+  "requires": [
+    { "name": "marked", "range": "^12" },
+    { "name": "xterm", "range": "^6" },
+    { "name": "xterm-addon-fit", "range": "^0.11" }
+  ]
 }

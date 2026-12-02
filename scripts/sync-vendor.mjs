@@ -28,10 +28,14 @@ function copyFile(from, to) {
 const markedVersion = versionOf('marked');
 const katexVersion = versionOf('katex');
 const highlightVersion = versionOf('@highlightjs/cdn-assets');
+const xtermVersion = versionOf('@xterm/xterm');
+const xtermFitVersion = versionOf('@xterm/addon-fit');
 
 const markedSource = path.join(modules, 'marked', 'lib', 'marked.umd.js');
 const katexSource = path.join(modules, 'katex', 'dist');
 const highlightSource = path.join(modules, '@highlightjs', 'cdn-assets');
+const xtermSource = path.join(modules, '@xterm', 'xterm');
+const xtermFitSource = path.join(modules, '@xterm', 'addon-fit');
 
 for (const file of [
   markedSource,
@@ -39,6 +43,9 @@ for (const file of [
   path.join(katexSource, 'katex.min.css'),
   path.join(highlightSource, 'highlight.min.js'),
   path.join(highlightSource, 'styles', 'github.min.css'),
+  path.join(xtermSource, 'lib', 'xterm.js'),
+  path.join(xtermSource, 'css', 'xterm.css'),
+  path.join(xtermFitSource, 'lib', 'addon-fit.js'),
 ]) {
   if (!fs.existsSync(file)) {
     throw new Error(`缺少源文件：${file}`);
@@ -70,12 +77,27 @@ copyFile(
   path.join(highlightDir, 'github.min.css')
 );
 
+const xtermDir = path.join(sharedDir, 'xterm', xtermVersion);
+copyFile(path.join(xtermSource, 'lib', 'xterm.js'), path.join(xtermDir, 'xterm.js'));
+copyFile(path.join(xtermSource, 'css', 'xterm.css'), path.join(xtermDir, 'xterm.css'));
+
+const xtermFitDir = path.join(sharedDir, 'xterm-addon-fit', xtermFitVersion);
+copyFile(
+  path.join(xtermFitSource, 'lib', 'addon-fit.js'),
+  path.join(xtermFitDir, 'addon-fit.js')
+);
+
 const manifest = {
   marked: { version: markedVersion, base: `/minimal/shared/marked/${markedVersion}` },
   katex: { version: katexVersion, base: `/minimal/shared/katex/${katexVersion}` },
   highlight: {
     version: highlightVersion,
     base: `/minimal/shared/highlight/${highlightVersion}`,
+  },
+  xterm: { version: xtermVersion, base: `/minimal/shared/xterm/${xtermVersion}` },
+  'xterm-addon-fit': {
+    version: xtermFitVersion,
+    base: `/minimal/shared/xterm-addon-fit/${xtermFitVersion}`,
   },
 };
 fs.writeFileSync(
