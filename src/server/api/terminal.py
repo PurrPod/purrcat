@@ -6,6 +6,11 @@ PTY 让 PowerShell/bash 认为自己在跟真终端对话，
 - Windows: 使用 pywinpty (Microsoft 出品，VS Code/Jupyter 同款)
 - *nix: 使用 pty 模块 (标准库)
 
+两种模式：
+- 传 `session=<id>`：附着到后端常驻会话（与 `command_run` 共用一个 shell），
+  断开 WebSocket 不会杀进程，重新连上会先回放历史输出。
+- 只传 `cmd` / 都不传：保留旧的临时 PTY 行为，断开即销毁。
+
 控制消息协议：
   前端发来的消息以 \x00 (NULL) 开头的是控制消息 (JSON)，否则是 stdin 输入。
   例如: "\x00{"type":"resize","cols":120,"rows":30}"
@@ -21,6 +26,7 @@ import subprocess
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from src.utils import terminal_session
 from src.utils.config import AGENT_VM_DIR
 
 router = APIRouter(prefix="/api/terminal", tags=["Terminal WebSocket Bridge"])
@@ -296,18 +302,77 @@ async def _serve_unix_pty(websocket: WebSocket, cmd: str | None):
             pass
 
 
+async def _serve_session(websocket: WebSocket, session_id: str, cmd: str | None):
+    """附着到常驻终端会话：回放历史 + 双向转发。"""
+    session = terminal_session.get_session(session_id)
+    if cmd:
+        session.run(cmd)
+
+    queue, history = session.attach(asyncio.get_running_loop())
+    if history:
+        await websocket.send_text(history)
+
+    async def pump_output():
+        while True:
+            data = await queue.get()
+            if data is None:
+                return
+            await websocket.send_text(data)
+
+    async def pump_input():
+        try:
+            while True:
+                msg = await websocket.receive_text()
+                if msg.startswith("\x00"):
+                    try:
+                        ctrl = json.loads(msg[1:])
+                        if ctrl.get("type") == "resize":
+                            session.resize(
+                                int(ctrl.get("cols", 120)),
+                                int(ctrl.get("rows", 30)),
+                            )
+                    except Exception:
+                        pass
+                    continue
+                session.write(msg)
+        except WebSocketDisconnect:
+            return
+        except Exception:
+            return
+
+    output_task = asyncio.create_task(pump_output())
+    input_task = asyncio.create_task(pump_input())
+    try:
+        _, pending = await asyncio.wait(
+            {output_task, input_task},
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+    finally:
+        session.detach(queue)
+
+
 @router.websocket("/ws")
-async def terminal_websocket(websocket: WebSocket, cmd: str | None = None):
+async def terminal_websocket(
+    websocket: WebSocket,
+    cmd: str | None = None,
+    session: str | None = None,
+):
     """
     WebSocket 终端桥接。
 
     query 参数:
+        session: 可选。附着到常驻会话（与 command_run 共用同一个 shell）。
         cmd: 可选。不传 → 启动交互 shell；传字符串 → 执行该命令（执行完保持可交互）。
     """
     await websocket.accept()
 
     try:
-        if sys.platform.startswith("win"):
+        if session:
+            await _serve_session(websocket, session, cmd)
+        elif sys.platform.startswith("win"):
             await _serve_winpty(websocket, cmd)
         else:
             await _serve_unix_pty(websocket, cmd)
