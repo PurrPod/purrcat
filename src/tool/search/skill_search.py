@@ -56,6 +56,9 @@ class SkillSearcher:
 
         self.skills = temp_skills
         self.corpus = temp_corpus
+        # 索引内容已变，旧向量/BM25 必须作废，交由下次搜索或后台任务重建
+        self.corpus_matrix = None
+        self.bm25 = None
         # 不在这里算向量！
         print(f"SkillSearcher 元数据已加载 (共 {len(self.skills)} 个技能)")
 
