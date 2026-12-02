@@ -2600,7 +2600,7 @@
     if (!activeSessionId) { stopPoll(); return; }
     setPoll(POLL_SLOW);
   }
-  // 后台驱动的首条消息（如随手记投递 main）不经过输入框发送，宿主草稿标记不会自动清除。
+  // 后台驱动的首条消息（如 UI 插件派发 main）不经过输入框发送，宿主草稿标记不会自动清除。
   // 草稿态下低频核对会话列表：后端已转正就退出草稿态、恢复列表并重新判定空态。
   function reconcileDraft() {
     callAction('sessions.list').then(function (list) {
@@ -3088,7 +3088,7 @@
     quotes.forEach(function (q) { events.push({ type: q.type, content: q.content }); });
     sendBtn.disabled = true;
     callAction('chat.sendBatch', { events: events })
-      .then(function () { input.value = ''; autosizeInput(); quotes = []; quotesExpanded = false; renderQuotes(); toggleRef(false); })
+      .then(function () { input.value = ''; saveDraft(); autosizeInput(); quotes = []; quotesExpanded = false; renderQuotes(); toggleRef(false); })
       .catch(function (e) { alert('发送失败: ' + e.message); })
       .finally(function () { sendBtn.disabled = readOnly; });
   }
@@ -3100,7 +3100,24 @@
     input.style.height = h + 'px';
     input.style.overflowY = input.scrollHeight > INPUT_MAX_H ? 'auto' : 'hidden';
   }
-  input.addEventListener('input', autosizeInput);
+  // 草稿暂存：刷新页面或会话切换导致插件重挂载时，未发送的文字仍在输入框里。
+  // 全局一份草稿，不跟随会话；发送成功后清除。
+  var DRAFT_KEY = 'purrcat.history.draft';
+  function restoreDraft() {
+    try {
+      var saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) input.value = saved;
+    } catch (e) { /* 隐私模式等场景忽略 */ }
+  }
+  function saveDraft() {
+    try {
+      if (input.value) localStorage.setItem(DRAFT_KEY, input.value);
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch (e) { /* 忽略 */ }
+  }
+  restoreDraft();
+  autosizeInput();
+  input.addEventListener('input', function () { autosizeInput(); saveDraft(); });
   window.addEventListener('resize', autosizeInput);
   input.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
@@ -3182,7 +3199,7 @@
 
   // ---------- 空态（欢迎语/居中）----------
   // 空态由宿主 layout.empty 下发：无活动会话或无消息 → 隐藏历史列表、输入区居中欢迎
-  function setCentered(empty) { document.body.classList.toggle('centered', !!empty); }
+  function setCentered(empty) { document.body.classList.toggle('centered', !!empty); autosizeInput(); }
   function resyncEmpty() {
     callAction('state.get').then(function (s) { setCentered(s && s.empty); }).catch(function () {});
   }
