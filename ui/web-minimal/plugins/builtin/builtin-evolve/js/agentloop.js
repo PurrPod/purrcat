@@ -55,12 +55,12 @@
       { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
     ],
     skill_info: [
-      { key: 'type', label: '注入方式', kind: 'select', options: ['info', 'full'], ph: 'info 只给名称与描述；full 注入整份 SKILL.md' },
+      { key: 'type', label: '注入方式', kind: 'select', options: ['info', 'full'], default: 'info', ph: 'info 只给名称与描述；full 注入整份 SKILL.md' },
       { key: 'failed_prompt', label: '失败提示', kind: 'text' },
       { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
     ],
     mcp_info: [
-      { key: 'type', label: '注入方式', kind: 'select', options: ['info', 'full'], ph: 'info 只给工具名；full 额外给描述与参数' },
+      { key: 'type', label: '注入方式', kind: 'select', options: ['info', 'full'], default: 'info', ph: 'info 只给工具名；full 额外给描述与参数' },
       { key: 'failed_prompt', label: '失败提示', kind: 'text' },
       { key: 'max_count', label: '最大失败次数', kind: 'number', ph: '默认 1；一轮内超过即放弃拦截' }
     ],
@@ -494,19 +494,26 @@
     var val = action.config[def.key];
     if (def.kind === 'select' || def.kind === 'bool') {
       var sel = EV.el('select', 'select');
-      var empty = EV.el('option', null, '（未设置）');
-      empty.value = '';
-      sel.appendChild(empty);
       if (def.kind === 'bool') {
+        var empty = EV.el('option', null, '（未设置）');
+        empty.value = '';
+        sel.appendChild(empty);
         [['true', '是'], ['false', '否']].forEach(function (o) {
           var op = EV.el('option', null, o[1]); op.value = o[0]; sel.appendChild(op);
         });
       } else {
+        // 有默认值的下拉（如注入方式）不再显示“未设置”，默认选中 info
+        if (!def.default) {
+          var blank = EV.el('option', null, '（未设置）');
+          blank.value = '';
+          sel.appendChild(blank);
+        }
         (def.options || []).forEach(function (o) {
           var op = EV.el('option', null, o); op.value = o; sel.appendChild(op);
         });
       }
-      sel.value = val === undefined || val === null ? '' : String(val);
+      var unset = val === undefined || val === null || val === '';
+      sel.value = unset && def.default ? def.default : (unset ? '' : String(val));
       sel.onchange = function () { commitField(action, def.key, sel.value); refreshEditor(); };
       return sel;
     }

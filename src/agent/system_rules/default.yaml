@@ -14,7 +14,7 @@ hooks:
         content: "@SYS"
     - skill_info:
         skills: ["purrcat-genui"]
-        type: "full"
+        type: "info"
     - mcp_info:
         mcp_servers: ["chrome-devtools"]
         type: "info"
