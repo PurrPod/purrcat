@@ -17,6 +17,16 @@ def test_default_paradigm_template_is_unchanged():
     assert 'type: "full"' not in text
 
 
+def test_default_paradigm_injects_full_memo_and_loop_start_hint():
+    text = initial_templates.DEFAULT_PARADIGM_YAML
+
+    assert 'content: "@MEMO5"' in text
+    assert "收到用户输入，" in text
+    assert "请调用purrcat-genui技能进行可视化展示" in text
+    assert "适当利用worker并行执行" in text
+    assert "并在必要时及时整理project记忆方便随时任务交接" in text
+
+
 def test_model_config_covers_main_task_and_vision():
     config = initial_templates.model_config_dict()
 

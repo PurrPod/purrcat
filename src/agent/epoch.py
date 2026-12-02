@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from src.agent.streaming import StreamAssembler
 from src.agent.tool_calls import build_assistant_message, record_tool_usage
-from src.agent.history import workflow_hint
 from src.utils.attachments import materialize_message
 from src.utils.config import get_model_max_token
 
@@ -139,7 +138,6 @@ def run_epoch(
         print("[Debug] 所有条件及拦截器检验通过，正常关闭循环。")
         return "break"
 
-    agent._append_history(workflow_hint("未满足结束循环条件，已自动打回"))
-    # 🌟 打回提示是 workflow_hint 系统注入，不算收到用户输入，不触发钩子
+    # 🌟 打回后静默重试：不再注入“已自动打回”提示，避免污染上下文
     print(f"[Debug] 当前第 {loop_epoch} 轮条件不足，被打回重新触发模型迭代。")
     return "retry"

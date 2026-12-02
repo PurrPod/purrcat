@@ -150,6 +150,21 @@ def test_agentloop_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
     assert "GUIDE.md" not in note
 
 
+def test_agentloop_factory_rejects_default(tmp_path, monkeypatch):
+    """SPEC-066：default 由系统维护，进化工厂不能创建/升级/合并。"""
+    monkeypatch.setattr(agentloop_factory, "AGENT_VM_DIR", str(tmp_path))
+    monkeypatch.setattr(agentloop_factory, "PARADIGMS_DIR", str(tmp_path / "paradigms"))
+
+    note, workplace_id = agentloop_factory.agentloop_factory_init(
+        "default", is_upgrade=False
+    )
+    assert workplace_id == ""
+    assert "系统维护" in note
+
+    merged = agentloop_factory.agentloop_request_handle(str(tmp_path), "default", True)
+    assert "系统维护" in merged
+
+
 def test_graph_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(graph_factory, "AGENT_VM_DIR", str(tmp_path))
     monkeypatch.setattr(graph_factory, "GRAPHS_DIR", str(tmp_path / "graphs"))

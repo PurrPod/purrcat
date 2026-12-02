@@ -42,7 +42,7 @@ PurrCat 除通用的 **Skill**（技能包）与 **MCP**（外部工具服务）
 | AgentLoop | `PurrPod/agentloops` | `extension/agentloop/` |
 | UI Plugin | `PurrPod/ui-plugins` | `extension/ui-plugin/` |
 
-前端通过 `/api/tools/market/<类型>` 拉取 `registry.json`，通过对应的 `install` / `uninstall` 接口安装与卸载。详见 [../api/tools.md](../api/tools.md)。
+前端（含第三方 UI 插件）可通过 `/api/tools/market/<类型>` 拉取 `registry.json`，通过对应的 `install` / `uninstall` 接口安装与卸载。详见 [../api/tools.md](../api/tools.md)。
 
 ## 组合关系
 
@@ -62,4 +62,4 @@ AgentLoop（主循环范式）── 决策/调工具 ──▶ Graph（多步�
 
 - **命名一致性**：安装标识（`id` / `name`）必须与文件夹名或文件名（去掉扩展名）严格一致，CI 会校验。
 - **描述字段**：清单里统一只写一句话 `description`，不再使用 `description-zh` / `description-en`；市场展示信息（简介、图标、版本、链接等）在发布页填写，不从包里读取。
-- **热更新**：插件安装/更新后一般无需重启——Sensor 走 `/api/config/sensor/reload`；UI 插件与 Graph/范式走内存热更新或前端 `Ctrl+R`（详见各文档）。
+- **热更新**：合并后都无需重启后端——Skill 重建内存索引、MCP 刷新 Schema 与检索树、Sensor 热重启线程池、Graph 落盘即读、AgentLoop 新会话读取新范式；UI 插件写盘后前端 `Ctrl+R` 即可看到。

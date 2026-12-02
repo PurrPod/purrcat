@@ -76,6 +76,9 @@ def agentloop_factory_init(
     except ValueError as e:
         return f"❌ {e}", ""
 
+    if base.lower() in ("default", "paradigm"):
+        return "❌ 默认范式 default.yaml 由系统维护，不能通过进化工厂修改。", ""
+
     short_uuid = uuid.uuid4().hex[:5]
     workplace_root = os.path.join(AGENT_VM_DIR, WORKPLACE_KIND, short_uuid)
     yaml_path = os.path.join(workplace_root, f"{base}.yaml")
@@ -128,6 +131,9 @@ def agentloop_request_handle(workplace_root: str, name: str, is_approved: bool) 
     except ValueError as e:
         return f"❌ 合并失败：{e}"
 
+    if base.lower() in ("default", "paradigm"):
+        return "❌ 默认范式 default.yaml 由系统维护，不能合并覆盖。"
+
     # 0. 宿主侧权威校验：格式/功能/关键词汇必须全绿
     verdict_ok, verdict_text = _latest_validation_ok(workplace_root, base)
     if not verdict_ok:
@@ -159,6 +165,7 @@ def agentloop_request_handle(workplace_root: str, name: str, is_approved: bool) 
         f"🎉 审批通过！AgentLoop '{base}' 成功合并。\n"
         f"📁 正式路径: {target_path}\n"
         f"🔍 校验: {verdict_text}\n"
+        f"♻️ 无需重启后端：新会话会立即读取新范式（当前进行中的会话不回溯）。\n"
         f"Git: {commit_msg}{default_note}"
     )
 

@@ -251,14 +251,7 @@ class Node(AgentNode):
                 break
 
             loop_end_retry += 1
-            hint = {
-                "type": "workflow_hint",
-                "content": "未满足结束循环条件，已自动打回",
-            }
-            hint_msg = {"role": "user", "content": json.dumps(hint, ensure_ascii=False)}
-            messages.append(hint_msg)
-            await asyncio.to_thread(self.append_memory_to_file, context, [hint_msg])
-            # 🌟 打回提示是 workflow_hint 系统注入，不算收到用户输入，不触发钩子
+            # 静默重试：不再注入“已自动打回”提示，避免污染上下文
 
         # 7) summary：优先 @TASKSPACE/<summary_file>，回退最后 assistant 文本
         summary = self._read_summary(context, taskspace_host)
@@ -296,12 +289,17 @@ class Node(AgentNode):
 
         return all_success
 
-    @staticmethod
-    def _accumulate_tokens(context, response):
+    def _accumulate_tokens(self, context, response):
+        """把本次 LLM 用量同时记到任务总账与当前节点账。"""
         usage = getattr(response, "usage", None)
-        if usage and hasattr(context, "total_tokens"):
-            with context._lock:
-                context.total_tokens += usage.total_tokens
+        if not usage or not hasattr(context, "total_tokens"):
+            return
+        tokens = getattr(usage, "total_tokens", 0) or 0
+        if hasattr(context, "add_node_tokens"):
+            context.add_node_tokens(self.node_id, tokens)
+            return
+        with context._lock:
+            context.total_tokens += tokens
 
     def _read_summary(self, context, taskspace_host) -> str:
         filename = (self.config.get("summary_file") or "summary.txt").strip()

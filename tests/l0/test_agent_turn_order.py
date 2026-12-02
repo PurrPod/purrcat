@@ -179,7 +179,7 @@ def test_tool_batch_runs_after_assistant_is_persisted(monkeypatch):
     assert dispatched[0][1]["session_id"] == "s-order"
 
 
-def test_loop_end_failure_injects_workflow_hint_then_retries():
+def test_loop_end_failure_retries_without_injecting_hint():
     events = []
     model = _RecordingModel(
         events,
@@ -199,12 +199,10 @@ def test_loop_end_failure_injects_workflow_hint_then_retries():
         "system",
         "user",
         "assistant",
-        "user",
         "assistant",
     ]
-    hint = json.loads(agent.current_history[3]["content"])
-    assert hint == {
-        "type": "workflow_hint",
-        "content": "未满足结束循环条件，已自动打回",
-    }
+    assert all(
+        "未满足结束循环条件，已自动打回" not in str(m.get("content"))
+        for m in agent.current_history
+    )
     assert events[-2:] == ["on_loop_end", "phase:idle"]

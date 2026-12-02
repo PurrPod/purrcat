@@ -279,6 +279,7 @@ def graph_request_handle(workplace_root: str, name: str, is_approved: bool) -> s
         f"🎉 审批通过！Graph '{base}' 成功合并。\n"
         f"📁 正式路径: {target_dir}\n"
         f"🔍 校验: {verdict_text}\n"
+        f"♻️ 无需重启后端：graph.json 落盘即被后续任务读取。\n"
         f"Git: {commit_msg}"
     )
 

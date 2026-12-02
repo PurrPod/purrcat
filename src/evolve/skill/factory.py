@@ -181,7 +181,20 @@ def skill_request_handle(
 
     subprocess.run(["git", "commit", "-m", commit_msg], cwd=skills_root)
 
-    return f"审批通过！已合并至正式区并触发 Git Commit: '{commit_msg}'"
+    # 合并即热更新内存索引，避免用户/Agent 误以为要重启后端
+    try:
+        from src.tool.search.skill_search import (
+            rebuild_skill_vectors_async,
+            reload_skill_index,
+        )
+
+        reload_skill_index()
+        rebuild_skill_vectors_async()
+        reload_note = "📚 内存索引已热更新，无需重启后端。"
+    except Exception as e:  # noqa: BLE001 - 索引刷新失败不应回滚已完成的合并
+        reload_note = f"⚠️ 已合并，但索引热更新失败（可稍后重试）：{e}"
+
+    return f"审批通过！已合并至正式区并触发 Git Commit: '{commit_msg}'\n{reload_note}"
 
 
 def skill_rollback(skill_name: str) -> str:

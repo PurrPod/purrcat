@@ -378,6 +378,15 @@ def test_skill_eval_graph_has_three_agents_and_deliverable_checks():
 def test_merge_copies_iterations_into_formal_skill(tmp_path, monkeypatch):
     monkeypatch.setattr(factory, "SKILL_DIR", str(tmp_path / "skills"))
     monkeypatch.setattr(factory.subprocess, "run", lambda *args, **kwargs: None)
+    calls = []
+    monkeypatch.setattr(
+        "src.tool.search.skill_search.reload_skill_index",
+        lambda: calls.append("reload"),
+    )
+    monkeypatch.setattr(
+        "src.tool.search.skill_search.rebuild_skill_vectors_async",
+        lambda: calls.append("vectors"),
+    )
     workplace = tmp_path / "skill_workplace" / "wid"
     source = workplace / "demo"
     iteration = source / "evals" / "iterations" / "iteration-1"
@@ -385,10 +394,12 @@ def test_merge_copies_iterations_into_formal_skill(tmp_path, monkeypatch):
     (source / "SKILL.md").write_text(VALID_SKILL_MD, encoding="utf-8")
     (iteration / "l0.json").write_text("{}", encoding="utf-8")
 
-    factory.skill_request_handle(str(workplace), "demo", True)
+    result = factory.skill_request_handle(str(workplace), "demo", True)
 
     merged = tmp_path / "skills" / "demo" / "evals" / "iterations" / "iteration-1"
     assert (merged / "l0.json").is_file()
+    assert calls == ["reload", "vectors"]
+    assert "无需重启" in result
 
 
 def test_factory_writes_trace_to_skill_and_no_goal(tmp_path, monkeypatch):
