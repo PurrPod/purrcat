@@ -23,6 +23,14 @@
     return p == null ? fallback : p;
   }
 
+  function clampNum(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+  function snapNum(v, min, step) {
+    if (!step) return v;
+    var out = min + Math.round((v - min) / step) * step;
+    return Math.round(out * 1e6) / 1e6;
+  }
+
   function wire(el, binding, ctx, transform) {
     if (!binding || !ctx || !ctx.schedule) return;
     function commit() {
@@ -145,7 +153,7 @@
 
   function optionPairs(v) {
     return U.arr(v).map(function (o) {
-      if (o && typeof o === 'object' && !o.__node) return { value: String(o.value == null ? '' : o.value), label: String(o.label == null ? o.value : o.label), description: o.description };
+      if (o && typeof o === 'object' && !o.__node) return { value: String(o.value == null ? '' : o.value), label: String(o.label == null ? o.value : o.label), description: o.description, icon: o.icon };
       return { value: String(o == null ? '' : o), label: String(o == null ? '' : o) };
     });
   }
@@ -165,26 +173,81 @@
     return fieldWrap(U.str(args[2]), el);
   };
 
+  function segmentedNode(options, binding, value, variant, block, ctx) {
+    var activeIndex = 0;
+    options.forEach(function (o, i) { if (String(value) === o.value) activeIndex = i; });
+    var key = 'seg:' + (binding ? binding.name : '') + ':' + options.map(function (o) { return o.value; }).join('|');
+    var prevIndex = null;
+    if (ctx) {
+      ctx.runtime = ctx.runtime || {};
+      var store = ctx.runtime.segAnim || (ctx.runtime.segAnim = {});
+      if (Object.prototype.hasOwnProperty.call(store, key)) prevIndex = store[key];
+      store[key] = activeIndex;
+    }
+    var kids = [];
+    if (variant !== 'plain' && options.length) {
+      var from = prevIndex == null ? activeIndex : prevIndex;
+      var is = {
+        width: 'calc((100% - 6px) / ' + options.length + ')',
+        left: '3px',
+        transform: 'translateX(' + (activeIndex * 100) + '%)',
+        '--gui-seg-from': (from * 100) + '%',
+        '--gui-seg-to': (activeIndex * 100) + '%'
+      };
+      if (from !== activeIndex) is.animation = 'gui-seg-slide .3s cubic-bezier(.2,.8,.2,1) both';
+      kids.push(h('span', { cls: 'gui-seg-indicator', style: is }));
+    }
+    options.forEach(function (o) {
+      kids.push(h('button', {
+        cls: 'gui-seg' + (String(value) === o.value ? ' active' : ''),
+        attrs: { type: 'button', 'data-value': o.value }
+      }, [o.icon ? icon(o.icon, 'sm', ctx) : null, h('span', {}, [t(o.label)])]));
+    });
+    var root = h('div', { cls: 'gui-segmented gui-segmented-' + variant + (block ? ' block' : '') }, kids);
+    root.ref = function (el) {
+      el.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.gui-seg[data-value]') : null;
+        if (!btn) return;
+        if (binding) binding.set(btn.getAttribute('data-value'));
+        if (ctx && ctx.schedule) ctx.schedule(60);
+      });
+      return function () {};
+    };
+    return root;
+  }
+
   C.SegmentedControl = function (args, ctx) {
     var binding = U.bindArg(args[0]);
     collect(ctx, binding);
     var value = String(readBound(args[0], ''));
     var options = optionPairs(args[1]);
     var block = U.truthy(args[2]);
-    var btns = options.map(function (o) {
-      return h('button', {
-        cls: 'gui-seg' + (String(value) === o.value ? ' active' : ''),
-        attrs: { type: 'button' },
-        ref: function (el) {
-          el.addEventListener('click', function () {
-            if (binding) binding.set(o.value);
-            if (ctx.schedule) ctx.schedule();
-          });
-          return function () {};
-        }
-      }, [t(o.label)]);
+    var variant = U.arg(args, 3) || 'pill';
+    return segmentedNode(options, binding, value, variant, block, ctx);
+  };
+
+  C.Tabs = function (args, ctx) {
+    var binding = U.bindArg(args[0]);
+    collect(ctx, binding);
+    var value = String(readBound(args[0], ''));
+    var variant = U.arg(args, 2) || 'pill';
+    var block = U.truthy(args, 3);
+    var items = U.arr(args[1]).map(function (o, i) {
+      if (o && typeof o === 'object' && !o.__node) {
+        return {
+          value: String(o.value == null ? i : o.value),
+          label: String(o.label == null ? o.value : o.label),
+          icon: o.icon,
+          content: o.content
+        };
+      }
+      return { value: String(o), label: String(o), content: null };
     });
-    return h('div', { cls: 'gui-segmented' + (block ? ' block' : '') }, btns);
+    var active = items[0];
+    items.forEach(function (it) { if (it.value === value) active = it; });
+    var header = items.length ? segmentedNode(items, binding, active ? active.value : '', variant, block, ctx) : null;
+    var body = active && active.content != null ? G.value(active.content, ctx) : null;
+    return h('div', { cls: 'gui-tabs' }, [header, h('div', { cls: 'gui-tabs-body' }, body != null ? [body] : [])]);
   };
 
   C.Slider = function (args, ctx) {
@@ -215,6 +278,114 @@
     return h('div', { cls: 'gui-field' }, [
       U.str(args[4]) ? h('div', { cls: 'gui-field-row' }, [h('span', { cls: 'gui-field-label' }, [t(U.str(args[4]))]), out]) : null,
       input
+    ]);
+  };
+
+  C.RangeSlider = function (args, ctx) {
+    var startB = U.bindArg(args[0]);
+    var endB = U.bindArg(args[1]);
+    collect(ctx, startB);
+    collect(ctx, endB);
+    var min = U.numArg(U.arg(args, 2), 0);
+    var max = U.numArg(U.arg(args, 3), 100);
+    var step = U.numArg(U.arg(args, 4), 1) || 1;
+    var label = U.str(args[5]);
+    var unit = U.str(args[6]);
+    if (max <= min) max = min + 1;
+    function readNum(b, fallback) {
+      var v = b ? Number(b.value) : NaN;
+      return isFinite(v) ? v : fallback;
+    }
+    var start = clampNum(readNum(startB, min), min, max);
+    var end = clampNum(readNum(endB, max), min, max);
+    if (end < start) { var swap = start; start = end; end = swap; }
+    function percent(v) { return (v - min) / (max - min) * 100; }
+    function fmtNum(v) {
+      var text = step < 1 ? String(Math.round(v * 100) / 100) : String(Math.round(v));
+      return text + (unit || '');
+    }
+    ctx.runtime = ctx.runtime || {};
+    var key = 'range:' + (startB ? startB.name : '') + ':' + (endB ? endB.name : '');
+    var slot = ctx.runtime[key] || (ctx.runtime[key] = {});
+
+    if (!slot.move) {
+      slot.move = function (ev) {
+        var el = slot.track;
+        if (!el) return;
+        var rect = el.getBoundingClientRect();
+        var p = clampNum((ev.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+        var v = snapNum(min + (max - min) * p, min, step);
+        var s = readNum(startB, min), e = readNum(endB, max);
+        if (slot.active === 'start') s = Math.min(v, e - step);
+        else e = Math.max(v, s + step);
+        s = clampNum(Math.min(s, max), min, max);
+        e = clampNum(Math.max(e, min), min, max);
+        if (startB) startB.set(s);
+        if (endB) endB.set(e);
+        var sp = percent(s), ep = percent(e);
+        var fill = el.querySelector('.gui-range-fill');
+        var hs = el.querySelector('.gui-range-thumb.start');
+        var he = el.querySelector('.gui-range-thumb.end');
+        if (fill) { fill.style.left = sp + '%'; fill.style.right = (100 - ep) + '%'; }
+        if (hs) hs.style.left = sp + '%';
+        if (he) he.style.left = ep + '%';
+        var out = el.parentNode ? el.parentNode.querySelector('.gui-range-value') : null;
+        if (out) out.textContent = fmtNum(s) + ' – ' + fmtNum(e);
+        if (ctx.schedule) ctx.schedule(48);
+      };
+      slot.up = function () {
+        slot.active = null;
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('pointermove', slot.move);
+          window.removeEventListener('pointerup', slot.up);
+        }
+      };
+    }
+
+    var track = h('div', { cls: 'gui-range-track' }, [
+      h('span', { cls: 'gui-range-rail' }),
+      h('span', { cls: 'gui-range-fill', style: { left: percent(start) + '%', right: (100 - percent(end)) + '%' } }),
+      h('button', {
+        cls: 'gui-range-thumb start',
+        attrs: { type: 'button', 'aria-label': '区间起点', role: 'slider' },
+        style: { left: percent(start) + '%' }
+      }),
+      h('button', {
+        cls: 'gui-range-thumb end',
+        attrs: { type: 'button', 'aria-label': '区间终点', role: 'slider' },
+        style: { left: percent(end) + '%' }
+      })
+    ]);
+    track.ref = function (el) {
+      slot.track = el;
+      el.addEventListener('pointerdown', function (ev) {
+        if (ev.button != null && ev.button !== 0) return;
+        ev.preventDefault();
+        var target = ev.target;
+        var thumb = target && target.closest ? target.closest('.gui-range-thumb') : null;
+        if (thumb) {
+          slot.active = thumb.classList.contains('start') ? 'start' : 'end';
+        } else {
+          var rect = el.getBoundingClientRect();
+          var p = clampNum((ev.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+          var v = min + (max - min) * p;
+          slot.active = Math.abs(v - readNum(startB, min)) <= Math.abs(v - readNum(endB, max)) ? 'start' : 'end';
+          slot.move(ev);
+        }
+        if (typeof window !== 'undefined') {
+          window.addEventListener('pointermove', slot.move);
+          window.addEventListener('pointerup', slot.up);
+        }
+      });
+      return function () {};
+    };
+
+    return h('div', { cls: 'gui-range' }, [
+      label ? h('div', { cls: 'gui-range-head' }, [
+        h('span', { cls: 'gui-range-label' }, [t(label)]),
+        h('span', { cls: 'gui-range-value' }, [t(fmtNum(start) + ' – ' + fmtNum(end))])
+      ]) : null,
+      track
     ]);
   };
 

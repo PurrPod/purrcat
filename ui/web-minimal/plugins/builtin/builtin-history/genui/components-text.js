@@ -57,10 +57,10 @@
   };
 
   C.Carousel = function (args, ctx) {
-    var itemWidth = U.numArg(U.arg(args, 1), 240) || 240;
+    var itemWidth = G.len(U.arg(args, 1)) || '240px';
     var s = { gap: gp(args[2]) || '12px' };
     var items = U.children(args[0], ctx).map(function (child) {
-      return h('div', { cls: 'gui-carousel-item', style: { width: itemWidth + 'px' } }, [child]);
+      return h('div', { cls: 'gui-carousel-item', style: { width: itemWidth, maxWidth: '100%' } }, [child]);
     });
     return h('div', { cls: 'gui-carousel', style: s }, items);
   };

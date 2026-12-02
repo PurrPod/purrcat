@@ -8,8 +8,8 @@
 
   var KEYWORDS = { true: true, false: false, null: null, undefined: undefined };
 
-  function isIdentStart(ch) { return /[A-Za-z_]/.test(ch); }
-  function isIdentPart(ch) { return /[A-Za-z0-9_]/.test(ch); }
+  function isIdentStart(ch) { return /[A-Za-z_\u4e00-\u9fff]/.test(ch); }
+  function isIdentPart(ch) { return /[A-Za-z0-9_\u4e00-\u9fff]/.test(ch); }
   function isDigit(ch) { return ch >= '0' && ch <= '9'; }
 
   function tokenize(src) {

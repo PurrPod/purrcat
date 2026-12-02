@@ -101,7 +101,10 @@
       else el.className = v.cls;
     }
     if (v.style) Object.keys(v.style).forEach(function (k) {
-      if (v.style[k] != null && v.style[k] !== '') el.style[k] = v.style[k];
+      var val = v.style[k];
+      if (val == null || val === '') return;
+      if (k.indexOf('--') === 0) el.style.setProperty(k, String(val));
+      else el.style[k] = val;
     });
     if (v.attrs) Object.keys(v.attrs).forEach(function (k) {
       var val = v.attrs[k];

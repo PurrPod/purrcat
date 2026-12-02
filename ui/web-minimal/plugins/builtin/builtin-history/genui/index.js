@@ -73,6 +73,7 @@
       clearRefs();
       ctx.collect = cleanups;
       ctx.formStack = [];
+      ctx.chartSeq = 0;
       var vnode = G.value(evaluated.root, ctx);
       var dom = G.toDOM(vnode, ctx);
       while (el.firstChild) el.removeChild(el.firstChild);
@@ -93,9 +94,9 @@
       }
     }
 
-    function schedule() {
+    function schedule(delay) {
       if (scheduled || destroyed) return;
-      scheduled = setTimeout(function () { scheduled = null; render(); }, 160);
+      scheduled = setTimeout(function () { scheduled = null; render(); }, typeof delay === 'number' ? delay : 160);
     }
 
     render();

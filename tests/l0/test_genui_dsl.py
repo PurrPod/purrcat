@@ -109,6 +109,128 @@ def test_pie_chart_and_legend() -> None:
     assert "A: 1" in html
 
 
+def test_bar_chart_has_spring_animation() -> None:
+    html = _render(
+        '$rows = [{k: "A", v: 2}, {k: "B", v: 4}]\n'
+        'root = Chart("bar", $rows, "k", ["v"], "number", null, false, 200)'
+    )
+    assert "gui-chart-bar" in html
+    assert "gui-bar-spring" in html
+    assert "--gui-bar-from" in html
+
+
+def test_combo_chart_renders_bars_and_dual_axis() -> None:
+    html = _render(
+        '$rows = [{k: "A", bar: -2.2, line: 18}, {k: "B", bar: -1.8, line: 24}]\n'
+        'root = ComboChart($rows, "k", ["bar"], ["line"], 240)'
+    )
+    assert "gui-chart-combo" in html
+    assert "gui-chart-bar" in html
+    assert "gui-chart-line" in html
+    assert "gui-chart-legend" in html
+    assert "A" in html and "B" in html
+
+
+def test_candle_chart_with_moving_average() -> None:
+    html = _render(
+        '$rows = [{d: "1", o: 10, h: 12, l: 9, c: 11}, {d: "2", o: 11, h: 13, l: 10, c: 12}, '
+        '{d: "3", o: 12, h: 14, l: 11, c: 13}]\n'
+        'root = CandleChart($rows, "d", "o", "h", "l", "c", [2], 240)'
+    )
+    assert "gui-chart-candle" in html
+    assert "gui-chart-tag" in html
+    assert "MA2" in html
+
+
+def test_range_slider_renders_two_handles() -> None:
+    html = _render(
+        '$from = 10\n$to = 80\nroot = RangeSlider($from, $to, 0, 100, 1, "区间", "%")'
+    )
+    assert "gui-range" in html
+    assert "gui-range-thumb start" in html
+    assert "gui-range-thumb end" in html
+    assert "10% – 80%" in html
+
+
+def test_range_slider_drives_bar_count_via_slice() -> None:
+    html = _render(
+        '$lo = 0\n$hi = 50\n'
+        '$rows = [{k: "1", v: 1}, {k: "2", v: 2}, {k: "3", v: 3}, {k: "4", v: 4}]\n'
+        'n = @Count($rows)\n'
+        'from = @Min([@Round($lo / 100 * (n - 1)), n - 1])\n'
+        'to = @Max([from + 1, @Round($hi / 100 * n)])\n'
+        'root = ComboChart(@Slice($rows, from, to), "k", ["v"], [], 200)'
+    )
+    assert html.count("gui-chart-bar") == 2
+    assert ">1<" in html and ">2<" in html
+    assert ">3<" not in html
+
+
+def test_carousel_item_width_accepts_css_length() -> None:
+    html = _render('root = Carousel([Text("slide")], "100%")')
+    assert "gui-carousel-item" in html
+    assert "width:100%" in html
+    assert "max-width:100%" in html
+
+
+def test_object_keys_accept_unquoted_chinese() -> None:
+    """中文对象键不加引号也能解析，避免 {名称: ...} 触发词法错误。"""
+    html = _render('root = Table(["名称"], [{名称: "平安银行"}])')
+    assert "平安银行" in html
+
+
+def test_stat_card_wraps_stat_in_outline_card() -> None:
+    """一排独立指标用 StatCard：每张都有卡片表面，字号固定为 md。"""
+    html = _render(
+        'root = Grid([StatCard("收盘", "22.37", "+8.07%", "ink", "danger"), '
+        'StatCard("市值", "147.6 亿")], 2)'
+    )
+    assert html.count("gui-card outline") == 2
+    assert html.count("gui-stat-value gui-stat-md") == 2
+    assert "gui-stat-lg" not in html
+
+
+def test_line_chart_zooms_via_slice() -> None:
+    html = _render(
+        '$lo = 0\n$hi = 50\n'
+        '$rows = [{d: "A", v: 10}, {d: "B", v: 20}, {d: "C", v: 30}, {d: "D", v: 40}]\n'
+        'n = @Count($rows)\n'
+        'from = @Min([@Round($lo / 100 * (n - 1)), n - 1])\n'
+        'to = @Max([from + 1, @Round($hi / 100 * n)])\n'
+        'root = Chart("line", @Slice($rows, from, to), "d", ["v"], "number", null, false, 200)'
+    )
+    assert html.count("gui-chart-point") == 2
+    assert ">A<" in html and ">B<" in html
+    assert ">C<" not in html and ">D<" not in html
+
+
+def test_tabs_render_only_active_content() -> None:
+    html = _render(
+        '$view = "a"\nroot = Tabs($view, ['
+        '{value: "a", label: "视图 A", content: Text("AAA")},'
+        '{value: "b", label: "视图 B", content: Text("BBB")}])'
+    )
+    assert "gui-tabs" in html
+    assert "AAA" in html
+    assert "BBB" not in html
+    assert "gui-seg-indicator" in html
+
+
+def test_segmented_control_labels_do_not_wrap() -> None:
+    """SegmentedControl 的选项保持单行，窄容器改为横向滚动或整行折行。"""
+    css = (GENUI_DIR / "genui.css").read_text(encoding="utf-8")
+    rule = css.split(".gui-seg {", 1)[1].split("}", 1)[0]
+    assert "white-space: nowrap" in rule
+    assert "flex: 0 0 auto" in rule
+
+
+def test_stat_component() -> None:
+    html = _render('root = Stat("高", "31.39", "+1.2%", "success", "lg")')
+    assert "gui-stat-value" in html
+    assert "31.39" in html
+    assert "+1.2%" in html
+
+
 def test_map_projection_route_and_labels() -> None:
     html = _render(
         'root = Map([{label: "Paris", lat: 48.85, lng: 2.35}, {label: "Lyon", lat: 45.76, lng: 4.83}], true)'
@@ -219,11 +341,14 @@ KITCHEN_SINK = "\n".join(
         '$date = "2024-03-05"',
         '$mode = "a"',
         "$n = 5",
+        "$n2 = 9",
         "$secs = 30",
         "root = Col([",
         '  Badge("b"), Box([Text("box")]), Button("go", @ToAssistant("go")), Caption("cap"),',
         '  Card([Text("card")]), Carousel([Text("slide")], 100), Celebration(true),',
         '  Chart("bar", [{k: "A", v: 1}], "k", ["v"]), Checkbox($flag, "check"), Circle(10, 10, 5),',
+        '  ComboChart([{k: "A", b: 1, l: 2}], "k", ["b"], ["l"]),',
+        '  CandleChart([{d: "1", o: 1, h: 2, l: 0.5, c: 1.5}], "d", "o", "h", "l", "c", [2]),',
         '  Code("let a = 1", "js"), Divider(), DatePicker($date, "date"), Ellipse(20, 20, 10, 6),',
         '  Flashcard("front", "back"), Form([Input($q, "name")]), Grid([Text("grid")], 2),',
         '  HtmlView("<b>x</b>"), Icon("check"), IconButton("check", @ToAssistant("i"), "label"),',
@@ -235,7 +360,9 @@ KITCHEN_SINK = "\n".join(
         '  Pressable([Text("press")], @ToAssistant("p")), Quote("quote"),',
         '  RadioGroup($mode, ["a", "b"], "radio"), Rect(0, 0, 10, 10), Row([Text("row")]),',
         '  SearchImage("cat"), SegmentedControl($mode, ["a", "b"]), Select($mode, ["a", "b"]),',
-        '  Slider($n, 0, 10, 1, "n"), Spacer(),',
+        '  Slider($n, 0, 10, 1, "n"), Spacer(), RangeSlider($n, $n2, 0, 10, 1, "range"),',
+        '  Tabs($mode, [{value: "a", label: "A", content: Text("a")}, {value: "b", label: "B", content: Text("b")}]),',
+        '  Stat("标", "值", "增"),',
         '  Svg([G([Circle(5, 5, 2)]), SvgText("t", 0, 10)], 20, 20),',
         '  Table(["h"], [["v"]]), Text("text"), TextArea($q), Timer($secs), Title("title"),',
         '  Audio("/agent_vm/out/voice.mp3", "旁白"), Video("/agent_vm/out/demo.mp4", null, "演示"),',
@@ -258,6 +385,8 @@ def test_every_component_renders_without_error() -> None:
         "gui-carousel",
         "gui-confetti",
         "gui-chart-svg",
+        "gui-chart-candle",
+        "gui-chart-combo",
         "gui-checkbox",
         "gui-code",
         "gui-divider",
@@ -276,12 +405,15 @@ def test_every_component_renders_without_error() -> None:
         "gui-pressable",
         "gui-quote",
         "gui-radio-group",
+        "gui-range",
         "gui-segmented",
         "gui-select",
         "gui-slider",
         "gui-spacer",
+        "gui-stat",
         "gui-svg",
         "gui-table",
+        "gui-tabs",
         "gui-textarea",
         "gui-timer",
         "gui-title",

@@ -41,8 +41,22 @@
 .gui-scope * { box-sizing: border-box; }
 .gui-scope svg { max-width: 100%; }
 
+/* 消息正文里的内联小组件：跟随文字流，不占独立卡片 */
+.genui-inline-host {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  max-width: 100%;
+  margin: 0 3px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--gui-quiet);
+}
+.genui-inline-host > * { max-width: 100%; }
+
 .gui-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .gui-row { display: flex; flex-direction: row; min-width: 0; }
+.gui-row > *, .gui-col > * { min-width: 0; }
 .gui-box { min-width: 0; }
 .gui-grid { min-width: 0; }
 .gui-card {
@@ -188,12 +202,56 @@ select.gui-select {
   background-repeat: no-repeat;
   padding-right: 28px;
 }
-.gui-segmented { display: inline-flex; padding: 3px; gap: 2px; background: var(--gui-quiet); border-radius: 9px; }
+.gui-segmented { display: inline-flex; position: relative; padding: 3px; gap: 0; background: var(--gui-quiet); border-radius: 9px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.gui-segmented::-webkit-scrollbar { display: none; }
 .gui-segmented.block { display: flex; width: 100%; }
-.gui-seg { flex: 1; border: 0; background: transparent; border-radius: 7px; padding: 5px 10px; font-family: inherit; font-size: 12.5px; color: var(--gui-muted); cursor: pointer; }
-.gui-seg.active { background: var(--gui-surface); color: var(--gui-ink); font-weight: 500; box-shadow: 0 1px 3px rgba(16, 26, 39, 0.1); }
+.gui-seg-indicator {
+  position: absolute; top: 3px; bottom: 3px; z-index: 0;
+  background: var(--gui-surface); border-radius: 7px;
+  box-shadow: 0 1px 3px rgba(16, 26, 39, 0.1);
+  pointer-events: none;
+}
+@keyframes gui-seg-slide {
+  from { transform: translateX(var(--gui-seg-from, 0%)); }
+  to { transform: translateX(var(--gui-seg-to, 0%)); }
+}
+.gui-seg {
+  position: relative; z-index: 1; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 0; background: transparent; border-radius: 7px; padding: 5px 10px;
+  font-family: inherit; font-size: 12.5px; color: var(--gui-muted); cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+.gui-segmented.block .gui-seg { flex: 1 1 0; min-width: max-content; }
+.gui-seg.active { background: transparent; color: var(--gui-ink); font-weight: 500; box-shadow: none; }
+.gui-segmented-plain { padding: 0; gap: 8px; background: transparent; }
+.gui-segmented-plain .gui-seg { flex: none; padding: 5px 6px; color: var(--gui-faint); }
+.gui-segmented-plain .gui-seg.active { color: var(--gui-ink); font-weight: 600; }
+.gui-tabs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gui-tabs-body { min-width: 0; }
 .gui-slider { width: 100%; accent-color: var(--gui-ink); }
 .gui-slider-value { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--gui-ink); }
+.gui-range { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gui-range-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gui-range-label { font-size: 12px; font-weight: 500; color: var(--gui-muted); }
+.gui-range-value { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--gui-ink); }
+.gui-range-track { position: relative; height: 30px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+.gui-range-rail { position: absolute; left: 0; right: 0; height: 4px; border-radius: 999px; background: var(--gui-quiet); }
+.gui-range-fill { position: absolute; height: 4px; border-radius: 999px; background: var(--gui-ink-soft); }
+.gui-range-thumb {
+  position: absolute; top: 50%; width: 22px; height: 22px; padding: 0;
+  margin-left: -11px; transform: translateY(-50%);
+  border-radius: 50%; border: 1px solid var(--gui-border-strong);
+  background: var(--gui-surface); cursor: grab;
+  box-shadow: 0 1px 4px rgba(16, 26, 39, 0.18);
+}
+.gui-range-thumb::after {
+  content: ""; position: absolute; inset: 5px 6px;
+  background-image: repeating-linear-gradient(90deg, var(--gui-faint) 0 1px, transparent 1px 4px);
+  opacity: 0.7;
+}
+.gui-range-thumb:active { cursor: grabbing; transform: translateY(-50%) scale(1.06); }
 .gui-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; }
 .gui-check.done .gui-check-label { text-decoration: line-through; color: var(--gui-faint); }
 .gui-checkbox { width: 16px; height: 16px; accent-color: var(--gui-ink); }
@@ -216,8 +274,8 @@ select.gui-select {
 .gui-pressable:hover { background: var(--gui-quiet); }
 .gui-pressable.selected { box-shadow: inset 0 0 0 1.5px var(--gui-accent); }
 
-.gui-carousel { display: flex; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
-.gui-carousel-item { flex: none; scroll-snap-align: start; }
+.gui-carousel { display: flex; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; max-width: 100%; min-width: 0; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
+.gui-carousel-item { flex: none; max-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 .gui-popover { position: relative; display: inline-flex; }
 .gui-popover-trigger { cursor: pointer; }
 .gui-popover-panel {
@@ -234,12 +292,29 @@ select.gui-select {
 .gui-table td { padding: 9px 12px; border-bottom: 1px solid var(--gui-border-soft); vertical-align: top; }
 .gui-table tr:last-child td { border-bottom: 0; }
 .gui-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.gui-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gui-stat-label { font-size: 11.5px; color: var(--gui-faint); }
+.gui-stat-value { font-size: 16px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.gui-stat-value.gui-stat-lg { font-size: 28px; letter-spacing: -0.02em; }
+.gui-stat-value.gui-stat-sm { font-size: 13px; font-weight: 500; }
+.gui-stat-delta { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--gui-muted); }
 .gui-chart { display: flex; flex-direction: column; gap: 8px; }
 .gui-chart-svg { width: 100%; height: auto; display: block; }
 .gui-chart-grid { stroke: var(--gui-border); stroke-width: 1; }
-.gui-chart-axis { fill: var(--gui-faint); font-size: 10.5px; font-family: inherit; }
+.gui-chart-zero { stroke: var(--gui-border-strong); stroke-width: 1.2; }
+.gui-chart-axis { fill: var(--gui-faint); font-size: 10.5px; font-family: inherit; font-variant-numeric: tabular-nums; }
+.gui-chart-value { font-size: 10.5px; font-family: inherit; font-variant-numeric: tabular-nums; }
 .gui-chart-total { fill: var(--gui-ink); font-size: 15px; font-weight: 600; font-family: inherit; }
-.gui-chart-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--gui-muted); }
+.gui-chart-bar { transform-box: fill-box; }
+@keyframes gui-bar-spring {
+  from { transform: scaleY(var(--gui-bar-from, 0)); }
+  to { transform: scaleY(1); }
+}
+.gui-chart-line { pointer-events: none; }
+.gui-chart-guide { stroke: var(--gui-border-strong); stroke-width: 1; stroke-dasharray: 4 4; }
+.gui-chart-tag { fill: #fff; font-size: 10.5px; font-weight: 600; font-family: inherit; font-variant-numeric: tabular-nums; }
+.gui-chart-candle, .gui-chart-wick { shape-rendering: crispEdges; }
+.gui-chart-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 11.5px; color: var(--gui-muted); font-variant-numeric: tabular-nums; }
 .gui-chart-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .gui-chart-dot { width: 8px; height: 8px; border-radius: 50%; }
 .gui-chart-empty, .gui-map-empty, .gui-empty, .gui-error, .gui-unknown {

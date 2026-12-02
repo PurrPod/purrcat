@@ -173,6 +173,27 @@
     return h('div', { cls: 'gui-table-wrap' }, [h('table', { cls: 'gui-table' }, [head, body])]);
   };
 
+  C.Stat = function (args) {
+    var label = U.str(args[0]);
+    var value = U.str(args[1]);
+    var delta = U.str(args[2]);
+    var size = U.arg(args, 4) || 'md';
+    var color = G.color(U.arg(args, 3));
+    var deltaColor = G.color(U.arg(args, 5));
+    var valueStyle = color ? { color: color } : null;
+    var kids = [];
+    if (label) kids.push(h('span', { cls: 'gui-stat-label' }, [t(label)]));
+    kids.push(h('span', { cls: 'gui-stat-value gui-stat-' + size, style: valueStyle }, [t(value)]));
+    if (delta) kids.push(h('span', { cls: 'gui-stat-delta', style: deltaColor ? { color: deltaColor } : null }, [t(delta)]));
+    return h('div', { cls: 'gui-stat' }, kids);
+  };
+
+  // 指标小卡片：固定 md 字号，一排指标不会出现大小不一；卡片表面由 Card 提供
+  C.StatCard = function (args) {
+    var stat = C.Stat([args[0], args[1], args[2], args[3] || 'ink', 'md', args[4]]);
+    return h('div', { cls: 'gui-card outline', style: { padding: '12px' } }, [stat]);
+  };
+
   C.Audio = function (args) {
     var src = U.str(args[0]);
     var url = G.media ? G.media.resolve(src) : src;

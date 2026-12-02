@@ -379,6 +379,8 @@
   var genuiStates = {};
   var genuiEpoch = 0;
   var GENUI_BLOCK_RE = /```(?:openui|genui)\s*\n([\s\S]*?)```/g;
+  var GENUI_INLINE_FENCE_RE = /```([^\n`]*)\r?\n([\s\S]*?)```/g;
+  var GENUI_INLINE_TOKEN_RE = /@@genuiw(\d+)@@/g;
 
   function genuiKey(source) {
     var h = 0;
@@ -435,7 +437,53 @@
     return card;
   }
 
-  // ![]() 指向 .genui 文件：消息插入后异步读取并展开
+  // 消息正文里的内联小组件：```genui-inline / openui-inline``` 围栏
+  // 先替换成占位符，Markdown 渲染后再在原文位置挂载，避免拆成独立卡片。
+  function extractInlineGenUI(src) {
+    var sources = [];
+    var text = String(src == null ? '' : src).replace(GENUI_INLINE_FENCE_RE, function (all, lang, body) {
+      var name = String(lang == null ? '' : lang).trim().toLowerCase();
+      if (name !== 'genui-inline' && name !== 'openui-inline') return all;
+      var i = sources.length;
+      sources.push(body);
+      return '@@genuiw' + i + '@@';
+    });
+    return { text: text, sources: sources };
+  }
+
+  function normalizeInlineSource(src) {
+    var text = String(src == null ? '' : src).trim();
+    if (!text) return '';
+    if (!/(^|\n)\s*root\s*=/.test(text)) text = 'root = ' + text.replace(/\s*\n\s*/g, ' ');
+    return text;
+  }
+
+  function mountInlineGenUI(root, sources) {
+    if (!sources || !sources.length) return;
+    Array.prototype.slice.call(root.querySelectorAll('[data-genui-inline]')).forEach(function (host) {
+      var idx = Number(host.getAttribute('data-genui-inline'));
+      host.removeAttribute('data-genui-inline');
+      var src = normalizeInlineSource(sources[idx]);
+      if (!src) { host.textContent = ''; return; }
+      if (!window.PurrCatGenUI) { host.textContent = 'GenUI 运行时未加载'; return; }
+      host.className = 'genui-inline-host gui-scope';
+      host.innerHTML = '';
+      mountGenUI(host, src);
+    });
+  }
+
+  function renderMarkdownWithInlineGenUI(mb, text) {
+    var inline = extractInlineGenUI(text);
+    var html = mdToHtml(inline.text);
+    if (inline.sources.length) {
+      html = html.replace(GENUI_INLINE_TOKEN_RE, function (m, i) {
+        return '<span class="genui-inline-host gui-scope" data-genui-inline="' + i + '"></span>';
+      });
+    }
+    mb.innerHTML = html;
+    if (inline.sources.length) mountInlineGenUI(mb, inline.sources);
+  }
+
   function hydrateGenUI(root) {
     if (!root || !root.querySelectorAll) return;
     var epoch = genuiEpoch;
@@ -1807,7 +1855,7 @@
       if (seg.genui) { holder.appendChild(genuiBlock(seg.text)); return; }
       var mb = document.createElement('div');
       mb.className = 'md';
-      mb.innerHTML = mdToHtml(seg.text);
+      renderMarkdownWithInlineGenUI(mb, seg.text);
       holder.appendChild(attachCopy(mb, seg.text));
       hydrateGenUI(mb);
     });

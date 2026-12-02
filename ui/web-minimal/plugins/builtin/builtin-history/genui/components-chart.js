@@ -6,8 +6,77 @@
   var esc = G.esc;
 
   var SERIES_COLORS = ['var(--gui-chart-1)', 'var(--gui-chart-2)', 'var(--gui-chart-3)', 'var(--gui-chart-4)', 'var(--gui-chart-5)', 'var(--gui-chart-6)'];
+  var MA_COLORS = ['var(--gui-muted)', 'var(--gui-purple)', 'var(--gui-chart-2)', 'var(--gui-chart-6)'];
 
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+  function toNum(v) { var n = Number(v); return isFinite(n) ? n : null; }
+
+  function clampRatio(v) { return Math.max(0, Math.min(2, v)); }
+
+  function barAnimStyle(prevH, newH, index, up) {
+    var ratio = newH > 0 && prevH > 0 ? clampRatio(prevH / newH) : 0;
+    return 'transform-box:fill-box;transform-origin:center ' + (up ? 'bottom' : 'top') +
+      ';--gui-bar-from:' + ratio.toFixed(4) +
+      ';animation:gui-bar-spring .62s cubic-bezier(.34,1.56,.64,1) both' +
+      ';animation-delay:' + Math.min(index * 12, 160) + 'ms';
+  }
+
+  function moveAvg(values, period) {
+    var out = [], sum = 0;
+    for (var i = 0; i < values.length; i++) {
+      var v = values[i];
+      if (v == null) { out.push(null); continue; }
+      sum += v;
+      if (i >= period) sum -= values[i - period];
+      out.push(i >= period - 1 ? sum / period : null);
+    }
+    return out;
+  }
+
+  function smartValue(n) {
+    if (!isFinite(n)) return '—';
+    if (Math.abs(n) >= 1000) return abbr(n);
+    return String(Math.round(n * 10) / 10);
+  }
+
+  function priceLabel(n) {
+    if (!isFinite(n)) return '—';
+    if (Math.abs(n) >= 1000) return abbr(n);
+    return n.toFixed(2);
+  }
+
+  function gridTicks(W, H, pad, min, max, leftFormat, leftCurrency, leftDecimals, rightMin, rightMax, rightFormat, rightCurrency, rightDecimals) {
+    var out = '';
+    var ticks = 4;
+    for (var i = 0; i <= ticks; i++) {
+      var frac = i / ticks;
+      var y = pad.top + (H - pad.top - pad.bottom) * (1 - frac);
+      var leftValue = min + (max - min) * frac;
+      out += '<line x1="' + pad.left + '" y1="' + y.toFixed(1) + '" x2="' + (W - pad.right) + '" y2="' + y.toFixed(1) + '" class="gui-chart-grid"/>';
+      out += '<text x="' + (pad.left - 8) + '" y="' + (y + 3.5).toFixed(1) + '" class="gui-chart-axis" text-anchor="end">' + esc(fmtValue(leftValue, leftFormat, leftCurrency, leftDecimals)) + '</text>';
+      if (rightMin != null) {
+        var rightValue = rightMin + (rightMax - rightMin) * frac;
+        out += '<text x="' + (W - pad.right + 8) + '" y="' + (y + 3.5).toFixed(1) + '" class="gui-chart-axis" text-anchor="start">' + esc(fmtValue(rightValue, rightFormat, rightCurrency, rightDecimals)) + '</text>';
+      }
+    }
+    return out;
+  }
+
+  function bandLabels(W, H, pad, categories) {
+    if (!categories.length) return '';
+    var innerW = W - pad.left - pad.right;
+    var band = innerW / Math.max(1, categories.length);
+    var every = Math.ceil(categories.length / 8);
+    var out = '';
+    categories.forEach(function (label, i) {
+      if (i % every !== 0) return;
+      var text = String(label == null ? '' : label);
+      if (text.length > 12) text = text.slice(0, 11) + '…';
+      out += '<text x="' + (pad.left + band * (i + 0.5)).toFixed(1) + '" y="' + (H - pad.bottom + 18) + '" class="gui-chart-axis" text-anchor="middle">' + esc(text) + '</text>';
+    });
+    return out;
+  }
 
   function abbr(n) {
     if (!isFinite(n)) return '';
@@ -87,7 +156,7 @@
     }));
   }
 
-  function barChart(W, H, data, stacked, format, currency, decimals) {
+  function barChart(W, H, data, stacked, format, currency, decimals, anim) {
     var pad = { left: 56, right: 16, top: 18, bottom: 30 };
     var max = 0, min = 0;
     data.rows.forEach(function (row) {
@@ -108,6 +177,8 @@
     var groupW = band * 0.68;
     var barW = stacked ? groupW : groupW / Math.max(1, data.series.length);
     var inner = axes(W, H, pad, min, max, format, currency, decimals);
+    var barIndex = 0;
+    var nextHeights = [];
     data.rows.forEach(function (row, i) {
       var baseX = pad.left + band * i + (band - groupW) / 2;
       var accPos = 0, accNeg = 0;
@@ -123,9 +194,14 @@
         } else {
           y0 = y(Math.max(0, v)); barH = Math.abs(y(v) - y(0));
         }
-        inner += '<rect x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + Math.max(1, barW - 2).toFixed(1) + '" height="' + Math.max(0.5, barH).toFixed(1) + '" rx="3" fill="' + SERIES_COLORS[si % SERIES_COLORS.length] + '" opacity="0.92"><title>' + esc(String(row[data.x])) + ' · ' + esc(s) + ': ' + esc(fmtValue(v, format, currency, decimals)) + '</title></rect>';
+        var paintH = Math.max(0.5, barH);
+        var prevH = anim && anim.prev ? Number(anim.prev[barIndex]) || 0 : 0;
+        nextHeights.push(paintH);
+        inner += '<rect class="gui-chart-bar" x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + Math.max(1, barW - 2).toFixed(1) + '" height="' + paintH.toFixed(1) + '" rx="3" fill="' + SERIES_COLORS[si % SERIES_COLORS.length] + '" opacity="0.92" style="' + barAnimStyle(prevH, paintH, barIndex, v >= 0) + '"><title>' + esc(String(row[data.x])) + ' · ' + esc(s) + ': ' + esc(fmtValue(v, format, currency, decimals)) + '</title></rect>';
+        barIndex++;
       });
     });
+    if (anim) anim.next = nextHeights;
     inner += xLabels(W, H, pad, data.rows.map(function (r) { return r[data.x]; }));
     return svgShell(W, H, inner);
   }
@@ -150,9 +226,9 @@
         var zero = y(Math.max(min, 0));
         inner += '<polygon points="' + points[0].x.toFixed(1) + ',' + zero.toFixed(1) + ' ' + line + ' ' + points[points.length - 1].x.toFixed(1) + ',' + zero.toFixed(1) + '" fill="' + SERIES_COLORS[si % SERIES_COLORS.length] + '" opacity="0.14"/>';
       }
-      inner += '<polyline points="' + line + '" fill="none" stroke="' + SERIES_COLORS[si % SERIES_COLORS.length] + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+      inner += '<polyline class="gui-chart-line" points="' + line + '" fill="none" stroke="' + SERIES_COLORS[si % SERIES_COLORS.length] + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
       points.forEach(function (p, i) {
-        inner += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.8" fill="' + SERIES_COLORS[si % SERIES_COLORS.length] + '"><title>' + esc(String(data.rows[i][data.x])) + ' · ' + esc(s) + ': ' + esc(fmtValue(p.v, format, currency, decimals)) + '</title></circle>';
+        inner += '<circle class="gui-chart-point" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.8" fill="' + SERIES_COLORS[si % SERIES_COLORS.length] + '"><title>' + esc(String(data.rows[i][data.x])) + ' · ' + esc(s) + ': ' + esc(fmtValue(p.v, format, currency, decimals)) + '</title></circle>';
       });
     });
     inner += xLabels(W, H, pad, data.rows.map(function (r) { return r[data.x]; }));
@@ -213,7 +289,164 @@
     return svgShell(W, H, inner);
   }
 
-  C.Chart = function (args) {
+  /* 双轴组合图：柱状（左轴）+ 折线（右轴），柱体带弹簧动画 */
+  function comboChart(W, H, rows, xKey, barSeries, lineSeries, anim) {
+    var pad = { left: 52, right: 52, top: 18, bottom: 30 };
+    var plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+    var lmin = 0, lmax = 0, rmin = 0, rmax = 0;
+    rows.forEach(function (row) {
+      barSeries.forEach(function (s) { var v = toNum(row[s]) || 0; lmin = Math.min(lmin, v); lmax = Math.max(lmax, v); });
+      lineSeries.forEach(function (s) { var v = toNum(row[s]) || 0; rmin = Math.min(rmin, v); rmax = Math.max(rmax, v); });
+    });
+    var lTop = lmax > 0 ? lmax * 1.12 : 0;
+    var lBottom = lmin < 0 ? lmin * 1.12 : 0;
+    if (lTop === lBottom) lTop = lBottom + 1;
+    var rTop = rmax > 0 ? rmax * 1.12 : 1;
+    var rBottom = rmin < 0 ? rmin * 1.12 : 0;
+    if (rTop === rBottom) rTop = rBottom + 1;
+    var yL = function (v) { return pad.top + plotH * (1 - (v - lBottom) / (lTop - lBottom)); };
+    var yR = function (v) { return pad.top + plotH * (1 - (v - rBottom) / (rTop - rBottom)); };
+    var inner = gridTicks(W, H, pad, lBottom, lTop, 'compact', null, null, rBottom, rTop, 'compact', null, null);
+    if (lBottom < 0 && lTop > 0) {
+      inner += '<line x1="' + pad.left + '" y1="' + yL(0).toFixed(1) + '" x2="' + (W - pad.right) + '" y2="' + yL(0).toFixed(1) + '" class="gui-chart-zero"/>';
+    }
+    var band = plotW / Math.max(1, rows.length);
+    var groupW = band * 0.54;
+    var barW = groupW / Math.max(1, barSeries.length);
+    var barIndex = 0;
+    var nextHeights = [];
+    rows.forEach(function (row, i) {
+      var baseX = pad.left + band * i + (band - groupW) / 2;
+      barSeries.forEach(function (s, si) {
+        var v = toNum(row[s]) || 0;
+        var x0 = baseX + barW * si;
+        var zero = yL(0);
+        var top = yL(Math.max(0, v));
+        var h = Math.abs(yL(v) - zero);
+        var paintH = Math.max(0.5, h);
+        var prevH = anim && anim.prev ? Number(anim.prev[barIndex]) || 0 : 0;
+        nextHeights.push(paintH);
+        inner += '<rect class="gui-chart-bar" x="' + x0.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + Math.max(1, barW - 2).toFixed(1) + '" height="' + paintH.toFixed(1) + '" rx="4" fill="' + SERIES_COLORS[si % SERIES_COLORS.length] + '" style="' + barAnimStyle(prevH, paintH, barIndex, v >= 0) + '"><title>' + esc(String(row[xKey])) + ' · ' + esc(s) + ': ' + esc(smartValue(v)) + '</title></rect>';
+        barIndex++;
+      });
+      if (barSeries.length === 1 && rows.length <= 10) {
+        var v0 = toNum(row[barSeries[0]]) || 0;
+        var endY = yL(v0);
+        var labelY = v0 >= 0 ? endY - 6 : endY + 13;
+        labelY = Math.max(pad.top + 8, Math.min(H - pad.bottom - 2, labelY));
+        inner += '<text class="gui-chart-value" x="' + (pad.left + band * (i + 0.5)).toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" fill="' + SERIES_COLORS[0] + '">' + esc(smartValue(v0)) + '</text>';
+      }
+    });
+    lineSeries.forEach(function (s, li) {
+      var color = SERIES_COLORS[(barSeries.length + li) % SERIES_COLORS.length];
+      var pts = rows.map(function (row, i) {
+        return { x: pad.left + band * (i + 0.5), y: yR(toNum(row[s]) || 0), v: toNum(row[s]) || 0 };
+      });
+      var line = pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+      inner += '<polyline class="gui-chart-line" points="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      pts.forEach(function (p, i) {
+        inner += '<circle class="gui-chart-point" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.2" fill="' + color + '" stroke="var(--gui-surface)" stroke-width="1.5"><title>' + esc(String(rows[i][xKey])) + ' · ' + esc(s) + ': ' + esc(smartValue(p.v)) + '</title></circle>';
+      });
+    });
+    inner += bandLabels(W, H, pad, rows.map(function (r) { return r[xKey]; }));
+    if (anim) anim.next = nextHeights;
+    return svgShell(W, H, inner);
+  }
+
+  /* K 线图：OHLC 蜡烛 + 均线 + 最新价标签 */
+  function candleChart(W, H, rows, xKey, oKey, hKey, lKey, cKey, periods) {
+    var pad = { left: 8, right: 58, top: 16, bottom: 30 };
+    var plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+    var closes = rows.map(function (r) { return toNum(r[cKey]); });
+    var maSeries = periods.map(function (p, i) {
+      return { period: p, values: moveAvg(closes, p), color: MA_COLORS[i % MA_COLORS.length] };
+    });
+    var min = Infinity, max = -Infinity;
+    rows.forEach(function (r) {
+      var lo = toNum(r[lKey]), hi = toNum(r[hKey]);
+      if (lo != null) min = Math.min(min, lo);
+      if (hi != null) max = Math.max(max, hi);
+    });
+    maSeries.forEach(function (m) {
+      m.values.forEach(function (v) { if (v != null) { min = Math.min(min, v); max = Math.max(max, v); } });
+    });
+    if (!isFinite(min) || !isFinite(max)) { min = 0; max = 1; }
+    if (max === min) max = min + 1;
+    var padV = (max - min) * 0.06;
+    min -= padV; max += padV;
+    var y = function (v) { return pad.top + plotH * (1 - (v - min) / (max - min)); };
+    var band = plotW / Math.max(1, rows.length);
+    var bodyW = Math.max(1.5, Math.min(12, band * 0.62));
+    var inner = '';
+    var ticks = 4;
+    for (var t = 0; t <= ticks; t++) {
+      var frac = t / ticks;
+      var gy = pad.top + plotH * (1 - frac);
+      inner += '<line x1="' + pad.left + '" y1="' + gy.toFixed(1) + '" x2="' + (W - pad.right) + '" y2="' + gy.toFixed(1) + '" class="gui-chart-grid"/>';
+      inner += '<text x="' + (W - pad.right + 8) + '" y="' + (gy + 3.5).toFixed(1) + '" class="gui-chart-axis" text-anchor="start">' + esc(priceLabel(min + (max - min) * frac)) + '</text>';
+    }
+    rows.forEach(function (row, i) {
+      var o = toNum(row[oKey]), h = toNum(row[hKey]), l = toNum(row[lKey]), c = toNum(row[cKey]);
+      if (o == null || h == null || l == null || c == null) return;
+      var cx = pad.left + band * (i + 0.5);
+      var up = c >= o;
+      var color = up ? 'var(--gui-chart-4)' : 'var(--gui-chart-3)';
+      inner += '<line class="gui-chart-wick" x1="' + cx.toFixed(1) + '" y1="' + y(h).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + y(l).toFixed(1) + '" stroke="' + color + '" stroke-width="1"/>';
+      var bodyTop = y(Math.max(o, c)), bodyH = Math.max(1, Math.abs(y(o) - y(c)));
+      inner += '<rect class="gui-chart-candle" x="' + (cx - bodyW / 2).toFixed(1) + '" y="' + bodyTop.toFixed(1) + '" width="' + bodyW.toFixed(1) + '" height="' + bodyH.toFixed(1) + '" rx="1" fill="' + color + '"><title>' + esc(String(row[xKey])) + ' · 开 ' + esc(priceLabel(o)) + ' 高 ' + esc(priceLabel(h)) + ' 低 ' + esc(priceLabel(l)) + ' 收 ' + esc(priceLabel(c)) + '</title></rect>';
+    });
+    maSeries.forEach(function (m) {
+      var pts = [];
+      m.values.forEach(function (v, i) {
+        if (v != null) pts.push({ x: pad.left + band * (i + 0.5), y: y(v) });
+      });
+      if (pts.length < 2) return;
+      var line = pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+      inner += '<polyline class="gui-chart-ma-line" points="' + line + '" fill="none" stroke="' + m.color + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>';
+    });
+    var last = rows[rows.length - 1];
+    var lastClose = last ? toNum(last[cKey]) : null;
+    if (lastClose != null) {
+      var lastUp = toNum(last[oKey]) == null || lastClose >= toNum(last[oKey]);
+      var tagColor = lastUp ? 'var(--gui-chart-4)' : 'var(--gui-chart-3)';
+      var ty = y(lastClose);
+      inner += '<line class="gui-chart-guide" x1="' + pad.left + '" y1="' + ty.toFixed(1) + '" x2="' + (W - pad.right) + '" y2="' + ty.toFixed(1) + '"/>';
+      inner += '<rect x="' + (W - pad.right + 2) + '" y="' + (ty - 9).toFixed(1) + '" width="' + (pad.right - 4) + '" height="18" rx="4" fill="' + tagColor + '"/>';
+      inner += '<text class="gui-chart-tag" x="' + (W - pad.right + 2 + (pad.right - 4) / 2).toFixed(1) + '" y="' + (ty + 3.5).toFixed(1) + '" text-anchor="middle">' + esc(lastClose.toFixed(2)) + '</text>';
+    }
+    inner += bandLabels(W, H, pad, rows.map(function (r) { return r[xKey]; }));
+    return {
+      svg: svgShell(W, H, inner),
+      ma: maSeries.map(function (m) {
+        var lastV = null;
+        for (var i = m.values.length - 1; i >= 0; i--) { if (m.values[i] != null) { lastV = m.values[i]; break; } }
+        return { name: 'MA' + m.period, value: lastV == null ? '—' : lastV.toFixed(2), color: m.color };
+      })
+    };
+  }
+
+  function chartSeq(ctx) {
+    if (!ctx) return 0;
+    ctx.chartSeq = (ctx.chartSeq || 0) + 1;
+    return ctx.chartSeq;
+  }
+
+  function animMap(ctx) {
+    if (!ctx) return null;
+    ctx.runtime = ctx.runtime || {};
+    return ctx.runtime.chartAnim || (ctx.runtime.chartAnim = {});
+  }
+
+  function legendEntries(items) {
+    return h('div', { cls: 'gui-chart-legend' }, items.map(function (it) {
+      return h('span', { cls: 'gui-chart-legend-item' }, [
+        h('span', { cls: 'gui-chart-dot', style: { background: it.color } }),
+        h('span', {}, [t(it.name + (it.value != null ? ' ' + it.value : ''))])
+      ]);
+    }));
+  }
+
+  C.Chart = function (args, ctx) {
     var type = U.arg(args, 0) || 'bar';
     var data = buildRows(G.plain(args[1]), U.arg(args, 2), U.arr(args[3]));
     var format = U.arg(args, 4);
@@ -226,8 +459,56 @@
     if (type === 'line' || type === 'area') svg = lineChart(W, H, data, type === 'area', format, currency);
     else if (type === 'pie' || type === 'donut') svg = pieChart(W, H, data, type === 'donut', format, currency);
     else if (type === 'scatter') svg = scatterChart(W, H, data, format, currency);
-    else svg = barChart(W, H, data, stacked, format, currency);
+    else {
+      var map = animMap(ctx);
+      var key = 'bar:' + chartSeq(ctx, 'chart') + ':' + data.x + ':' + data.series.join(',');
+      var anim = { prev: map && map[key] };
+      svg = barChart(W, H, data, stacked, format, currency, null, anim);
+      if (map) map[key] = anim.next;
+    }
     return h('div', { cls: 'gui-chart' }, [raw(svg), legend(data.series)]);
+  };
+
+  C.ComboChart = function (args, ctx) {
+    var rows = U.arr(args[0]).filter(function (r) { return r && typeof r === 'object'; });
+    var xKey = U.str(args[1]);
+    var bars = U.arr(args[2]).map(function (s) { return String(s); });
+    var lines = U.arr(args[3]).map(function (s) { return String(s); });
+    var height = U.numArg(U.arg(args, 4), 260) || 260;
+    if (!rows.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
+    if (!xKey) {
+      var keys = Object.keys(rows[0] || {});
+      xKey = keys[0] || '';
+    }
+    if (!bars.length && !lines.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
+    var W = 640, H = Math.max(140, Math.min(720, height));
+    var map = animMap(ctx);
+    var key = 'combo:' + chartSeq(ctx, 'combo') + ':' + xKey + ':' + bars.join(',') + ':' + lines.join(',');
+    var anim = { prev: map && map[key] };
+    var svg = comboChart(W, H, rows, xKey, bars, lines, anim);
+    if (map) map[key] = anim.next;
+    var entries = [];
+    bars.forEach(function (s, i) { entries.push({ name: s, color: SERIES_COLORS[i % SERIES_COLORS.length] }); });
+    lines.forEach(function (s, i) { entries.push({ name: s, color: SERIES_COLORS[(bars.length + i) % SERIES_COLORS.length] }); });
+    return h('div', { cls: 'gui-chart gui-chart-combo' }, [raw(svg), entries.length ? legendEntries(entries) : null]);
+  };
+
+  C.CandleChart = function (args, ctx) {
+    var rows = U.arr(args[0]).filter(function (r) { return r && typeof r === 'object'; });
+    var xKey = U.str(args[1]) || 'date';
+    var oKey = U.str(args[2]) || 'open';
+    var hKey = U.str(args[3]) || 'high';
+    var lKey = U.str(args[4]) || 'low';
+    var cKey = U.str(args[5]) || 'close';
+    var periods = U.arr(args[6]).map(function (p) { return Number(p); }).filter(function (p) { return isFinite(p) && p > 0; });
+    var height = U.numArg(U.arg(args, 7), 280) || 280;
+    if (!rows.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
+    var W = 640, H = Math.max(160, Math.min(720, height));
+    var out = candleChart(W, H, rows, xKey, oKey, hKey, lKey, cKey, periods);
+    return h('div', { cls: 'gui-chart gui-chart-candle-wrap' }, [
+      raw(out.svg),
+      out.ma.length ? legendEntries(out.ma) : null
+    ]);
   };
 
   function hashColor(label) {
