@@ -174,9 +174,13 @@ def ensure_initialized():
 
     ensure_builtin_graphs(GRAPHS_DIR)
 
-    # 内置 worker 范式（default_worker）缺失时播种，已存在则不覆盖
-    from src.utils.paradigm_api import ensure_builtin_worker_paradigm
+    # 默认范式由系统维护：与随包模板不一致时直接覆盖
+    from src.utils.paradigm_api import (
+        ensure_builtin_worker_paradigm,
+        ensure_default_paradigm,
+    )
 
+    ensure_default_paradigm()
     ensure_builtin_worker_paradigm()
 
     if first_run:

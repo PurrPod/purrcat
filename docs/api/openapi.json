@@ -537,6 +537,18 @@
         "title": "ParadigmSwitchReq",
         "type": "object"
       },
+      "PinParadigmReq": {
+        "properties": {
+          "name": {
+            "default": "",
+            "description": "要固定的 AgentLoop 名；空串或 default 表示取消固定",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "PinParadigmReq",
+        "type": "object"
+      },
       "ProjectCreateReq": {
         "properties": {
           "name": {
@@ -4896,7 +4908,7 @@
     },
     "/api/paradigms": {
       "get": {
-        "description": "列出 paradigms 目录下所有可编辑文件。",
+        "description": "列出 paradigms 目录下所有可编辑文件，并返回新会话优先使用的固定项。",
         "operationId": "list_paradigms_api_api_paradigms_get",
         "responses": {
           "200": {
@@ -4913,6 +4925,50 @@
           }
         },
         "summary": "List Paradigms Api",
+        "tags": [
+          "Paradigms"
+        ]
+      }
+    },
+    "/api/paradigms/pin": {
+      "post": {
+        "description": "固定/取消固定一个 AgentLoop；空名表示取消。",
+        "operationId": "pin_paradigm_api_api_paradigms_pin_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinParadigmReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Pin Paradigm Api Api Paradigms Pin Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Paradigm Api",
         "tags": [
           "Paradigms"
         ]

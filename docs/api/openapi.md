@@ -1892,13 +1892,34 @@ Dreaming 开关、上次执行时间与运行状态。
 
 **标题**：List Paradigms Api
 
-列出 paradigms 目录下所有可编辑文件。
+列出 paradigms 目录下所有可编辑文件，并返回新会话优先使用的固定项。
 
 #### 响应
 
 | 状态码 | 描述 | Schema |
 | --- | --- | --- |
 | 200 | Successful Response | object |
+
+### `POST /api/paradigms/pin`
+
+**标题**：Pin Paradigm Api
+
+固定/取消固定一个 AgentLoop；空名表示取消。
+
+#### 请求体
+
+**Schema**：`PinParadigmReq`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| name | string | 否 | 要固定的 AgentLoop 名；空串或 default 表示取消固定 |
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | object |
+| 422 | Validation Error | HTTPValidationError |
 
 ### `POST /api/paradigms/reset`
 

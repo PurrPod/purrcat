@@ -115,7 +115,7 @@
     { k: '@RULES', d: '系统规则指南', to: '内容可引用 · src/agent/system_rules/RULES.md' },
     { k: '@SOUL', d: '人格设定', to: '内容可引用 · ~/.purrcat/core/SOUL.md' },
     { k: '@MEMORY', d: '长期记忆', to: '内容可引用 · ~/.purrcat/core/MEMORY.md' },
-    { k: '@MEMO / @MEMO5', d: '最近 n 条短期记忆（默认 5，最多 30）', to: '内容可引用 · 不写数字时取 5 条' },
+    { k: '@MEMO / @MEMO5', d: '最近 n 条短期记忆与事件（默认 5，最多 30）', to: '内容可引用 · 优先 memo.json 缓存，无事件时回退事件库' },
     { k: '@SYS', d: '实时系统信息（不读文件）', to: '内容可引用 · OS / 主机名 / CPU / GPU / AgentVM 路径' },
     { k: '@USERQUERY', d: '本次收到的 type=user 输入，多条按换行拼接', to: '内容可引用 · 仅带 received_messages 的「收到输入时」钩子' },
     { k: '@PLAN', d: '当前会话最近一次 BrainStorm 落盘的总计划', to: '内容可引用 · 无计划时展开为「暂无 BrainStorm 计划」' },
@@ -288,24 +288,6 @@
     }
   }
 
-  // 仅默认 default.yaml：恢复为随包模板（用户其它自定义 loop 不受影响）
-  async function resetDefault() {
-    var ok = await EV.confirm({
-      title: '恢复默认 Agent Loop',
-      message: '将把 default.yaml 覆盖为随包默认模板，当前修改会丢失。确定恢复吗？',
-      okLabel: '恢复默认', danger: true
-    });
-    if (!ok) return;
-    try {
-      await EV.api.post('/api/paradigms/reset', {});
-      state.dirty = false;
-      await openFile(state.defaultName);
-      EV.toast('已恢复默认 Agent Loop');
-    } catch (e) {
-      EV.toast('恢复失败：' + e.message, true);
-    }
-  }
-
   async function deleteFile(name) {
     var ok = await EV.confirm({
       title: '删除 Paradigm',
@@ -424,15 +406,9 @@
       var item = EV.el('div', 'item' + (state.activeName === f.name ? ' on' : ''));
       var nm = EV.el('div', 'item-name');
       nm.appendChild(EV.el('span', 'nm', f.name));
-      if (f.is_default) nm.appendChild(EV.el('span', 'chip', '默认'));
+      if (f.is_default) nm.appendChild(EV.el('span', 'chip', '系统内置'));
       item.appendChild(nm);
-      if (f.is_default) {
-        var reset = EV.el('button', 'item-reset');
-        reset.title = '恢复默认：把 default.yaml 覆盖为随包模板';
-        reset.innerHTML = EV.icon('refresh', 14);
-        reset.onclick = function (e) { e.stopPropagation(); resetDefault(); };
-        item.appendChild(reset);
-      } else {
+      if (!f.is_default) {
         var x = EV.el('button', 'item-x');
         x.title = '删除 ' + f.name;
         x.innerHTML = EV.icon('trash', 14);
@@ -450,27 +426,25 @@
     if (state.dirty) toolbarEl.appendChild(EV.el('span', 'chip warn', '未保存'));
     toolbarEl.appendChild(EV.el('span', 'spacer'));
 
+    // default.yaml 由系统维护：只读展示，启动时自动与随包模板同步
+    var isSystemDefault = !state.sandboxCtx && state.activeName === state.defaultName;
+    if (isSystemDefault) {
+      toolbarEl.appendChild(EV.el('span', 'chip', '系统内置 · 自动同步'));
+      toolbarEl.appendChild(EV.el('span', 'spacer'));
+    }
+
     var refsBtn = EV.el('button', 'ibtn');
     refsBtn.innerHTML = EV.icon('info', 14);
     refsBtn.title = '特殊引用说明：@RULES / @SOUL / @MEMORY / @MEMO / @SYS / @USERQUERY / @PLAN / @BUDGET / @TASKSPACE';
     refsBtn.onclick = showRefsModal;
     toolbarEl.appendChild(refsBtn);
 
-    // 恢复默认：仅默认 default.yaml 页面可见
-    if (!state.sandboxCtx && state.activeName && state.activeName === state.defaultName) {
-      var resetBtn = EV.el('button', 'btn');
-      resetBtn.innerHTML = EV.icon('refresh', 14);
-      resetBtn.appendChild(EV.el('span', null, '恢复默认'));
-      resetBtn.title = '把默认 default.yaml 覆盖为随包模板（其它自定义 loop 不受影响）';
-      resetBtn.onclick = resetDefault;
-      toolbarEl.appendChild(resetBtn);
-    }
-
     var saveBtn = EV.el('button', 'btn primary');
     saveBtn.innerHTML = EV.icon('save', 14);
     var saveText = '保存';
     saveBtn.appendChild(EV.el('span', null, state.dirty ? saveText + ' *' : saveText));
-    saveBtn.disabled = !state.activeName;
+    saveBtn.disabled = !state.activeName || isSystemDefault;
+    saveBtn.title = isSystemDefault ? '默认范式由系统维护，不支持修改' : '';
     saveBtn.onclick = save;
     toolbarEl.appendChild(saveBtn);
   }

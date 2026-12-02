@@ -117,15 +117,77 @@ def reset_default_paradigm() -> str:
 
 
 def ensure_default_paradigm() -> str:
-    """确保 paradigms 目录与默认 default.yaml 存在，返回其路径。"""
+    """确保 paradigms 目录与默认 default.yaml 与随包模板一致，返回其路径。
+
+    default.yaml 由系统维护，不再允许用户定制：启动时内容不一致直接覆盖。
+    """
     target = os.path.join(PARADIGMS_DIR, DEFAULT_FILE_NAME)
     legacy = os.path.join(PARADIGMS_DIR, LEGACY_DEFAULT_FILE_NAME)
-    # 旧版本把默认范式写成 PARADIGM.yaml；保留用户改动，直接改名迁移
-    if not os.path.exists(target) and os.path.exists(legacy):
-        os.replace(legacy, target)
-    if not os.path.exists(target):
+    # 旧版本把默认范式写成 PARADIGM.yaml；先迁移到新文件名再统一覆盖
+    if os.path.exists(legacy):
+        if not os.path.exists(target):
+            os.replace(legacy, target)
+        else:
+            # 新默认文件已存在时，旧文件只是迁移残留：清掉，避免它以独立 loop
+            # 出现在列表里又因 "paradigm" 名称受保护而无法删除
+            try:
+                os.remove(legacy)
+            except OSError:
+                pass
+
+    from src.utils.initial import DEFAULT_PARADIGM_YAML
+
+    current = None
+    if os.path.exists(target):
+        try:
+            with open(target, "r", encoding="utf-8") as f:
+                current = f.read()
+        except OSError:
+            current = None
+    if current != DEFAULT_PARADIGM_YAML:
         return reset_default_paradigm()
     return target
+
+
+PIN_FILE_NAME = ".pinned"
+
+
+def get_pinned_paradigm() -> str:
+    """读取新建会话优先使用的 AgentLoop；文件缺失或目标已删除时返回空串。"""
+    path = os.path.join(PARADIGMS_DIR, PIN_FILE_NAME)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = f.read().strip()
+    except OSError:
+        return ""
+    if not raw:
+        return ""
+    try:
+        base = _safe_name(raw)
+    except ValueError:
+        return ""
+    if not os.path.exists(os.path.join(PARADIGMS_DIR, f"{base}.yaml")):
+        return ""
+    return base
+
+
+def set_pinned_paradigm(name: str | None) -> str:
+    """设置新建会话优先使用的 AgentLoop；空值或默认范式表示取消固定。"""
+    os.makedirs(PARADIGMS_DIR, exist_ok=True)
+    path = os.path.join(PARADIGMS_DIR, PIN_FILE_NAME)
+    base = ""
+    if name and str(name).strip():
+        base = _safe_name(str(name).strip())
+        if base.lower() in (DEFAULT_FILE_BASE, "paradigm"):
+            base = ""
+        elif not os.path.exists(os.path.join(PARADIGMS_DIR, f"{base}.yaml")):
+            raise ValueError(f"paradigm 不存在: {base}")
+    if base:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(base)
+    elif os.path.exists(path):
+        os.remove(path)
+    return base
 
 
 def resolve_paradigm_path(name=None) -> str:
@@ -180,6 +242,7 @@ def list_paradigms(include_workers: bool = False) -> list:
     `enable: worker` 的 agentloop 不出现在聊天范式选择里。
     """
     ensure_default_paradigm()
+    pinned = get_pinned_paradigm()
     files = []
     for f in sorted(os.listdir(PARADIGMS_DIR)):
         if not f.endswith(".yaml"):
@@ -196,6 +259,7 @@ def list_paradigms(include_workers: bool = False) -> list:
         item = {
             "name": base,
             "is_default": base == DEFAULT_FILE_BASE,
+            "pinned": base == pinned,
             "description": description,
         }
         if item["is_default"]:
@@ -223,6 +287,8 @@ def load_paradigm(name: str) -> dict:
 
 def save_paradigm(name: str, data: dict) -> str:
     """整体写回 paradigm 文件（保留键顺序）。返回写回后的路径。"""
+    if _safe_name(name).lower() in (DEFAULT_FILE_BASE, "paradigm"):
+        raise ValueError("默认 default.yaml 由系统维护，不支持修改")
     path = _path_of(name)
     os.makedirs(PARADIGMS_DIR, exist_ok=True)
     try:

@@ -1,7 +1,8 @@
-"""默认 AgentLoop 模板单一来源与恢复默认接口（SPEC-038）。"""
+"""默认 AgentLoop 模板单一来源、系统接管与固定项（SPEC-038 / SPEC-066）。"""
 
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -37,3 +38,45 @@ def test_reset_paradigm_restores_template(tmp_path, monkeypatch) -> None:
     assert resp.json()["name"] == "default"
     assert target.read_text(encoding="utf-8") == initial.DEFAULT_PARADIGM_YAML
     assert other.read_text(encoding="utf-8") == "name: coding\n"
+
+
+def test_ensure_default_paradigm_overwrites_drift(tmp_path, monkeypatch) -> None:
+    """SPEC-066：default.yaml 由系统维护，启动时与模板不一致就覆盖。"""
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    target = tmp_path / "default.yaml"
+    target.write_text("name: custom\n", encoding="utf-8")
+
+    paradigm_api.ensure_default_paradigm()
+
+    assert target.read_text(encoding="utf-8") == initial.DEFAULT_PARADIGM_YAML
+
+
+def test_save_default_paradigm_rejected(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+
+    with pytest.raises(ValueError, match="系统维护"):
+        paradigm_api.save_paradigm("default", {"name": "custom"})
+
+
+def test_pin_paradigm_roundtrip(tmp_path, monkeypatch) -> None:
+    """SPEC-066：固定项落盘，列表回传 pinned，新建会话优先读取。"""
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    (tmp_path / "coding.yaml").write_text("name: coding\n", encoding="utf-8")
+
+    assert paradigm_api.set_pinned_paradigm("coding") == "coding"
+    assert paradigm_api.get_pinned_paradigm() == "coding"
+
+    pinned = [f for f in paradigm_api.list_paradigms() if f["pinned"]]
+    assert [f["name"] for f in pinned] == ["coding"]
+
+    assert paradigm_api.set_pinned_paradigm("") == ""
+    assert paradigm_api.get_pinned_paradigm() == ""
+
+
+def test_pin_default_clears_pin(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    (tmp_path / "coding.yaml").write_text("name: coding\n", encoding="utf-8")
+    paradigm_api.set_pinned_paradigm("coding")
+
+    assert paradigm_api.set_pinned_paradigm("default") == ""
+    assert paradigm_api.get_pinned_paradigm() == ""

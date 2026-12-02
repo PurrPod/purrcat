@@ -7,23 +7,42 @@ POST 会整体覆盖写回，天然承担“新建”与“保存”两种语义
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 from src.utils import paradigm_api as pa
 
 router = APIRouter(prefix="/api/paradigms", tags=["Paradigms"])
 
 
+class PinParadigmReq(BaseModel):
+    name: str = Field(
+        default="",
+        description="要固定的 AgentLoop 名；空串或 default 表示取消固定",
+    )
+
+
 @router.get("")
 def list_paradigms_api() -> Dict[str, Any]:
-    """列出 paradigms 目录下所有可编辑文件。"""
+    """列出 paradigms 目录下所有可编辑文件，并返回新会话优先使用的固定项。"""
     try:
         files = pa.list_paradigms()
     except Exception as e:  # pragma: no cover
         raise HTTPException(status_code=500, detail=str(e)) from e
     return {
         "default": pa.DEFAULT_FILE_BASE,
+        "pinned": pa.get_pinned_paradigm(),
         "files": files,
     }
+
+
+@router.post("/pin")
+def pin_paradigm_api(req: PinParadigmReq) -> Dict[str, Any]:
+    """固定/取消固定一个 AgentLoop；空名表示取消。"""
+    try:
+        pinned = pa.set_pinned_paradigm(req.name)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return {"ok": True, "pinned": pinned}
 
 
 @router.post("/reset")

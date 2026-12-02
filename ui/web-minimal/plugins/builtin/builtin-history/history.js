@@ -2896,6 +2896,7 @@
   var modeLabel = document.getElementById('modeLabel');
   var modes = [{ name: '', label: '默认' }];
   var currentMode = '';
+  var pinnedName = '';
   var curSessionId = '';
 
   function modeLabelOf(name) { return name || '默认'; }
@@ -2907,6 +2908,7 @@
     return fetch('/api/paradigms').then(function (r) { return r.json(); }).then(function (d) {
       var files = (d && d.files) || [];
       var defaultName = (d && d.default) || 'default';
+      pinnedName = (d && d.pinned) || '';
       modes = [{ name: '', label: '默认' }];
       files.forEach(function (f) {
         // 默认文件已由「默认」项代表，不重复列出
@@ -2914,15 +2916,54 @@
       });
     }).catch(function () {});
   }
+  var PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+  function togglePin(name) {
+    var next = pinnedName === name ? '' : name;
+    fetch('/api/paradigms/pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: next })
+    }).then(function (r) {
+      if (r.ok) return null;
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        throw new Error((d && d.detail) || ('HTTP ' + r.status));
+      });
+    }).then(function () {
+      pinnedName = next;
+      renderModeMenu();
+      toast(next ? '已固定 ' + next + '，新建会话将优先使用' : '已取消固定');
+    }).catch(function (e) { toast('设置固定失败：' + errText(e)); });
+  }
   function renderModeMenu() {
     modeMenu.innerHTML = '';
     modes.forEach(function (m) {
+      var row = document.createElement('div');
+      row.className = 'modeItem' + (m.name === currentMode ? ' sel' : '');
       var b = document.createElement('button');
       b.type = 'button';
+      b.className = 'modePick';
       b.textContent = m.label;
-      if (m.name === currentMode) b.className = 'sel';
       b.addEventListener('click', function () { setMode(m.name); });
-      modeMenu.appendChild(b);
+      row.appendChild(b);
+      var pin = document.createElement('button');
+      pin.type = 'button';
+      if (m.name) {
+        pin.className = 'pinBtn' + (pinnedName === m.name ? ' pinned' : '');
+        pin.title = pinnedName === m.name ? '取消固定（新建会话不再优先使用）' : '固定到新建会话';
+        pin.innerHTML = PIN_SVG;
+        pin.addEventListener('click', function (e) { e.stopPropagation(); togglePin(m.name); });
+      } else {
+        // 「默认」也可以固定：点击即取消其它 loop 的固定，新建会话回到默认范式
+        pin.className = 'pinBtn' + (pinnedName === '' ? ' pinned' : '');
+        pin.title = pinnedName === '' ? '新建会话当前使用默认范式' : '恢复为新建会话的默认范式';
+        pin.innerHTML = PIN_SVG;
+        pin.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (pinnedName) togglePin('');
+        });
+      }
+      row.appendChild(pin);
+      modeMenu.appendChild(row);
     });
   }
   // 当前 Mode 取自会话 meta.json（'' = 默认 Agent Loop）；草稿态（新会话未发送）取自宿主 draftParadigm
@@ -2933,8 +2974,8 @@
     callAction('state.get').then(function (s) {
       curSessionId = (s && s.activeSessionId) || '';
       if (!curSessionId) {
-        // 草稿态：会话尚未创建，展示用户在宿主里预选的范式（空串=默认）
-        currentMode = (s && s.draftParadigm) || '';
+        // 草稿态：会话尚未创建，展示用户在宿主里预选的范式；未预选时展示固定项
+        currentMode = (s && s.draftParadigm) || pinnedName || '';
         setModeLabel();
         return;
       }
@@ -3446,7 +3487,7 @@
   buildCats();
   markSel();
   resyncEmpty();
-  loadMode();
+  loadModes().then(loadMode);
   loadReqPeek();
   // 待办没有推送通道（新请求只在后端落盘），与侧栏待办同频轮询
   setInterval(loadReqPeek, 3000);

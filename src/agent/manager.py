@@ -221,8 +221,15 @@ class AgentManager:
 
         self._notify_save()
 
-        from src.utils.paradigm_api import assert_chat_paradigm, resolve_paradigm_path
+        from src.utils.paradigm_api import (
+            assert_chat_paradigm,
+            get_pinned_paradigm,
+            resolve_paradigm_path,
+        )
 
+        # 未显式指定时优先使用用户固定（大头针）的 AgentLoop
+        if not paradigm:
+            paradigm = get_pinned_paradigm() or None
         assert_chat_paradigm(paradigm)
         paradigm_path = resolve_paradigm_path(paradigm)
 

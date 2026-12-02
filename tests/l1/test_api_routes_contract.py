@@ -254,6 +254,7 @@ EXPECTED_ROUTES = {
     "terminal": [("/api/terminal/ws", "WEBSOCKET", "terminal_websocket")],
     "paradigms": [
         ("/api/paradigms", "GET", "list_paradigms_api"),
+        ("/api/paradigms/pin", "POST", "pin_paradigm_api"),
         ("/api/paradigms/reset", "POST", "reset_paradigm_api"),
         ("/api/paradigms/{name}", "GET", "get_paradigm_api"),
         ("/api/paradigms/{name}", "POST", "save_paradigm_api"),

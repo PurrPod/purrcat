@@ -1,13 +1,14 @@
 # 范式 `/api/paradigms`
 
-> 源码：`src/server/api/paradigms.py` ｜ 前缀：`/api/paradigms` ｜ 端点：5 个
+> 源码：`src/server/api/paradigms.py` ｜ 前缀：`/api/paradigms` ｜ 端点：6 个
 
-AgentLoop（paradigm）配置文件管理接口。所有配置存放于 `~/.purrcat/paradigms/` 下，一个文件一个 loop：`default.yaml` 为默认 Agent Loop，其它文件为可切换编辑的备选 loop。
+AgentLoop（paradigm）配置文件管理接口。所有配置存放于 `~/.purrcat/paradigms/` 下，一个文件一个 loop：`default.yaml` 为系统默认 Agent Loop（启动时自动与随包模板同步，不允许修改），其它文件为可切换编辑的备选 loop。
 
 **约定**
 
 - `{name}` 均为不带 `.yaml` 后缀的文件名。
-- `POST` 会整体覆盖写回，天然承担「新建」与「保存」两种语义。
+- `POST` 会整体覆盖写回，天然承担「新建」与「保存」两种语义；`default` 除外。
+- `.pinned` 记录新建会话优先使用的 AgentLoop，仅后端读写。
 
 ---
 
@@ -25,19 +26,47 @@ AgentLoop（paradigm）配置文件管理接口。所有配置存放于 `~/.purr
 ```json
 {
   "default": "default",
+  "pinned": "coding",
   "files": [
-    { "name": "default", "is_default": true, "description": "default system loop" },
-    { "name": "coding", "is_default": false, "description": "代码任务专用循环" }
+    { "name": "default", "is_default": true, "pinned": false, "description": "default system loop" },
+    { "name": "coding", "is_default": false, "pinned": true, "description": "代码任务专用循环" }
   ]
 }
 ```
 
-`default` 为默认棱式的 base 名；`files` 列出目录下 `enable` 含 `main` 的 `.yaml` 文件（默认文件排在首位）；`description` 取 YAML 顶层字段，缺省为空串；`enable: worker` 的 Worker 不在此列表，见 [workers.md](workers.md)。列出前会确保默认 `default.yaml` 存在。
+`default` 为默认范式的 base 名；`pinned` 为新建会话优先使用的范式（未设置时为空串）；`files` 列出目录下 `enable` 含 `main` 的 `.yaml` 文件（默认文件排在首位）；`description` 取 YAML 顶层字段，缺省为空串；`enable: worker` 的 Worker 不在此列表，见 [workers.md](workers.md)。列出前会确保默认 `default.yaml` 与随包模板一致。
 
 **示例**
 
 ```bash
 curl 'http://127.0.0.1:8000/api/paradigms'
+```
+
+---
+
+## POST `/api/paradigms/pin`
+
+固定/取消固定新建会话优先使用的 AgentLoop。
+
+**请求**
+
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| name | body | string | 是 | 要固定的范式名；空串或 `default` 表示取消固定 |
+
+**响应**
+
+```json
+{ "ok": true, "pinned": "coding" }
+```
+
+`pinned` 为当前固定项，取消后为空串。范式不存在返回 `400`。
+
+**示例**
+
+```bash
+curl -X POST 'http://127.0.0.1:8000/api/paradigms/pin' \
+  -H 'Content-Type: application/json' -d '{"name": "coding"}'
 ```
 
 ---
@@ -119,7 +148,7 @@ curl 'http://127.0.0.1:8000/api/paradigms/default'
 }
 ```
 
-`data` 非对象或名称不合法时返回 `400`。写出采用 `sort_keys=False` 以保留键顺序。
+`data` 非对象或名称不合法时返回 `400`；保存 `default` 返回 `400`（系统维护，启动时自动同步模板）。写出采用 `sort_keys=False` 以保留键顺序。
 
 **示例**
 

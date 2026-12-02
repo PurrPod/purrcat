@@ -35,15 +35,15 @@ def test_ensure_builtin_worker_seeds_once(tmp_path, monkeypatch):
 
 def test_list_paradigms_exposes_yaml_description(tmp_path, monkeypatch):
     monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
-    (tmp_path / "default.yaml").write_text(
-        'name: default\ndescription: "默认循环"\n', encoding="utf-8"
+    # default 已由系统接管，描述来自随包模板
+    (tmp_path / "coding.yaml").write_text(
+        'name: coding\ndescription: "代码循环"\n', encoding="utf-8"
     )
-    (tmp_path / "coding.yaml").write_text("name: coding\n", encoding="utf-8")
 
     files = {item["name"]: item for item in paradigm_api.list_paradigms()}
 
-    assert files["default"]["description"] == "默认循环"
-    assert files["coding"]["description"] == ""
+    assert files["default"]["description"] == "default system loop"
+    assert files["coding"]["description"] == "代码循环"
 
 
 def test_worker_agentloop_is_hidden_from_chat_paradigm_list(tmp_path, monkeypatch):
@@ -54,6 +54,19 @@ def test_worker_agentloop_is_hidden_from_chat_paradigm_list(tmp_path, monkeypatc
     names = [item["name"] for item in paradigm_api.list_paradigms()]
 
     assert names == ["default"]
+
+
+def test_legacy_paradigm_yaml_is_removed_when_default_exists(tmp_path, monkeypatch):
+    """旧版 PARADIGM.yaml 与 default.yaml 并存时应清理，不再作为独立 loop 出现。"""
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    (tmp_path / "default.yaml").write_text("name: default\n", encoding="utf-8")
+    legacy = tmp_path / "PARADIGM.yaml"
+    legacy.write_text("name: PARADIGM\n", encoding="utf-8")
+
+    names = [item["name"] for item in paradigm_api.list_paradigms()]
+
+    assert names == ["default"]
+    assert not legacy.exists()
 
 
 def test_worker_agentloop_cannot_be_selected_for_chat(tmp_path, monkeypatch):
