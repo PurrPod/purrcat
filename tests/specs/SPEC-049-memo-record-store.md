@@ -46,6 +46,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 - `add` 必填 `type`（`event` / `profile` / `short_term`）与 `content`；
   `content` 支持单条字符串或字符串数组，数组按顺序逐条处理。
 - `short_term` 不写长期库，仅确认；由 Agent 缓存到上下文。
+- `event` 除写入长期库外，也追加到 `memo.json` 滚动缓存，供 `@MEMO` 直接注入。
 - `search` 无 `query` 时返回最近三次缓存；有 `query` 时只搜事件。
 - `delete` 必填 `record_id`，按 `evt_` / `prf_` 前缀删除。
 - 用户在界面上修改正文后，`remark` 自动改为 `用户手动修改`，`record_id` 与 `created_at` 不变。
@@ -62,7 +63,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 - [ ] AC-7：旧 action 与 `memo_data` 参数被拒绝并给出明确错误。
 - [ ] AC-8：profiles 全量按 created_at 升序拼接，供 `@MEMORY` 使用。
 - [ ] AC-9：events 中文 FTS 可命中，且写入 outbox。
-- [ ] AC-10：`maybe_update_memo` 只把 `type=short_term` 写入缓存。
+- [ ] AC-10：`maybe_update_memo` 把 `type=short_term` 与 `type=event` 都写入缓存（字符串或列表原样保存）。
 - [ ] AC-11：FTS 明确命中、但向量分数低于默认拒识阈值时，该事件仍出现在结果中。
 - [ ] AC-11：`content` 可传字符串数组，逐条写入并汇总新增/跳过数量。
 
@@ -79,7 +80,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 | L0 | `tests/l0/test_memo_contract.py` | AC-5、AC-6、AC-7、AC-10 |
 | L1 | `tests/l1/test_memo_record_store.py` | AC-1 ~ AC-4、AC-8、AC-9 |
 | L0 | `tests/l0/test_agent_tool_calls.py` | Memo 注入 session_id |
-| L0 | `tests/l0/test_agent_compression.py` | short_term 缓存与压缩指令 |
+| L0 | `tests/l0/test_agent_compression.py` | short_term / event 缓存与压缩指令 |
 
 ## 6. 风险与回滚
 

@@ -81,7 +81,7 @@ hooks:
 
 | action | 参数 | 说明 |
 | --- | --- | --- |
-| `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用`（含 `@MEMO` / `@MEMO3` 注入最近 n 条短期记忆，默认 5） |
+| `injection` | `content` | 直接注入提示文本；`content` 支持 `@引用`（`@MEMO` / `@MEMO3` 注入最近 n 条短期记忆与事件，默认 5） |
 
 ### 4.2 知识包/检索类
 
@@ -148,7 +148,7 @@ on_input_received:
 | `@RULES` | 系统规则 |
 | `@SOUL` | 人格/灵魂设定 |
 | `@MEMORY` | 记忆 |
-| `@MEMO` / `@MEMO3` | 最近 n 条短期记忆（默认 5，最多 30） |
+| `@MEMO` / `@MEMOn` | 最近 n 条短期记忆与事件（优先 memo.json 的 `short_term` / `event`，缓存无事件时回退事件库），默认 5，最多 30 |
 | `@SYS` | 系统提示 |
 | `@USERQUERY` | 本轮用户输入 |
 | `@TASKSPACE` | 任务空间（仅 `enable` 含 `worker` 的范式可用；`main` 会校验报错） |

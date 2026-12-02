@@ -132,6 +132,7 @@ def test_memo_ref_uses_last_five_short_term_by_default(monkeypatch):
     monkeypatch.setattr(
         hook_mod.SessionStore, "load_global_memo", lambda: _memo_items(7)
     )
+    monkeypatch.setattr("src.memory.get_recent_events", lambda limit=30: [])
     handler = _handler(
         {"on_build_system_prompt": [{"injection": {"content": "@MEMO"}}]}
     )
@@ -146,6 +147,7 @@ def test_memo_ref_accepts_explicit_count(monkeypatch):
     monkeypatch.setattr(
         hook_mod.SessionStore, "load_global_memo", lambda: _memo_items(7)
     )
+    monkeypatch.setattr("src.memory.get_recent_events", lambda limit=30: [])
     handler = _handler(
         {"on_build_system_prompt": [{"injection": {"content": "@MEMO2"}}]}
     )
@@ -168,3 +170,61 @@ def test_memory_file_ref_is_not_shadowed_by_memo_ref(monkeypatch, tmp_path):
         handler.execute("on_build_system_prompt", epoch=0)[0]["inject_prompt"]
         == "画像内容"
     )
+
+
+def test_memo_ref_flattens_list_entries(monkeypatch):
+    """memo.json 的 short_term 可能是列表（一次 add 多个），@MEMO 要逐条展开。"""
+    monkeypatch.setattr(
+        hook_mod.SessionStore,
+        "load_global_memo",
+        lambda: [{"short_term": ["摘要A", "摘要B"]}],
+    )
+    monkeypatch.setattr("src.memory.get_recent_events", lambda limit=30: [])
+    handler = _handler(
+        {"on_build_system_prompt": [{"injection": {"content": "@MEMO"}}]}
+    )
+
+    out = handler.execute("on_build_system_prompt", epoch=0)[0]["inject_prompt"]
+
+    assert "- 摘要A" in out
+    assert "- 摘要B" in out
+
+
+def test_memo_ref_prefers_cached_events_over_event_store(monkeypatch):
+    """memo.json 已有 event 时不再查询事件库，避免重复注入。"""
+    monkeypatch.setattr(
+        hook_mod.SessionStore,
+        "load_global_memo",
+        lambda: [{"short_term": "摘要"}, {"event": ["事件A", "事件B"]}],
+    )
+    calls = []
+    monkeypatch.setattr(
+        "src.memory.get_recent_events", lambda limit=30: calls.append(limit) or []
+    )
+    handler = _handler(
+        {"on_build_system_prompt": [{"injection": {"content": "@MEMO3"}}]}
+    )
+
+    out = handler.execute("on_build_system_prompt", epoch=0)[0]["inject_prompt"]
+
+    assert "- 事件A" in out and "- 事件B" in out
+    assert "【短期记忆缓存】" in out
+    assert calls == []
+
+
+def test_memo_ref_falls_back_to_event_store(monkeypatch):
+    """@MEMO 除 memo.json 的 short_term 外，还要注入最近的事件库记录。"""
+    monkeypatch.setattr(hook_mod.SessionStore, "load_global_memo", lambda: [])
+    events = [
+        {"event_id": "evt_1", "content": "事件一", "created_at": "2026-01-01T10:00"},
+        {"event_id": "evt_2", "content": "事件二", "created_at": "2026-01-02T10:00"},
+    ]
+    monkeypatch.setattr("src.memory.get_recent_events", lambda limit=30: events)
+    handler = _handler(
+        {"on_build_system_prompt": [{"injection": {"content": "@MEMO2"}}]}
+    )
+
+    out = handler.execute("on_build_system_prompt", epoch=0)[0]["inject_prompt"]
+
+    assert "【事件记忆】" in out
+    assert "事件一" in out and "事件二" in out

@@ -30,21 +30,30 @@ def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
         return
     if action != "add":
         return
-    if arguments.get("type") != "short_term":
-        return
-    content = arguments.get("content")
-    if isinstance(content, list):
-        content = "\n".join(
-            item.strip() for item in content if isinstance(item, str) and item.strip()
-        )
-    if not isinstance(content, str) or not content.strip():
+    record_type = arguments.get("type")
+    if record_type not in ("short_term", "event"):
         return
 
-    _append_memo(agent, {"short_term": content.strip()})
+    raw_content = arguments.get("content")
+    if isinstance(raw_content, list):
+        content = [
+            item.strip()
+            for item in raw_content
+            if isinstance(item, str) and item.strip()
+        ]
+    elif isinstance(raw_content, str):
+        content = raw_content.strip() or None
+    else:
+        content = None
+    if not content:
+        return
 
-    max_tokens = get_model_max_token(agent.name)
-    if agent.window_token >= max_tokens:
-        agent._truncate_memory_if_needed(force=True)
+    _append_memo(agent, {record_type: content})
+
+    if record_type == "short_term":
+        max_tokens = get_model_max_token(agent.name)
+        if agent.window_token >= max_tokens:
+            agent._truncate_memory_if_needed(force=True)
 
 
 def truncate_memory_if_needed(agent, force=False, reason="auto") -> None:

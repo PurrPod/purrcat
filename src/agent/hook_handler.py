@@ -36,7 +36,7 @@ PATH_ALIASES = {
 
 
 # 可以在参数里被展开成「内容」的引用符号（@RULES 这类文件符号 + @SYS + @USERQUERY + @PLAN）
-# @MEMO 支持 @MEMO / @MEMO3 形式，注入最近 n 条 short_term（默认 5）
+# @MEMO 支持 @MEMO / @MEMO3 形式，注入最近 n 条 short_term（默认 5）。
 CONTENT_ALIASES = tuple(PATH_ALIASES.keys()) + (
     "@SYS",
     "@USERQUERY",
@@ -715,17 +715,51 @@ class HookHandler:
 
     @staticmethod
     def _read_memo_ref(count: int, agent) -> str:
-        """展开 @MEMO / @MEMO3：取最近 count 条 short_term，按纯文本列表注入。"""
+        """展开 @MEMO / @MEMO3：注入最近 count 条短期记忆与事件（优先 memo.json 缓存）。"""
         if agent is not None and getattr(agent, "memo", None):
             memo = agent.memo
         else:
             memo = SessionStore.load_global_memo()
 
-        lines = [
-            str(item["short_term"]).strip()
-            for item in memo[-count:]
-            if isinstance(item, dict) and item.get("short_term")
-        ]
-        if not lines:
-            return ""
-        return "【短期记忆缓存】\n" + "\n".join(f"- {line}" for line in lines)
+        short_lines: list[str] = []
+        event_lines: list[str] = []
+        for item in memo[-count:]:
+            if not isinstance(item, dict):
+                continue
+            for key, target in (
+                ("short_term", short_lines),
+                ("event", event_lines),
+            ):
+                value = item.get(key)
+                if isinstance(value, list):
+                    target.extend(str(v).strip() for v in value if str(v).strip())
+                elif value:
+                    target.append(str(value).strip())
+
+        sections = []
+        if short_lines:
+            sections.append(
+                "【短期记忆缓存】\n" + "\n".join(f"- {line}" for line in short_lines)
+            )
+
+        if not event_lines:
+            # 兼容升级前的缓存：memo.json 里还没有事件时回退事件库
+            try:
+                from src.memory import get_recent_events
+
+                events = get_recent_events(limit=count)
+            except Exception:
+                events = []
+            for event in reversed(events or []):
+                content = str(event.get("content") or "").strip()
+                if not content:
+                    continue
+                created = str(event.get("created_at") or "").strip()
+                event_lines.append(f"{content}（{created}）" if created else content)
+
+        if event_lines:
+            sections.append(
+                "【事件记忆】\n" + "\n".join(f"- {line}" for line in event_lines)
+            )
+
+        return "\n\n".join(sections)

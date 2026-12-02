@@ -9,7 +9,6 @@ from typing import Any, Callable
 PLAN_FALLBACK = "暂无 BrainStorm 计划"
 MEMO_REF_DEFAULT = 5
 MEMO_REF_MAX = 30
-
 _MEMO_REF_RE = re.compile(r"^@MEMO(\d*)$")
 
 

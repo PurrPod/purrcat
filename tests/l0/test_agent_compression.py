@@ -101,7 +101,7 @@ def test_extract_memo_summary_ignores_other_tools_and_bad_json():
     assert extract_memo_summary(broken) == (None, False)
 
 
-def test_maybe_update_memo_caches_only_short_term(monkeypatch):
+def test_maybe_update_memo_caches_short_term_and_event(monkeypatch):
     from src.agent import memory_ops
 
     monkeypatch.setattr(
@@ -119,12 +119,26 @@ def test_maybe_update_memo_caches_only_short_term(monkeypatch):
     maybe_update_memo(
         agent, "Memo", {"action": "add", "type": "event", "content": "事件"}
     )
-    assert agent.memo == []
+    assert agent.memo == [{"event": "事件"}]
 
     maybe_update_memo(
         agent, "Memo", {"action": "add", "type": "short_term", "content": "交接"}
     )
-    assert agent.memo == [{"short_term": "交接"}]
+    assert agent.memo[-1] == {"short_term": "交接"}
+
+    maybe_update_memo(
+        agent,
+        "Memo",
+        {"action": "add", "type": "event", "content": ["事件A", "事件B"]},
+    )
+    assert agent.memo[-1] == {"event": ["事件A", "事件B"]}
+
+    maybe_update_memo(
+        agent,
+        "Memo",
+        {"action": "add", "type": "short_term", "content": ["摘要A", "摘要B"]},
+    )
+    assert agent.memo[-1] == {"short_term": ["摘要A", "摘要B"]}
 
 
 def test_compression_prompt_is_system_event():

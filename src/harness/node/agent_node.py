@@ -252,22 +252,24 @@ class AgentNode(BaseNode):
                 }
             )
 
-            # 与主循环对齐：Memo 的 short_term 追加进全局常驻缓存 memo.json
-            # （滚动保留最近 30 条），供 @MEMO / search 无 query 取到最新缓存
+            # 与主循环对齐：Memo 的 short_term / event 追加进全局常驻缓存
+            # memo.json（滚动保留最近 30 条），供 @MEMO 注入
             if (
                 original_tool_name == "Memo"
                 and arguments.get("action") == "add"
-                and arguments.get("type") == "short_term"
+                and arguments.get("type") in ("short_term", "event")
             ):
                 content = arguments.get("content")
                 if isinstance(content, list):
-                    content = "\n".join(
+                    content = [
                         item.strip()
                         for item in content
                         if isinstance(item, str) and item.strip()
-                    )
-                if isinstance(content, str) and content.strip():
-                    self._update_global_memo({"short_term": content.strip()})
+                    ]
+                elif isinstance(content, str):
+                    content = content.strip()
+                if content:
+                    self._update_global_memo({arguments["type"]: content})
 
         return tool_messages
 
