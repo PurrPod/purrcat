@@ -292,7 +292,7 @@ body.settings-open .wm-modal-wrap { display: none !important; }
   border-radius: 0 0 4px 0;
 }
 
-/* 模态弹窗（area=popup，type=modal，如插件市场）：与设置中心同级的遮罩层。
+/* 模态弹窗（area=popup，type=modal，如设置中心）：与设置中心同级的遮罩层。
    遮罩铺满白条右侧的主区，主界面不可点；白条(z60)与设置中心(z50) 在遮罩之上，
    故「未关闭时只能操作弹窗自身、设置中心与左侧白条」。尺寸用 CSS 长度，
    随窗口自动收缩，无需 JS 重排。 */

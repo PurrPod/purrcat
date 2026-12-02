@@ -8,8 +8,8 @@
 
   var PORT_W = 11;
 
-  // 与 src/harness/graph_init.py 的 BUILTIN_GRAPH_NAMES 保持一致：随包分发且只读
-  var BUILTIN_GRAPHS = ['default', 'skill_eval'];
+  // 与 src/harness/graph_init.py 的 BUILTIN_GRAPH_NAMES 保持一致：仅 skill_eval 随包分发且只读
+  var BUILTIN_GRAPHS = ['skill_eval'];
 
   function isBuiltinGraph(name) {
     return BUILTIN_GRAPHS.indexOf(name) >= 0;

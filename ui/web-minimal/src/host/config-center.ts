@@ -813,6 +813,13 @@ import { HOST } from './state.js';
         meta.textContent = (isObj && val.url ? String(val.url) : (isObj && val.command ? String(val.command) : '未配置启动命令')) + (envCount ? ' · ' + envCount + ' 个环境变量' : '');
         info.appendChild(titleRow);
         info.appendChild(meta);
+        const descText = isObj && typeof val.description === 'string' ? val.description.trim() : '';
+        if (descText) {
+          const dline = HOST.document.createElement('div');
+          dline.className = 'entry-card-meta';
+          dline.textContent = descText;
+          info.appendChild(dline);
+        }
         if (toolList.length > 0) {
           const tnames = toolList.slice(0, 6).map(function (t) { return t.name; }).join('、');
           const tline = HOST.document.createElement('div');

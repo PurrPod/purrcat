@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>进化工厂</title>
+<title>插件管理</title>
 <style>
   /* 插件运行在面板 iframe 内，宿主 CSS 变量不跨文档继承：自带 token 并 fallback */
   :root {
@@ -414,6 +414,14 @@
     width: 196px; flex: none; display: flex; flex-direction: column;
     padding: 10px 8px; background: var(--field-soft); border-right: 1px solid var(--line); overflow: hidden;
   }
+  .rail-head {
+    flex: none; display: flex; align-items: center; gap: 6px;
+    padding: 0 2px 10px 9px; font-size: 13.5px; font-weight: 600;
+    color: var(--ink); letter-spacing: -.01em; white-space: nowrap;
+  }
+  .rail-head .spacer { margin-left: auto; }
+  .rail-head .hbtn { width: 24px; height: 24px; }
+  .rail-head .hbtn svg { width: 14px; height: 14px; }
   .types { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
   .type {
     width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 9px;
@@ -492,6 +500,8 @@
 
   @media (max-width: 560px) {
     .rail { width: 52px; padding: 8px 6px; }
+    .rail-head { justify-content: center; padding: 0 0 8px; }
+    .rail-head > span:first-child, .rail-head .spacer { display: none; }
     .type-name { display: none; }
     .type { justify-content: center; padding: 6px; }
     .list-top { padding-left: 10px; padding-right: 10px; }
@@ -502,6 +512,11 @@
 <body>
   <div id="list">
     <aside class="rail">
+      <div class="rail-head">
+        <span>插件管理</span>
+        <span class="spacer"></span>
+        <button type="button" class="hbtn" id="refreshBtn" title="刷新插件列表"></button>
+      </div>
       <nav class="types" id="types"></nav>
     </aside>
     <main class="main">
@@ -533,7 +548,7 @@
 <script src="/minimal/shared/marked/12.0.2/marked.min.js"></script>
 <script>
 /* ============================================================================
- * 进化工厂（builtin-evolve）插件核心：样式 token + 通用工具 + 标签路由
+ * 插件管理（builtin-evolve）插件核心：样式 token + 通用工具 + 标签路由
  *
  * 各标签实现位于 js/*.js，通过 EV.register(id, { mount(root) }) 注册：
  *   id ∈ 'skill' | 'mcp' | 'graph' | 'agentloop' | 'sensor'
@@ -575,6 +590,7 @@
     graph: '<circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.5 6h9"/><path d="M6.5 8.2 10.6 16"/><path d="M17.5 8.2 13.4 16"/>',
     loop: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
     flask: '<path d="M8 3h8"/><path d="M9 3v5.5a5.5 5.5 0 0 1-.9 3L6 15a5 5 0 0 0 4 8h4a5 5 0 0 0 4-8l-2.1-3.5a5.5 5.5 0 0 1-.9-3V3"/><path d="M7.5 14h9"/>',
+    puzzle: '<path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/>',
     zoomIn: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
     zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/>',
     expand: '<path d="M14 4h6v6"/><path d="M10 20H4v-6"/><path d="M20 4l-7 7"/><path d="M4 20l7-7"/>',
@@ -1032,7 +1048,7 @@
 
   var TYPES = [
     { id: 'skill', label: '技能', icon: 'flask' },
-    { id: 'mcp', label: 'MCP', icon: 'server' },
+    { id: 'mcp', label: 'MCP工具', icon: 'puzzle' },
     { id: 'graph', label: 'Graph', icon: 'graph' },
     { id: 'agentloop', label: 'Agent Loop', icon: 'loop' },
     { id: 'sensor', label: '传感器', icon: 'zap' }
@@ -1172,9 +1188,9 @@
     return sandbox.concat(formal);
   }
 
-  // 与 js/graph.js 的 BUILTIN_GRAPHS 保持一致：随包分发，不可删除
+  // 与 js/graph.js 的 BUILTIN_GRAPHS 保持一致：只有 skill_eval 随包分发、启动时自动修复
   function isBuiltinGraphName(name) {
-    return name === 'default' || name === 'skill_eval';
+    return name === 'skill_eval';
   }
 
   function canDeleteItem(item) {
@@ -1220,13 +1236,13 @@
           '?type=' + encodeURIComponent(item.type)
         );
       } else if (item.type === 'skill') {
-        await EV.api.post('/api/tools/skills/uninstall', { data: { name: item.name } });
+        await EV.api.post('/api/tools/skills/uninstall', { name: item.name });
       } else if (item.type === 'mcp') {
-        await EV.api.post('/api/tools/mcp/uninstall', { data: { name: item.name } });
+        await EV.api.post('/api/tools/mcp/uninstall', { name: item.name });
       } else if (item.type === 'sensor') {
-        await EV.api.post('/api/tools/market/sensors/uninstall', { data: { name: item.name } });
+        await EV.api.post('/api/tools/market/sensors/uninstall', { name: item.name });
       } else if (item.type === 'graph') {
-        await EV.api.post('/api/tools/market/graphs/uninstall', { data: { name: item.name } });
+        await EV.api.post('/api/tools/market/graphs/uninstall', { name: item.name });
       } else if (item.type === 'agentloop') {
         await EV.api.del('/api/paradigms/' + encodeURIComponent(item.name));
       }
@@ -1442,6 +1458,25 @@
   }
 
   /* ---------------- 交互 ---------------- */
+  var refreshBtn = document.getElementById('refreshBtn');
+  refreshBtn.innerHTML = EV.icon('refresh', 15);
+  refreshBtn.onclick = async function () {
+    refreshBtn.classList.add('spin');
+    refreshBtn.disabled = true;
+    try {
+      delete state.formal[state.type];
+      state.formalLoading[state.type] = false;
+      await Promise.all(TYPES.map(function (t) { return loadSandboxes(t.id); }));
+      renderList();
+      await loadFormal(state.type);
+      EV.toast('已刷新');
+    } catch (e) {
+      EV.toast('刷新失败：' + e.message, true);
+    } finally {
+      refreshBtn.classList.remove('spin');
+      refreshBtn.disabled = false;
+    }
+  };
   document.getElementById('detailBack').onclick = backToList;
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && state.detail) backToList();

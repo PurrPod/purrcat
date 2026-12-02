@@ -248,17 +248,29 @@
     "chevron-down": '<path d="m6 9 6 6 6-6"/>',
     settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     // sensor 默认图标（配置项未提供 icon 或图标加载失败时回退）
-    sensor: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>'
+    sensor: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',
+    // 插件图标兜底：未知图标名 / 非法 SVG / 图片地址统一回退到这个默认图标
+    plugin: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>'
   };
   var ICON_SVG_ATTR = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+  var SVG_SHAPES = "path,circle,rect,line,polyline,polygon,ellipse,use,image,text";
+  function paintDefaultIcon(el) {
+    el.innerHTML = "<svg " + ICON_SVG_ATTR + ">" + ICON_SVG.plugin + "</svg>";
+  }
   function paintIcon(el, icon, fallbackChar) {
     const raw = String(icon == null ? "" : icon).trim();
     if (/^<svg[\s>]/i.test(raw)) {
       el.innerHTML = raw.replace(/<script[\s\S]*?<\/script>/gi, "");
+      const svg = el.querySelector("svg");
+      if (!svg || !svg.querySelector(SVG_SHAPES)) paintDefaultIcon(el);
       return;
     }
     if (ICON_SVG[raw]) {
       el.innerHTML = "<svg " + ICON_SVG_ATTR + ">" + ICON_SVG[raw] + "</svg>";
+      return;
+    }
+    if (raw.length > 2) {
+      paintDefaultIcon(el);
       return;
     }
     el.textContent = raw || fallbackChar || "";
@@ -1363,6 +1375,13 @@
         meta.textContent = (isObj && val.url ? String(val.url) : isObj && val.command ? String(val.command) : "\u672A\u914D\u7F6E\u542F\u52A8\u547D\u4EE4") + (envCount ? " \xB7 " + envCount + " \u4E2A\u73AF\u5883\u53D8\u91CF" : "");
         info.appendChild(titleRow);
         info.appendChild(meta);
+        const descText = isObj && typeof val.description === "string" ? val.description.trim() : "";
+        if (descText) {
+          const dline = HOST.document.createElement("div");
+          dline.className = "entry-card-meta";
+          dline.textContent = descText;
+          info.appendChild(dline);
+        }
         if (toolList.length > 0) {
           const tnames = toolList.slice(0, 6).map(function(t) {
             return t.name;

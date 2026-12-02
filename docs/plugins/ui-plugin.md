@@ -49,7 +49,7 @@ ui-plugins/<id>/               # 市场仓库中的单元
 | `id` | 是 | 插件标识，与文件夹名一致 |
 | `name` | 是 | 展示名 |
 | `description` | 否 | 一句话描述 |
-| `icon` | 否 | 宿主图标栏/设置面板显示的图标（emoji 或图片路径）|
+| `icon` | 否 | 宿主图标栏/设置面板显示的图标（emoji、内置图标名或内联 SVG）；未知图标名、非法 SVG 或图片路径会回退默认插件图标 |
 | `slot` | 是 | 入驻区域，见第 3 节。旧写法 `slotDef: { "type": "panel", "area": "panel" }` 亦可，`slot` 直接写区域对象即为新版 |
 | `entry` | 否 | 入口 html（默认 `index.html`）|
 | `root` | 否 | 来源标记：`user` / `sandbox` / `builtin`（同 id 冲突时优先级 **用户 > 沙盒 > 内置**）|

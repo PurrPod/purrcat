@@ -31,3 +31,16 @@ def test_uninstall_builtin_graph_rejected(name: str) -> None:
 
     assert exc.value.status_code == 400
     assert "内置图" in exc.value.detail
+
+
+def test_uninstall_normal_graph_removes_directory(tmp_path, monkeypatch) -> None:
+    """非内置图（含历史 default）必须能被插件管理真正删掉。"""
+    monkeypatch.setattr(tools, "GRAPHS_DIR", str(tmp_path))
+    target = tmp_path / "default"
+    target.mkdir()
+    (target / "graph.json").write_text("{}", encoding="utf-8")
+
+    res = tools.uninstall_graph_api(tools.UninstallGraphReq(name="default"))
+
+    assert res["status"] == "success"
+    assert not target.exists()
