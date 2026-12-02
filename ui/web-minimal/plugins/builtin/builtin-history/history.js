@@ -398,14 +398,6 @@
     return out.filter(function (seg) { return seg.genui || seg.text.trim(); });
   }
 
-  function genuiSource(v) {
-    if (!v || typeof v !== 'object') return '';
-    var kind = String(v.kind || v.type || '');
-    var src = v.source || v.dsl || v.ui || '';
-    if ((kind === 'openui' || kind === 'genui' || kind === 'openui-lang') && typeof src === 'string') return src;
-    return '';
-  }
-
   function mountGenUI(body, source) {
     var key = genuiKey(source);
     var handle = window.PurrCatGenUI.mount(body, source, {
@@ -476,75 +468,6 @@
     genuiEpoch++;
     genuiMounts.forEach(function (h) { try { h.destroy(); } catch (e) { /* 忽略销毁异常 */ } });
     genuiMounts = [];
-  }
-
-  function dataText(v) {
-    if (v == null) return '';
-    if (typeof v === 'string') return v;
-    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-    try { return JSON.stringify(v); } catch (_) { return String(v); }
-  }
-
-  function buildMcpData(data) {
-    var card = document.createElement('div');
-    card.className = 'mcp-data';
-    var head = document.createElement('div');
-    head.className = 'mcp-data-head';
-    head.textContent = (data.server || '') + (data.tool ? ' · ' + data.tool : '');
-    card.appendChild(head);
-    var body = document.createElement('div');
-    body.className = 'mcp-data-body';
-    var v = data.structuredContent;
-    var rows = Array.isArray(v) ? v : null;
-    if (rows && rows.length && rows.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
-      var cols = [];
-      rows.slice(0, 20).forEach(function (row) {
-        Object.keys(row).forEach(function (k) { if (cols.indexOf(k) < 0 && cols.length < 8) cols.push(k); });
-      });
-      var table = document.createElement('table');
-      var thead = document.createElement('thead');
-      var htr = document.createElement('tr');
-      cols.forEach(function (c) { var th = document.createElement('th'); th.textContent = c; htr.appendChild(th); });
-      thead.appendChild(htr);
-      table.appendChild(thead);
-      var tbody = document.createElement('tbody');
-      rows.slice(0, 8).forEach(function (row) {
-        var tr = document.createElement('tr');
-        cols.forEach(function (c) {
-          var td = document.createElement('td');
-          td.textContent = dataText(row[c]);
-          td.title = td.textContent;
-          tr.appendChild(td);
-        });
-        tbody.appendChild(tr);
-      });
-      table.appendChild(tbody);
-      body.appendChild(table);
-      if (rows.length > 8) {
-        var more = document.createElement('div');
-        more.className = 'more';
-        more.textContent = '还有 ' + (rows.length - 8) + ' 条';
-        body.appendChild(more);
-      }
-    } else if (v && typeof v === 'object' && !Array.isArray(v)) {
-      var kv = document.createElement('div');
-      kv.className = 'kv';
-      Object.keys(v).slice(0, 30).forEach(function (k) {
-        var b = document.createElement('b');
-        b.textContent = k;
-        var s = document.createElement('span');
-        s.textContent = dataText(v[k]);
-        kv.appendChild(b);
-        kv.appendChild(s);
-      });
-      body.appendChild(kv);
-    } else {
-      var pre = document.createElement('pre');
-      pre.textContent = dataText(v);
-      body.appendChild(pre);
-    }
-    card.appendChild(body);
-    return card;
   }
 
   function buildMcpApp(app) {
@@ -1708,33 +1631,6 @@
     return renderGenericStep(st);
   }
 
-  // mcp_data 卡片去重：结构化结果只有一个标量值、且工具文本里已包含同一值时，不再重复渲染卡片
-  function mcpLeafValues(v, out) {
-    out = out || [];
-    if (v === null || typeof v !== 'object') { out.push(v); return out; }
-    if (Array.isArray(v)) { v.forEach(function (x) { mcpLeafValues(x, out); }); return out; }
-    Object.keys(v).forEach(function (k) { mcpLeafValues(v[k], out); });
-    return out;
-  }
-  function mcpDataDuplicatesText(row) {
-    var data = row && row.mcp_data;
-    if (!data || data.structuredContent === undefined) return false;
-    var sc = data.structuredContent;
-    if (sc == null || typeof sc !== 'object') return false;
-    var vals = mcpLeafValues(sc).filter(function (v) {
-      return v !== null && v !== undefined && String(v).trim();
-    });
-    // 只对“单个标量结果”去重；多值或嵌套结构仍保留卡片
-    if (vals.length !== 1) return false;
-    var text = String(resultInfo(row).text || '');
-    var s = String(vals[0]).trim();
-    if (!text || !s) return false;
-    if (text.indexOf(s) >= 0) return true;
-    // 文本可能被换行/空白重排，比较归一化后的结果
-    var norm = function (x) { return x.replace(/\s+/g, ''); };
-    return norm(text).indexOf(norm(s)) >= 0;
-  }
-
   // ---- 回合耗时：完成时刻（本地缓存）优先，其次用下一条用户输入的墙钟差 ----
   var TURN_END_KEY = 'purrcat.history.turnEnds';
   function loadTurnEnds() {
@@ -1891,8 +1787,8 @@
         }
       } else if (row.role === 'tool') {
         if (!show.tool) return;
-        // MCP App / GenUI 卡片始终以独立块呈现；结构化结果与文本重复时不再重复出卡片
-        if (row.mcp_app || (row.mcp_data && row.mcp_data.structuredContent !== undefined && !mcpDataDuplicatesText(row))) {
+        // MCP App（UI 资源）以独立块呈现；其余 MCP 结果按普通工具结果展示
+        if (row.mcp_app && row.mcp_app.id) {
           events.push({ kind: 'special', row: row });
           return;
         }
@@ -1939,10 +1835,6 @@
     var holder = document.createElement('div');
     holder.style.cssText = 'width:100%;';
     if (row.mcp_app && row.mcp_app.id) holder.appendChild(buildMcpApp(row.mcp_app));
-    else if (row.mcp_data && row.mcp_data.structuredContent !== undefined) {
-      var dsl = genuiSource(row.mcp_data.structuredContent);
-      holder.appendChild(dsl ? genuiBlock(dsl) : buildMcpData(row.mcp_data));
-    }
     return holder;
   }
 

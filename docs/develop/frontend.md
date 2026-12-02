@@ -69,8 +69,10 @@ DSL 约定：
 - 非法语句按行丢弃，不阻塞其余内容；未知组件降级为灰色占位。
 - 动作：`ToAssistant` / `OpenUrl` / `Set` / `Reset` / `CopyToClipboard`，可用 `Action([...])` 组合。
 - 交互模型：组件只修改状态，160ms 后整体重渲染，并按 `data-bind` 恢复焦点与选区。
+- 图表：`Chart` 柱体按上一帧高度做弹性过渡；`ComboChart` 支持左右双轴柱线组合；`CandleChart` 绘制 OHLC 蜡烛与均线。
+- 视图联动：`Tabs` 内置分段头部，只渲染当前项；`RangeSlider` 双滑块在拖动中实时回写，可驱动图表重排。
 
-聊天页识别两种来源：助手消息里语言标记为 `genui` / `openui` 的围栏代码块；MCP 工具返回的 `mcp_data.structuredContent` 中带 `kind` + `dsl`（或 `source` / `ui`）时直接渲染。
+聊天页识别三种来源：助手消息里语言标记为 `genui` / `openui` 的围栏代码块（独立卡片）；语言标记为 `genui-inline` / `openui-inline` 的围栏块（在原文位置挂载，跟随文字流，适合零碎小组件）；MCP 工具只有携带 `ui://` UI 资源时才渲染 MCP App，`structuredContent` 只作为工具结果交给模型。
 `ToAssistant` 会把文本写回输入框，可附带表单当前值。
 
 ### 文件引用与内嵌媒体

@@ -760,28 +760,6 @@
     box-shadow: 0 12px 40px rgba(16, 26, 39, .22);
   }
   .mcp-app.fullscreen iframe { flex: 1; height: auto; }
-  .mcp-data {
-    width: 100%; border: 1px solid var(--wm-border-soft, rgba(15,17,21,.08));
-    border-radius: 10px; overflow: hidden; background: var(--wm-bl-0, #fff);
-  }
-  .mcp-data-head {
-    padding: 6px 10px; font-size: 12px; color: var(--wm-label-2nd, #4c5560);
-    background: var(--wm-bl-100, #f2f4f7);
-    border-bottom: 1px solid var(--wm-border-soft, rgba(15,17,21,.05));
-    font-family: var(--wm-mono, ui-monospace, Consolas, monospace);
-  }
-  .mcp-data-body { padding: 8px 10px; overflow-x: auto; }
-  .mcp-data table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .mcp-data th, .mcp-data td {
-    text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--wm-border-soft, rgba(15,17,21,.05));
-    max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .mcp-data th { font-weight: 600; color: var(--wm-label-2nd, #4c5560); }
-  .mcp-data .kv { display: grid; grid-template-columns: minmax(72px, 30%) 1fr; gap: 4px 12px; font-size: 12px; }
-  .mcp-data .kv b { font-weight: 600; color: var(--wm-label-2nd, #4c5560); overflow-wrap: anywhere; }
-  .mcp-data .kv span { overflow-wrap: anywhere; }
-  .mcp-data pre { margin: 0; font: 11px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
-  .mcp-data .more { padding-top: 4px; font-size: 11px; color: var(--wm-label-dim, #6a6a6a); }
 
   .compact-divider {
     display: flex; align-items: center; gap: 10px;

@@ -102,6 +102,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`@INFO` reference**: dropped the `@INFO` hook alias, the `~/.purrcat/core/info.json` seeding, `GET /api/config/info`, and the sub-agent skills/workshops block — the leftover of the retired user-info feature.
 - **AgentLoop top-level `path`**: the `path` field is removed from the AgentLoop YAML; workspace paths come from the session, and the validator warns when the field is present.
 - **`command_on` action**: removed the `command_on` hook action; `command_run` (with `command` + `args`) is the only way to run commands.
+- **MCP `structuredContent` fallback cards**: tool messages no longer persist or render `mcp_data`; only tools exposing a `ui://` resource render an MCP App, so raw JSON/table result cards are gone.
 
 ### Fixed
 

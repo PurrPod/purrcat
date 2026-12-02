@@ -130,19 +130,6 @@ async def _invoke_tool_async(
             except Exception as e:
                 print(f"[MCP App] 读取 UI 资源失败 {resource_uri}: {e}")
 
-        if not app_saved and mcp_apps.is_legal_app_id(tool_call_id):
-            # 只认协议显式返回的 structuredContent；纯 JSON 文本是普通结果，避免被误当 UI 数据
-            structured = getattr(result, "structuredContent", None)
-            if structured is not None:
-                mcp_apps.save_result(
-                    tool_call_id,
-                    {
-                        "server": server_name,
-                        "tool": tool_name,
-                        "structuredContent": structured,
-                    },
-                )
-
         return output, app_saved
 
     except RuntimeError as re:
