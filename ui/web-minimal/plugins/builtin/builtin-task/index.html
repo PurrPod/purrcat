@@ -632,6 +632,17 @@
       S.tasksLoading = false;
       S.tasksError = false;
       renderTasks();
+      // 其它插件（如进化工厂）可通过 localStorage 请求打开某个任务：
+      // 任务未出现在列表时保留请求，等下一次轮询再试。
+      var pending = '';
+      try { pending = localStorage.getItem('purrcat.task.pendingId') || ''; } catch (e) { /* 忽略存储失败 */ }
+      if (pending && pending !== S.sel) {
+        var hit = S.tasks.some(function (t) { return t.id === pending; });
+        if (hit) {
+          try { localStorage.removeItem('purrcat.task.pendingId'); } catch (e2) { /* 忽略存储失败 */ }
+          selectTask(pending);
+        }
+      }
     }).catch(function () {
       S.tasksLoading = false;
       S.tasksError = true;

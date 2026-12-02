@@ -200,6 +200,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | actionId | payload | data（返回） |
 | --- | --- | --- |
 | `plugin.delete` | `{plugin_id}` | `{status:"ok"}` |
+| `plugin.activate` | `{plugin_id}` | `{status:"ok"}`；面板插件打开 / 聚焦对应标签页，固定槽插件切为其活动实例 |
 | `plugin.rpc` | `{plugin_id, handler, payload?, timeout?}` | **handler 的 `result` 本身**（不是 `{result}` 包装） |
 
 **内置浏览器（原生视图，仅 Electron 主窗口可用）**

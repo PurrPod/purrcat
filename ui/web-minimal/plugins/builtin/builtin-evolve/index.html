@@ -138,6 +138,46 @@
   .subtab.on { background: var(--accent); color: #fff; font-weight: 600; }
   .subtabs .spacer { margin-left: auto; }
 
+  /* 测试记录卡片与报告容器 */
+  .iter-card {
+    display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 6px;
+    background: #fff; border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .iter-card:hover { background: var(--field-soft); }
+  .iter-card.on { border-color: var(--ink-2); }
+  .iter-no { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .iter-ic { flex: none; display: inline-flex; }
+  .iter-ic.pass { color: var(--ok); }
+  .iter-ic.fail { color: var(--err); }
+  .iter-ic.pending { color: var(--dim); }
+  .report-wrap { flex: 1; min-height: 0; display: flex; padding: 10px 12px 12px; }
+  .report-frame { flex: 1; width: 100%; min-height: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+
+  /* l3 后台运行中的三节点状态 */
+  .l3run { flex: 1; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+  .l3run-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; }
+  .l3run-title { font-size: 12px; font-weight: 700; }
+  .l3run-sub { font-size: 11px; color: var(--dim); }
+  .l3task { flex: none; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 8px 10px; }
+  .l3task-top { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .l3task-name { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tstate { flex: none; font-size: 9px; font-weight: 700; letter-spacing: .05em; padding: 1px 6px; border-radius: 999px; background: var(--field-soft); color: var(--dim); }
+  .tstate.run { color: #2563eb; background: #e8f0fe; }
+  .tstate.err { color: var(--err); background: #fdecec; }
+  .l3nodes { display: flex; gap: 6px; }
+  .l3node {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+    padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field-soft); cursor: pointer; text-align: left;
+  }
+  .l3node:hover { border-color: var(--ink-2); }
+  .l3node-name { font-size: 10.5px; color: var(--ink-2); }
+  .l3node-st { font-size: 10px; font-weight: 800; letter-spacing: .06em; }
+  .l3node.run .l3node-st { color: #2563eb; }
+  .l3node.done .l3node-st { color: var(--ok); }
+  .l3node.err .l3node-st { color: var(--err); }
+  .l3node.kill .l3node-st { color: #b45309; }
+  .l3node.idle .l3node-st { color: var(--dim); }
+
   .toolbar { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px 6px; }
   .toolbar .spacer { margin-left: auto; }
   .toolbar .note { font-size: 11.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -338,7 +378,6 @@
   .md img { max-width: 100%; }
 
   /* 报告视图：右侧以 iframe 承载瑞士风 HTML 报告（样式隔离），左侧仍保留迭代存档列表 */
-  .report-frame { flex: 1; min-height: 0; width: 100%; border: none; background: #eceae6; }
 
   /* ---------- 弹层 ---------- */
   .mask {
@@ -921,10 +960,31 @@
     modal({ title: '沙盒产物 · ' + wp.name, width: '640px', node: wrap });
   }
 
+  // ---------- 宿主动作总线：插件的 callAction 请求/响应 ----------
+  var callSeq = 0;
+  var callPending = {};
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || m.type !== 'callActionResult' || !m.id) return;
+    var p = callPending[m.id];
+    if (!p) return;
+    delete callPending[m.id];
+    if (m.ok) p.resolve(m.data);
+    else p.reject(new Error(m.error || '宿主调用失败'));
+  });
+  function callAction(actionId, payload) {
+    return new Promise(function (resolve, reject) {
+      var id = 'evolve-' + (++callSeq);
+      callPending[id] = { resolve: resolve, reject: reject };
+      window.parent.postMessage({ type: 'callAction', id: id, actionId: actionId, payload: payload || {} }, '*');
+    });
+  }
+
   window.EV = {
     el: el, icon: icon, escape: escapeHtml, debounce: debounce, fmtTime: fmtTime,
     toast: toast, api: api, qs: qs, modal: modal, confirm: confirm, prompt: prompt,
     md: md, setActions: setActions, register: register, activate: activate,
+    call: callAction,
     module: function (id) { return registry[id]; },
     attachSideToggle: attachSideToggle, drawer: drawer,
     sandboxList: sandboxList, previewSandboxFile: previewSandboxFile,
@@ -1321,8 +1381,8 @@
     detailMetaEl.innerHTML = '';
     titleActionsEl.innerHTML = '';
     if (item.kind === 'sandbox') {
-      // 沙盒条目只靠标题区分，不再重复「加工中」与沙盒编号
-      if (item.type === 'skill' || item.type === 'mcp' || item.type === 'sensor') {
+      // 技能详情页不再提供「打开文件夹」；MCP / 传感器仍保留
+      if (item.type === 'mcp' || item.type === 'sensor') {
         titleActionsEl.appendChild(revealButton(item));
       }
     } else if (item.enabled === false) {
