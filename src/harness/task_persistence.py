@@ -95,6 +95,7 @@ def save_state_unlocked(task) -> None:
         outputs=task.outputs,
         total_tokens=task.total_tokens,
         execution_time=task.execution_time,
+        node_stats=getattr(task, "node_stats", {}),
         started_at=getattr(task, "started_at", None),
         finished_at=getattr(task, "finished_at", None),
         node_list=task.node_list,
@@ -155,6 +156,7 @@ def reload(task) -> None:
             task.outputs = state_data.get("outputs", {})
             task.total_tokens = state_data.get("total_tokens", 0)
             task.execution_time = state_data.get("execution_time", 0.0)
+            task.node_stats = state_data.get("node_stats", {}) or {}
             task.started_at = state_data.get("started_at")
             task.finished_at = state_data.get("finished_at")
 

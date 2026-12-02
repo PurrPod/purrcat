@@ -402,8 +402,11 @@ async def _run_single_eval_case(
 
         res = await task.run()
 
-        elapsed = task.execution_time
-        tokens = task.total_tokens
+        # 只统计执行工人（nd_agent_exec），不混入审查员与裁判的用量；
+        # 旧任务没有节点账时回退到整任务总量。
+        exec_stats = task.get_node_stats("nd_agent_exec")
+        elapsed = exec_stats.get("execution_time", task.execution_time)
+        tokens = exec_stats.get("tokens", task.total_tokens)
 
         agent_memory_path = os.path.join(
             task.checkpoint_dir, "nodes", "nd_agent_exec", "memory.jsonl"

@@ -54,3 +54,4 @@ Skill 工厂原有测试分为「Trigger 激发（免审）」与「后台盲测
       通过且存在 `skill_eval` 图时等待用户批准 l3；无图时记录跳过 l3。
 - [ ] AC-8：极简 UI 的「新建测试」新开一代并串行跑完 l0 → l1 → l3，左侧以测试记录卡片展示批次与通过状态，右侧按 l0 / l1 / l3 分段查看由阶段 JSON 拼装的报告。
 - [ ] AC-12：l3 尚未产出 JSON 时，右侧展示本轮三个 agent 节点（执行工人 / 内容审查员 / QA 裁判）的 RUN / DONE / ERR / KILL 状态，并自动轮询；点击任一节点打开后台任务插件并定位到对应的评测任务。
+- [ ] AC-13：Task 在累计总 token / 总耗时之外，按 node_id 记录独立的 tokens、execution_time 与 runs；l3 用例统计只取执行工人 `nd_agent_exec`，不混入审查员与裁判。

@@ -31,6 +31,7 @@ def _make_task(tmp_path, graph: dict | None = None) -> Task:
     task.outputs = {}
     task.total_tokens = 7
     task.execution_time = 1.234
+    task.node_stats = {}
     task.checkpoint_dir = str(tmp_path)
     task._lock = threading.Lock()
     task._io_lock = threading.Lock()
@@ -298,6 +299,9 @@ def test_reload_new_format_restores_state_and_demotes_running(tmp_path):
         "outputs": {"x": 1},
         "total_tokens": 9,
         "execution_time": 2.5,
+        "node_stats": {
+            "nd_agent_exec": {"tokens": 7, "execution_time": 2.0, "runs": 1}
+        },
     }
     meta_data = {
         "create_time": "2024-01-01 00:00:00",
@@ -315,6 +319,7 @@ def test_reload_new_format_restores_state_and_demotes_running(tmp_path):
     assert task.outputs == {"x": 1}
     assert task.total_tokens == 9
     assert task.execution_time == 2.5
+    assert task.node_stats["nd_agent_exec"]["tokens"] == 7
     assert task.inputs == {"a": 1}
     assert task.graph == {"nodes": [{"id": "n"}], "edges": []}
     assert task.create_time == "2024-01-01 00:00:00"

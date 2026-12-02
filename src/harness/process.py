@@ -149,6 +149,8 @@ class Task:
         # 🌟 新增：统计性能监控指标
         self.total_tokens = 0
         self.execution_time = 0.0
+        # 按节点累计的执行统计：{node_id: {"tokens", "execution_time", "runs"}}
+        self.node_stats = {}
         self._start_time = None
         self.started_at = None  # 本次运行起点（epoch 秒）
         self.finished_at = None  # 最近一次终态时间（epoch 秒）
@@ -304,13 +306,46 @@ class Task:
 
     async def _execute_node_wrapper(self, node_id: str, node_instance: Any):
         """核心包装器：隔离重型 I/O，让主循环轻装上阵"""
-        return await node_runner.execute_node(
-            node_id,
-            node_instance,
-            context=self,
-            build_inputs=self._build_node_inputs,
-            save_outputs=self._save_node_outputs,
+        started = time.time()
+        try:
+            return await node_runner.execute_node(
+                node_id,
+                node_instance,
+                context=self,
+                build_inputs=self._build_node_inputs,
+                save_outputs=self._save_node_outputs,
+            )
+        finally:
+            self.record_node_time(node_id, time.time() - started)
+
+    def _node_stat_entry(self, node_id: str) -> dict:
+        """取（或创建）单节点统计条目；调用方需持有 `_lock`。"""
+        stats_map = getattr(self, "node_stats", None)
+        if stats_map is None:
+            stats_map = {}
+            self.node_stats = stats_map
+        return stats_map.setdefault(
+            node_id, {"tokens": 0, "execution_time": 0.0, "runs": 0}
         )
+
+    def add_node_tokens(self, node_id: str, tokens: int) -> None:
+        """累加任务总 token 与指定节点的 token。"""
+        with self._lock:
+            self.total_tokens += tokens
+            self._node_stat_entry(node_id)["tokens"] += tokens
+
+    def record_node_time(self, node_id: str, seconds: float) -> None:
+        """累加指定节点的执行耗时与运行次数。"""
+        with self._lock:
+            entry = self._node_stat_entry(node_id)
+            entry["execution_time"] += seconds
+            entry["runs"] += 1
+
+    def get_node_stats(self, node_id: str) -> dict:
+        """返回指定节点的统计快照；未知节点返回空字典。"""
+        with self._lock:
+            stats = (getattr(self, "node_stats", {}) or {}).get(node_id)
+            return dict(stats) if stats else {}
 
     def _handle_node_success(self, node_id: str, result: dict):
         """节点成功：置 COMPLETED 并点亮下游端口（顺序固定）。"""
