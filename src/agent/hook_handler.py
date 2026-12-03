@@ -156,7 +156,7 @@ class HookHandler:
             if old not in self.hooks:
                 continue
             legacy = self.hooks.pop(old)
-            print(f"[Warn] 阶段 {old} 已改名为 {new}，请更新范式文件。")
+            print(f"[Warn][Paradigm] Stage {old} renamed to {new}; update the paradigm file.")
             if not isinstance(legacy, list):
                 legacy = [legacy]
             self.hooks.setdefault(new, [])
@@ -171,7 +171,7 @@ class HookHandler:
                 self.hooks = self.config.get("hooks", {})
                 self._normalize_stage_aliases()
             except Exception as e:
-                print(f"[Warn] 解析 default.yaml 发生异常: {e}")
+                print(f"[Warn][Paradigm] Failed to parse default.yaml: {e}")
         else:
             self.config, self.hooks = {}, {}
         self._check_fail_counts = {}
@@ -275,8 +275,8 @@ class HookHandler:
                     max_count = _parse_max_count(params.get("max_count"), 1)
                     if count > max_count:
                         print(
-                            f"[Warn] {stage_name} 的 {action_type} 已连续未通过 "
-                            f"{count - 1} 次，超过 max_count={max_count}，放弃检查。"
+                            f"[Warn][Hook] {stage_name} {action_type} failed "
+                            f"{count - 1} time(s), exceeding max_count={max_count}; skipping check."
                         )
                         res["success"] = True
                         res["inject_prompt"] = ""
@@ -292,7 +292,7 @@ class HookHandler:
                 max_retry = max(0, int(self.config.get("loop_end_max_retry", 1)))
                 if retry_count >= max_retry:
                     print(
-                        f"[Warn] on_loop_end 已重试 {retry_count} 次，超过最大重试次数 {max_retry}，强制放行。"
+                        f"[Warn][Hook] on_loop_end retried {retry_count} time(s), exceeding max {max_retry}; forcing pass."
                     )
                     return [{"success": True, "inject_prompt": ""}]
 
@@ -356,7 +356,7 @@ class HookHandler:
 
             return get_store().profiles_text()
         except Exception as exc:
-            print(f"[Warn] 读取用户画像失败: {exc}")
+            print(f"[Warn][Memory] Failed to read user profiles: {exc}")
             return ""
 
     @staticmethod
@@ -427,7 +427,7 @@ class HookHandler:
         raw_args = params.get("args")
 
         if not command:
-            print("[Warn] command_run: command 为空，已跳过")
+            print("[Warn][Hook] command_run: empty command; skipped")
             return {"success": True, "inject_prompt": ""}
 
         if raw_args is None:
@@ -438,8 +438,8 @@ class HookHandler:
             args = list(raw_args)
         else:
             print(
-                "[Warn] command_run: args 必须是字符串数组，"
-                f"收到 {type(raw_args).__name__}，已跳过"
+                "[Warn][Hook] command_run: args must be a list of strings; "
+                f"got {type(raw_args).__name__}; skipped"
             )
             return {"success": True, "inject_prompt": ""}
 

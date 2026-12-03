@@ -150,7 +150,7 @@ class SubAgentRunner:
 
             profiles = get_store().profiles_text()
         except Exception as e:
-            print(f"[Warn.SubAgent] 读取用户画像失败: {e}")
+            print(f"[Warn][SubAgent] Failed to read user profiles: {e}")
             profiles = ""
         return build_sub_system_prompt(memory_text=profiles)
 
@@ -163,7 +163,7 @@ class SubAgentRunner:
             return
 
         print(
-            f"[Truncate.SubAgent] 触发后台会话记忆截断 (当前约 {self.window_token} tokens)，请求大总结..."
+            f"[Info][SubAgent] Sub-session memory truncation triggered (~{self.window_token} tokens); requesting summary..."
         )
 
         temp_history = self.messages.copy()
@@ -182,8 +182,8 @@ class SubAgentRunner:
             instruction=COMPRESSION_INSTRUCTION,
             warning_text=sub_warning,
             fallback_text=SUMMARY_FALLBACK,
-            warning_prefix="[Warn.SubAgentBlock]",
-            error_prefix="[Error] 后台记忆总结请求网络异常",
+            warning_prefix="[Warn][SubAgent]",
+            error_prefix="[Error][SubAgent] Summary request failed",
         )
 
         try:
@@ -192,12 +192,12 @@ class SubAgentRunner:
                 self._build_system_prompt(),
                 summary_text,
             )
-            print("[Success] 后台子分支记忆大总结与安全截断完毕！")
+            print("[Info][SubAgent] Sub-branch memory summary and safe truncation complete.")
             self.window_token = 0
             self._save_history()
 
         except Exception as e:
-            print(f"[Error] 后台历史重组发生严重异常: {e}")
+            print(f"[Error][SubAgent] Background history rebuild failed: {e}")
 
     async def run(self):
         # 🌟 修复 1：把数组拼接成可读的列表展示给大模型

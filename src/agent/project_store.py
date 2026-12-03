@@ -61,7 +61,7 @@ class ProjectStore:
                     projects = data.get("projects") if isinstance(data, dict) else {}
                     return projects if isinstance(projects, dict) else {}
                 except Exception as e:
-                    print(f"[Warn] 读取项目索引失败: {e}")
+                    print(f"[Warn][Project] Failed to read project index: {e}")
             return {}
 
     @classmethod
@@ -70,7 +70,7 @@ class ProjectStore:
             try:
                 write_json_atomic(PROJECT_INDEX_PATH, {"projects": projects})
             except Exception as e:
-                print(f"[Warn] 保存项目索引失败: {e}")
+                print(f"[Warn][Project] Failed to save project index: {e}")
 
     @classmethod
     def list_projects(cls):
@@ -128,7 +128,7 @@ class ProjectStore:
 
         git = shutil.which("git")
         if not git:
-            print("[Warn] 未找到 git，项目文档库仅创建目录，未初始化 git 仓库")
+            print("[Warn][Project] git not found; created project docs dir without git repo")
             return
         try:
             subprocess.run(
@@ -163,7 +163,7 @@ class ProjectStore:
                 text=True,
             )
         except Exception as e:
-            print(f"[Warn] 初始化项目文档库 git 仓库失败: {e}")
+            print(f"[Warn][Project] Failed to init project docs git repo: {e}")
 
     @classmethod
     def create_project(cls, name):
@@ -258,5 +258,5 @@ class ProjectStore:
                 else:
                     shutil.rmtree(folder, onerror=_remove_readonly)
             except Exception as e:
-                print(f"[Warn] 删除项目文档库失败: {e}")
+                print(f"[Warn][Project] Failed to delete project docs library: {e}")
         return True

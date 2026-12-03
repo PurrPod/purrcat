@@ -34,9 +34,9 @@ def run_agent_loop(agent, interaction_id: int) -> bool:
             agent._inject_hook_results("on_loop_epoch", epoch=loop_epoch)
             if agent._get_current_interaction_id() != interaction_id:
                 print(
-                    "[Warn.Session] 检测到交互ID过期 "
-                    f"({interaction_id} != {agent._get_current_interaction_id()})，"
-                    "丢弃旧响应"
+                    "[Warn][Session] Interaction ID expired "
+                    f"({interaction_id} != {agent._get_current_interaction_id()}); "
+                    "discarding stale response"
                 )
                 break
 
@@ -77,7 +77,12 @@ def handle_interaction_error(agent, e=None, is_interrupt=False) -> None:
         if is_interrupt
         else f"[Error.Fault] 交互断层: {e}"
     )
-    print(content_msg)
+    # 控制台只打英文摘要；content_msg 仍按原文写入历史，保持用户可见文案不变
+    print(
+        "[Warn][Agent] Interaction interrupted."
+        if is_interrupt
+        else f"[Error][Agent] Interaction failed: {e}"
+    )
 
     agent._check_and_fix_toolchain()
 

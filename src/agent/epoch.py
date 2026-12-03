@@ -42,7 +42,7 @@ def chat_stream(agent, messages, tools, interaction_id):
         if agent._get_current_interaction_id() != interaction_id:
             # 打断/会话切换引起的流中断：结果会被上层丢弃，无需回退
             raise
-        print(f"[Warn.Stream] 流式调用失败，回退非流式重试: {e}")
+        print(f"[Warn][Stream] Streaming call failed; retrying without stream: {e}")
         agent._live_reasoning = ""
         response = agent.model.chat(
             messages=messages, tools=tools, cancel_event=agent._tool_interrupt_event
@@ -105,7 +105,7 @@ def run_epoch(
     )
 
     if agent._get_current_interaction_id() != interaction_id:
-        print("[Warn.Session] 网络响应返回后检测到交互ID过期，丢弃响应")
+        print("[Warn][Session] Interaction ID expired after response; discarding response")
         return "break"
 
     if usage is not None:
@@ -135,9 +135,9 @@ def run_epoch(
         loop_end_retry=loop_end_retry,
     )
     if all_success:
-        print("[Debug] 所有条件及拦截器检验通过，正常关闭循环。")
+        print("[Debug][Epoch] All checks passed; closing loop.")
         return "break"
 
     # 🌟 打回后静默重试：不再注入“已自动打回”提示，避免污染上下文
-    print(f"[Debug] 当前第 {loop_epoch} 轮条件不足，被打回重新触发模型迭代。")
+    print(f"[Debug][Epoch] Epoch {loop_epoch} conditions not met; retrying model iteration.")
     return "retry"

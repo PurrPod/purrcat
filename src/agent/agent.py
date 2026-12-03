@@ -212,7 +212,7 @@ class Agent:
         return self._interaction_id
 
     def force_interrupt(self):
-        print("[Lock] 触发强行打断！递增交互ID + 激活工具打断信号")
+        print("[Info][Lock] Force interrupt: incrementing interaction ID and signaling tool interrupt")
         self._increment_interaction_id()
         self._tool_interrupt_event.set()  # 掐断正在执行的工具（子进程会被物理 terminate）
         # 🌟 不直接写 idle：旧交互（模型调用/工具）还在 unwind，提前报 idle 会让
@@ -231,7 +231,7 @@ class Agent:
                 self.tracker.add(message)
                 self.save_checkpoint()
             except Exception as e:
-                print(f"[Warn.Memory] 落盘失败: {e}")
+                print(f"[Warn][Memory] Failed to persist: {e}")
 
     @staticmethod
     def _buffer_long_user_input(content, type="user"):
@@ -248,7 +248,7 @@ class Agent:
             with open(filepath, "w", encoding="utf-8") as f:
                 f.write(content)
         except Exception as e:
-            print(f"[Warn.Buffer] 超长输入落盘失败: {e}")
+            print(f"[Warn][Buffer] Failed to persist oversized input: {e}")
             return content
         file_uri = filepath.replace("\\", "/")
         return f"【输入超出字数限制，已将请求内容落盘({file_uri})】"
@@ -301,7 +301,7 @@ class Agent:
 
         if repair is not None:
             print(
-                f"[Warn.ToolChain] 检测到未完成的多工具调用链 (请求: {repair.requested}, 实际返回: {repair.answered}, 缺失: {repair.missing}, 多余: {repair.extra})，正在清理并撤回悬空节点..."
+                f"[Warn][ToolChain] Incomplete tool call chain (requested: {repair.requested}, answered: {repair.answered}, missing: {repair.missing}, extra: {repair.extra}); cleaning up dangling nodes..."
             )
 
     def _checker(self):
@@ -410,7 +410,7 @@ class Agent:
         lifecycle.handle_interaction_error(self, e=e, is_interrupt=is_interrupt)
 
     def sensor(self):
-        print("[Init] Agent 后台主核已启动...")
+        print("[Info][Agent] Agent background core started...")
         while not self._stop_event.is_set():
             try:
                 if self.pending_force_push:
@@ -419,7 +419,7 @@ class Agent:
                 self.state = "idle"
                 time.sleep(0.5)
             except BaseException as e:
-                print(f"[Error] 主核异常已被安全拦截: {e}")
+                print(f"[Error][Agent] Main core exception caught: {e}")
                 self.state = "idle"
                 time.sleep(1)
 

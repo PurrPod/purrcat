@@ -62,7 +62,7 @@ def truncate_memory_if_needed(agent, force=False, reason="auto") -> None:
         return
 
     print(
-        f"[Truncate] 触发记忆截断 (当前约 {agent.window_token} tokens)，正在进入内部交互请求模型进行全局大总结..."
+        f"[Info][MemCompress] Memory truncation triggered (~{agent.window_token} tokens); requesting global summary..."
     )
 
     with agent._history_lock:
@@ -83,9 +83,9 @@ def truncate_memory_if_needed(agent, force=False, reason="auto") -> None:
         instruction=COMPRESSION_INSTRUCTION,
         warning_text=main_warning,
         fallback_text=SUMMARY_FALLBACK,
-        warning_prefix="[Warn.MemCompress]",
-        error_prefix="[Error] 记忆总结网络请求失败",
-        parse_error_prefix="[Warn] 解析 Memo 参数失败",
+        warning_prefix="[Warn][MemCompress]",
+        error_prefix="[Error][MemCompress] Summary request failed",
+        parse_error_prefix="[Warn][MemCompress] Failed to parse Memo arguments",
     )
 
     try:
@@ -100,9 +100,9 @@ def truncate_memory_if_needed(agent, force=False, reason="auto") -> None:
         if summary_text and summary_text != SUMMARY_FALLBACK:
             _append_memo(agent, {"short_term": summary_text})
 
-        print("[Success] Agent 记忆大总结与安全截断完毕！")
+        print("[Info][MemCompress] Memory summary and safe truncation complete.")
         agent.window_token = 0
         agent.save_checkpoint()
 
     except Exception as e:
-        print(f"[Error] 记忆重组发生严重异常: {e}")
+        print(f"[Error][MemCompress] Memory rebuild failed: {e}")

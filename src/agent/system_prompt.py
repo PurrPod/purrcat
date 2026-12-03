@@ -34,7 +34,7 @@ def build_sub_system_prompt(
                     system_rules += f.read().strip() + "\n\n"
             system_rules = system_rules.strip()
     except Exception as e:
-        print(f"[Warn.SubAgent] Prompt 构建发生异常: {e}")
+        print(f"[Warn][SubAgent] Failed to build prompt: {e}")
 
     combined = system_rules
     if soul_md:

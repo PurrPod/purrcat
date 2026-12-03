@@ -73,7 +73,7 @@ class SessionStore:
         try:
             return read_json(path)
         except Exception as e:
-            print(f"[Error] 读取全局 memo 失败: {e}")
+            print(f"[Error][Session] Failed to read global memo: {e}")
             return []
 
     @classmethod
@@ -83,7 +83,7 @@ class SessionStore:
             try:
                 write_json_atomic(path, memo_list)
             except Exception as e:
-                print(f"[Warn] 保存全局 memo 失败: {e}")
+                print(f"[Warn][Session] Failed to save global memo: {e}")
 
     @classmethod
     def get_all_sessions(cls):
@@ -93,7 +93,7 @@ class SessionStore:
                 try:
                     return filter_session_index(read_json(SESSION_INDEX_PATH))
                 except Exception as e:
-                    print(f"[Warn] 读取索引失败: {e}")
+                    print(f"[Warn][Session] Failed to read index: {e}")
             return {}
 
     @classmethod
@@ -103,7 +103,7 @@ class SessionStore:
         if os.path.isdir(directory):
             with cls._get_file_lock(session_id):
                 shutil.rmtree(directory)
-            print(f"[Delete] 已删除会话文件夹: {directory}")
+            print(f"[Info][Session] Deleted session folder: {directory}")
 
         with cls._index_lock:
             if not os.path.exists(SESSION_INDEX_PATH):
@@ -129,7 +129,7 @@ class SessionStore:
                 cls.delete_session(session_id)
                 removed.append(session_id)
             except Exception as e:
-                print(f"[Warn] 回收空草稿失败 {session_id}: {e}")
+                print(f"[Warn][Session] Failed to recycle empty draft {session_id}: {e}")
         return removed
 
     @classmethod
@@ -235,7 +235,7 @@ class SessionStore:
             try:
                 cls.delete_session(session_id)
             except Exception as e:
-                print(f"[Warn] 清理残留草稿会话失败 {session_id}: {e}")
+                print(f"[Warn][Session] Failed to clean stale draft session {session_id}: {e}")
 
     @classmethod
     def get_session_window_token(cls, session_id):
@@ -284,7 +284,7 @@ class SessionStore:
         try:
             return read_json(path)
         except Exception as e:
-            print(f"[Error] 读取会话 {session_id} 分支 {branch_id} 失败: {e}")
+            print(f"[Error][Session] Failed to read session {session_id} branch {branch_id}: {e}")
             return []
 
     @staticmethod
@@ -311,7 +311,7 @@ class SessionStore:
             try:
                 write_json_atomic(path, payload)
             except Exception as e:
-                print(f"[Warn] 保存会话压缩归档失败: {e}")
+                print(f"[Warn][Session] Failed to save session archive: {e}")
                 return ""
         return path
 
@@ -335,7 +335,7 @@ class SessionStore:
             try:
                 payload = read_json(os.path.join(directory, name))
             except Exception as e:
-                print(f"[Warn] 读取会话压缩归档失败 {name}: {e}")
+                print(f"[Warn][Session] Failed to read session archive {name}: {e}")
                 continue
             if not isinstance(payload, dict) or not isinstance(
                 payload.get("history"), list
@@ -409,7 +409,7 @@ class SessionStore:
             try:
                 write_json(meta_file, meta_data)
             except Exception as e:
-                print(f"[Warn] 写入会话项目归属失败: {e}")
+                print(f"[Warn][Session] Failed to write session project: {e}")
 
         with cls._index_lock:
             index_data = cls.get_all_sessions()
@@ -431,7 +431,7 @@ class SessionStore:
             try:
                 write_json(SESSION_INDEX_PATH, index_data)
             except Exception as e:
-                print(f"[Warn] 更新会话索引失败: {e}")
+                print(f"[Warn][Session] Failed to update session index: {e}")
 
     @classmethod
     def get_session_project(cls, session_id):
@@ -470,7 +470,7 @@ class SessionStore:
             try:
                 write_json(meta_file, meta_data)
             except Exception as e:
-                print(f"[Warn] 写入会话草稿标记失败: {e}")
+                print(f"[Warn][Session] Failed to write draft flag: {e}")
 
         with cls._index_lock:
             index_data = cls.get_all_sessions()
@@ -494,7 +494,7 @@ class SessionStore:
             try:
                 write_json(SESSION_INDEX_PATH, index_data)
             except Exception as e:
-                print(f"[Warn] 更新会话索引失败: {e}")
+                print(f"[Warn][Session] Failed to update session index: {e}")
 
     @classmethod
     def is_session_draft(cls, session_id):
@@ -537,7 +537,7 @@ class SessionStore:
             try:
                 write_json_atomic(path, history)
             except Exception as e:
-                print(f"[Warn] 保存分支 {branch_id} 失败: {e}")
+                print(f"[Warn][Session] Failed to save branch {branch_id}: {e}")
                 return
 
         # 更新文件夹内的拓扑元数据 meta.json
@@ -683,5 +683,5 @@ class SessionStore:
                         del meta_data["branches"][branch_id]
                         write_json(meta_file, meta_data)
                 except Exception as e:
-                    print(f"清理 meta.json 失败: {e}")
+                    print(f"[Warn][Session] Failed to clean meta.json: {e}")
         return True

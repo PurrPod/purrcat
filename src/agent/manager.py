@@ -44,7 +44,7 @@ class AgentManager:
         if self._agent is not None:
             return self._agent.session_id
 
-        print("[Init] 正在初始化全局 Agent...")
+        print("[Info][Agent] Initializing global agent...")
         all_sessions = SessionStore.get_all_sessions()
 
         if not session_id:
@@ -96,7 +96,7 @@ class AgentManager:
         self._sensor_thread.start()
 
         self._notify_save()
-        print(f"[Success] Agent 已启动，当前挂载会话: {session_id}")
+        print(f"[Info][Agent] Agent started; mounted session: {session_id}")
         return session_id
 
     def shutdown_agent(self):
@@ -179,7 +179,7 @@ class AgentManager:
             return True
 
         self._wait_until_idle(
-            "[Wait] 正在阻塞等待 Agent 释放资源，以安全检出目标会话..."
+            "[Info][Agent] Waiting for agent to release resources before switching session..."
         )
 
         self._notify_save()
@@ -202,7 +202,7 @@ class AgentManager:
         self._agent.hook_handler.load_config(resolve_paradigm_path(stored_paradigm))
 
         self._agent.model.bind_task(target_session_id, "AgentMain")
-        print(f"[Switch] 检出成功: {target_session_id}")
+        print(f"[Info][Session] Checked out: {target_session_id}")
         return True
 
     def new_session(
@@ -217,7 +217,7 @@ class AgentManager:
         if not self._agent:
             self.init_agent()
 
-        self._wait_until_idle("[Wait] 正在阻塞等待 Agent 完成当前回复...")
+        self._wait_until_idle("[Info][Agent] Waiting for agent to finish the current reply...")
 
         self._notify_save()
 
@@ -251,8 +251,8 @@ class AgentManager:
             try:
                 SessionStore.delete_empty_drafts(keep_id=new_id)
             except Exception as e:
-                print(f"[Warn] 回收旧草稿失败: {e}")
-            print(f"[Create] 成功创建草稿会话: {new_id}")
+                print(f"[Warn][Session] Failed to recycle old draft: {e}")
+            print(f"[Info][Session] Created draft session: {new_id}")
             return new_id
 
         from src.agent.agent import Agent as TempAgent
@@ -282,7 +282,7 @@ class AgentManager:
         self._agent.hook_handler.load_config(paradigm_path)
 
         self._agent.model.bind_task(new_id, "AgentMain")
-        print(f"[Create] 成功创建纯净新分支: {new_id}")
+        print(f"[Info][Session] Created clean new branch: {new_id}")
         return new_id
 
     def switch_paradigm(self, session_id, paradigm=None):
@@ -307,7 +307,7 @@ class AgentManager:
             if isinstance(paradigm, str) and paradigm.strip()
             else None,
         )
-        print(f"[Paradigm] 会话 {session_id} 已切换范式: {path}")
+        print(f"[Info][Paradigm] Session {session_id} switched paradigm: {path}")
         return path
 
     def branch_session(self, branch_alias=None):
@@ -316,7 +316,7 @@ class AgentManager:
             self.init_agent()
 
         self._wait_until_idle(
-            "[Wait] 正在阻塞等待 Agent 完成当前回复，以确保安全拉取分支..."
+            "[Info][Agent] Waiting for agent to finish the current reply before branching..."
         )
 
         self._notify_save()
@@ -363,7 +363,7 @@ class AgentManager:
         )
 
         self._agent.model.bind_task(new_id, "AgentMain")
-        print(f"[Branch] 成功拉取新分支并检出: {new_id} ({branch_alias})")
+        print(f"[Info][Session] Created and checked out new branch: {new_id} ({branch_alias})")
         return new_id
 
     def delete_session(self, session_id: str):
@@ -410,7 +410,7 @@ class AgentManager:
     def reload_model(self):
         """热更新主 Agent 的模型配置"""
         if self._agent:
-            print("[Switch] 检测到模型配置更改，正在热重载主 Agent 模型...")
+            print("[Info][Model] Model config changed; reloading main agent model...")
             from src.model import AgentModel
             from src.utils.config import get_agent_model
 
@@ -423,9 +423,9 @@ class AgentManager:
                 self._agent.name = get_agent_model()
                 self._agent.model = AgentModel(self._agent.session_id)
                 self._agent.model.bind_task(self._agent.session_id, "AgentMain")
-                print("[Success] 主 Agent 模型配置热重载完成！")
+                print("[Info][Model] Main agent model reloaded.")
             except Exception as e:
-                print(f"[Error] 热重载失败，请检查模型配置是否正确: {e}")
+                print(f"[Error][Model] Reload failed; check model config: {e}")
 
     # ==========================================
     # 内部私有方法

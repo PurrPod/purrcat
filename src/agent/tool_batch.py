@@ -100,7 +100,7 @@ class ToolBatchExecutor:
                 {"error": f"工具执行异常: {str(e)}", "type": "error"},
                 ensure_ascii=False,
             )
-            print(f"[Warn.Tool] 工具 {target_tool_name} 执行抛出异常: {e}")
+            print(f"[Warn][Tool] Tool {target_tool_name} raised an exception: {e}")
 
         if agent._get_current_interaction_id() != current_iid:
             # 🌟 区分两种场景：
@@ -109,7 +109,7 @@ class ToolBatchExecutor:
             # b) 会话切换：保持原有的丢弃幽灵结果行为（避免污染新会话的 history）
             if agent._tool_interrupt_event.is_set():
                 print(
-                    f"[Lock.Interrupt] 工具 {target_tool_name} 被人类强行打断，注入打断提示并终止本轮工具链。"
+                    f"[Info][Lock] Tool {target_tool_name} interrupted by user; injecting interrupt notice and ending this tool chain."
                 )
                 agent._append_history(
                     {
@@ -122,7 +122,7 @@ class ToolBatchExecutor:
                 agent._tool_interrupt_event.clear()
                 return True
             print(
-                f"[Warn.Interrupt] 工具 {target_tool_name} 执行完毕，但检测到会话已切换或被打断，丢弃幽灵结果。"
+                f"[Warn][Interrupt] Tool {target_tool_name} finished but session changed or was interrupted; discarding ghost result."
             )
             return False
 

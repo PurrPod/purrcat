@@ -181,7 +181,7 @@ async def _bg_heavy_init():
 
     # 1. 强制休眠 0.5 秒，让 FastAPI 的 uvicorn 先完成绑定
     await asyncio.sleep(0.5)
-    print("[*] API/UI已就绪，开始后台预热服务...")
+    print("[Info] API/UI ready; warming up background services...")
 
     # 2. 沙盒镜像 & MCP/Skill 元数据（不阻塞前台）
     # 嵌入模型只在目录缺失/为空时后台下载；旧版本留给记忆设置页显式更新；
@@ -209,7 +209,7 @@ async def _bg_heavy_init():
         from src.utils.dependency_check import check_and_warn_dependencies
         check_and_warn_dependencies()
     except Exception as e:
-        print(f"[!] 启动依赖检查失败: {e}")
+        print(f"[Warn] Dependency check failed: {e}")
 
     # 嵌入模型版本检查：缺失或为空时自动下载；旧版本不自动替换
     try:
@@ -217,7 +217,7 @@ async def _bg_heavy_init():
 
         ensure_embedding_model()
     except Exception as e:
-        print(f"[!] 嵌入模型检查失败: {e}")
+        print(f"[Warn] Embedding model check failed: {e}")
 
     # 🌟 记忆系统健康检查：配置版本 / SQLite 结构 / FTS / 向量 collection
     # 有问题时自动迁移（写前备份），仍有未修复项只记录日志
@@ -226,7 +226,7 @@ async def _bg_heavy_init():
 
         await asyncio.to_thread(run_startup_check)
     except Exception as e:
-        print(f"[!] 记忆系统检查失败: {e}")
+        print(f"[Warn] Memory system check failed: {e}")
 
     # 3. 释放一下事件循环，防卡顿
     await asyncio.sleep(0.1)
@@ -262,7 +262,7 @@ async def _bg_heavy_init():
         # 旧单文件 graph → 文件夹结构（幂等）
         migrated = migrate_graphs_to_folders()
         if migrated:
-            print(f"✅ [Graph迁移] 已迁移 {len(migrated)} 个 graph 为文件夹结构: {migrated}")
+            print(f"[Info][Graph] Migrated {len(migrated)} graph(s) to folder layout: {migrated}")
 
         # 上次进程崩溃/被掐断时留下的 running 一律修正为 interrupted；
         # 跳过本进程内确实还在跑的任务，避免误改活跃状态。
@@ -276,7 +276,7 @@ async def _bg_heavy_init():
         }
         fixed = reconcile_disk_task_states(skip_ids=active_ids)
         if fixed:
-            print(f"✅ [任务对账] 已修正 {len(fixed)} 个残留运行态任务: {fixed}")
+            print(f"[Info][Task] Reconciled {len(fixed)} stale running task(s): {fixed}")
 
         from src.agent.manager import manager
 
@@ -294,13 +294,13 @@ async def _bg_heavy_init():
         try:
             get_disk_status()
         except Exception as e:
-            print(f"[!] 启动磁盘状态探测失败(忽略): {e}")
+            print(f"[Warn] Startup disk status probe failed (ignored): {e}")
         maybe_weekly_prune()
 
     asyncio.create_task(asyncio.to_thread(_disk_maintenance_probe))
 
     SYSTEM_READY_EVENT.set()
-    print("[*] 所有后台子系统派发完毕！")
+    print("[Info] All background subsystems dispatched.")
 
 
 async def init_core(cli_session_id: str = None, cli_branch_name: str = None):
@@ -312,12 +312,12 @@ async def init_core(cli_session_id: str = None, cli_branch_name: str = None):
 
     if cli_branch_name:
         new_id = branch_session(cli_branch_name)
-        print(f"[*] 已从 {cli_session_id or '最新会话'} 创建并切换到新分支: {cli_branch_name} ({new_id})")
+        print(f"[Info] Created and switched to new branch from {cli_session_id or 'latest session'}: {cli_branch_name} ({new_id})")
 
     # 2. 启动后台异步预热，使用 asyncio.create_task 替代 threading.Thread
     asyncio.create_task(_bg_heavy_init())
 
-    print("[+] Agent core initialized, heavy services warming up in background...")
+    print("[Info][Agent] Agent core initialized; heavy services warming up in background...")
 
 
 async def shutdown_core():
@@ -358,7 +358,7 @@ async def main_async(enable_api: bool, api_port: int, cli_session: str = None, c
 
     tasks = []
     if enable_api:
-        print(f"[*] API server: http://{DEFAULT_API_HOST}:{api_port}")
+        print(f"[Info] API server: http://{DEFAULT_API_HOST}:{api_port}")
         api_task = asyncio.create_task(run_api(port=api_port))
         tasks.append(api_task)
 
@@ -366,7 +366,7 @@ async def main_async(enable_api: bool, api_port: int, cli_session: str = None, c
         if tasks:
             await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         else:
-            print("[*] Headless 模式运行中, 按 Ctrl+C 退出...")
+            print("[Info] Headless mode running; press Ctrl+C to exit...")
             await asyncio.Event().wait()
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
@@ -409,7 +409,7 @@ def main():
             api_port = resolve_api_port(requested_api_port)
         except ValueError as exc:
             parser.error(str(exc))
-        print(f"[*] API port selected: {api_port}")
+        print(f"[Info] API port selected: {api_port}")
 
     try:
         asyncio.run(main_async(
