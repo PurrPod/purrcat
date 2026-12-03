@@ -2,7 +2,7 @@
 // PurrCat 主进程：主窗口 + Python 后端 sidecar + 多 Tab WebContentsView 内置浏览器
 // 安全：contextIsolation=true，nodeIntegration=false，前端只能用 preload 暴露的 window.purrcat
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, WebContentsView, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, WebContentsView, session, shell, clipboard } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -454,22 +454,40 @@ async function pollBackendAndLoad(targetUrl) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     const backendDir = path.join(process.resourcesPath, 'backend');
     const errHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-      body{background:#1e1e2e;color:#cdd6f4;font-family:system-ui;padding:48px;line-height:1.7;margin:0}
-      h1{font-size:20px;color:#f38ba8} code{background:#313244;padding:2px 8px;border-radius:4px;font-size:13px}
+      body{background:#1e1e2e;color:#cdd6f4;font-family:system-ui;padding:40px 48px 36px;line-height:1.7;margin:0}
+      h1{font-size:20px;color:#f38ba8;margin:0 0 12px}
+      p{margin:8px 0}
+      code{background:#313244;padding:2px 8px;border-radius:4px;font-size:13px}
       .close{position:fixed;top:10px;right:10px;width:32px;height:32px;border:0;border-radius:8px;
         background:transparent;color:#cdd6f4;font-size:18px;line-height:1;cursor:pointer}
       .close:hover{background:#313244}
-      .quit{margin-top:12px;padding:8px 20px;border:1px solid #45475a;border-radius:8px;
+      .log-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:20px 0 8px}
+      .log-title{font-size:13px;color:#a6adc8;white-space:nowrap}
+      .log-path{font-size:11px;color:#6c7086;word-break:break-all;text-align:right}
+      pre#log{margin:0;padding:14px 16px;max-height:300px;overflow:auto;background:#181825;
+        border:1px solid #313244;border-radius:8px;color:#bac2de;font-size:12px;line-height:1.55;
+        font-family:Consolas,"Cascadia Mono","Microsoft YaHei",monospace;white-space:pre-wrap;word-break:break-all}
+      .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+      button.action{padding:8px 20px;border:1px solid #45475a;border-radius:8px;
         background:transparent;color:#cdd6f4;font-size:13px;cursor:pointer}
-      .quit:hover{background:#313244}
+      button.action:hover{background:#313244}
+      #copy{border-color:#89b4fa;color:#89b4fa}
+      #copy:hover{background:#89b4fa;color:#1e1e2e}
     </style></head><body>
       <button class="close" id="close" title="关闭">✕</button>
       <h1>后端服务启动失败</h1>
       <p>PurrCat 的 Python 后端（端口 ${apiPort}）在 60 秒内未就绪，界面无法加载。</p>
       <p>排查方法：打开命令行，运行</p>
       <p><code>${path.join(backendDir, process.platform === 'win32' ? 'main.exe' : 'main')} --api --headless --api-port ${apiPort}</code></p>
-      <p>查看输出的错误信息，并到 GitHub 提交 issue。</p>
-      <button class="quit" id="quit" type="button">退出应用</button>
+      <div class="log-head">
+        <span class="log-title">后端日志（最后 150 行）</span>
+        <span class="log-path" id="logPath"></span>
+      </div>
+      <pre id="log">正在读取后端日志…</pre>
+      <div class="actions">
+        <button class="action" id="copy" type="button">复制日志</button>
+        <button class="action" id="quit" type="button">退出应用</button>
+      </div>
       <script>
         const quit = () => {
           if (window.purrcat && window.purrcat.winClose) window.purrcat.winClose();
@@ -477,6 +495,27 @@ async function pollBackendAndLoad(targetUrl) {
         };
         document.getElementById('close').addEventListener('click', quit);
         document.getElementById('quit').addEventListener('click', quit);
+
+        const logBox = document.getElementById('log');
+        const copyBtn = document.getElementById('copy');
+        (async () => {
+          if (!window.purrcat || !window.purrcat.readBackendLog) {
+            logBox.textContent = '无法读取日志：preload 未就绪';
+            return;
+          }
+          const res = await window.purrcat.readBackendLog(150);
+          document.getElementById('logPath').textContent = res.path || '';
+          logBox.textContent = res.ok
+            ? (res.content || '(日志为空)')
+            : ('读取日志失败: ' + res.error);
+          logBox.scrollTop = logBox.scrollHeight;
+        })();
+        copyBtn.addEventListener('click', async () => {
+          if (!window.purrcat || !window.purrcat.copyText) return;
+          await window.purrcat.copyText(logBox.textContent || '');
+          copyBtn.textContent = '已复制';
+          setTimeout(() => { copyBtn.textContent = '复制日志'; }, 1500);
+        });
       </script>
     </body></html>`;
     mainWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(errHtml));
@@ -1386,6 +1425,24 @@ ipcMain.handle('win:toggle-maximize', (e) => {
   if (w.isMaximized()) w.unmaximize(); else w.maximize();
 });
 ipcMain.handle('win:close', (e) => { BrowserWindow.fromWebContents(e.sender)?.close(); });
+
+// 启动失败页读取后端日志尾部：只读回环用户的日志文件，不暴露任意路径
+ipcMain.handle('backend:read-log', async (_e, lines) => {
+  const logPath = path.join(os.homedir(), '.purrcat', 'logs', 'backend.log');
+  const limit = Math.min(Math.max(Number(lines) || 120, 10), 300);
+  try {
+    const text = await fs.promises.readFile(logPath, 'utf8');
+    const rows = text.split(/\r?\n/);
+    return { ok: true, path: logPath, content: rows.slice(-limit).join('\n') };
+  } catch (error) {
+    return { ok: false, path: logPath, error: error.message };
+  }
+});
+
+ipcMain.handle('clipboard:write', (_e, text) => {
+  clipboard.writeText(String(text == null ? '' : text));
+  return true;
+});
 
 // ===== IPC: 应用重启（首次启动设置数据盘后自动重启生效）=====
 ipcMain.handle('app:restart', () => {

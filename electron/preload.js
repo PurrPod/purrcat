@@ -31,6 +31,9 @@ contextBridge.exposeInMainWorld('purrcat', {
   winClose: () => ipcRenderer.invoke('win:close'),
   // 重启应用（首次启动设置数据盘后调用，让 data_root 生效）
   restartApp: () => ipcRenderer.invoke('app:restart'),
+  // 读取后端日志尾部（启动失败页展示 / 复制用）
+  readBackendLog: (lines) => ipcRenderer.invoke('backend:read-log', lines),
+  copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
 
   // ===== 内置浏览器（多 Tab WebContentsView）=====
   // 新建一个浏览器 Tab，加载 url，返回 tabId
