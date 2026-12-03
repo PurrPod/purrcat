@@ -150,7 +150,9 @@ def ensure_sandbox_image() -> None:
 
     def _do_pull():
         try:
-            print("[Info][Sandbox] Sandbox image not found; pulling from multiple sources in background ...")
+            print(
+                "[Info][Sandbox] Sandbox image not found; pulling from multiple sources in background ..."
+            )
             print("    First download may take a few minutes depending on network.")
             ok = pull_sandbox_image(docker)
             if ok:

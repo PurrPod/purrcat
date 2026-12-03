@@ -128,7 +128,9 @@ class ProjectStore:
 
         git = shutil.which("git")
         if not git:
-            print("[Warn][Project] git not found; created project docs dir without git repo")
+            print(
+                "[Warn][Project] git not found; created project docs dir without git repo"
+            )
             return
         try:
             subprocess.run(

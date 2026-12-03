@@ -150,7 +150,9 @@ class SensorManager:
     def _listen_to_stderr(self, name: str, process: subprocess.Popen):
         for line in iter(process.stderr.readline, ""):
             if line:
-                print(f"[Warn][Sensor] {name} log/error: {line.strip()}", file=sys.stderr)
+                print(
+                    f"[Warn][Sensor] {name} log/error: {line.strip()}", file=sys.stderr
+                )
 
     def _watchdog_loop(self):
         import time
@@ -211,7 +213,9 @@ class SensorManager:
         if old is not None:
             self._kill_process_tree(old)
         if not os.path.exists(script_path):
-            print(f"[Error][Sensor] Failed to restart {name}: local script not found at {script_path}")
+            print(
+                f"[Error][Sensor] Failed to restart {name}: local script not found at {script_path}"
+            )
             return False
         self._start_sensor(name, script_path, config)
         return name in self.processes

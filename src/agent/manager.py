@@ -217,7 +217,9 @@ class AgentManager:
         if not self._agent:
             self.init_agent()
 
-        self._wait_until_idle("[Info][Agent] Waiting for agent to finish the current reply...")
+        self._wait_until_idle(
+            "[Info][Agent] Waiting for agent to finish the current reply..."
+        )
 
         self._notify_save()
 
@@ -363,7 +365,9 @@ class AgentManager:
         )
 
         self._agent.model.bind_task(new_id, "AgentMain")
-        print(f"[Info][Session] Created and checked out new branch: {new_id} ({branch_alias})")
+        print(
+            f"[Info][Session] Created and checked out new branch: {new_id} ({branch_alias})"
+        )
         return new_id
 
     def delete_session(self, session_id: str):

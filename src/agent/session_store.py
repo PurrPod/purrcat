@@ -129,7 +129,9 @@ class SessionStore:
                 cls.delete_session(session_id)
                 removed.append(session_id)
             except Exception as e:
-                print(f"[Warn][Session] Failed to recycle empty draft {session_id}: {e}")
+                print(
+                    f"[Warn][Session] Failed to recycle empty draft {session_id}: {e}"
+                )
         return removed
 
     @classmethod
@@ -235,7 +237,9 @@ class SessionStore:
             try:
                 cls.delete_session(session_id)
             except Exception as e:
-                print(f"[Warn][Session] Failed to clean stale draft session {session_id}: {e}")
+                print(
+                    f"[Warn][Session] Failed to clean stale draft session {session_id}: {e}"
+                )
 
     @classmethod
     def get_session_window_token(cls, session_id):
@@ -284,7 +288,9 @@ class SessionStore:
         try:
             return read_json(path)
         except Exception as e:
-            print(f"[Error][Session] Failed to read session {session_id} branch {branch_id}: {e}")
+            print(
+                f"[Error][Session] Failed to read session {session_id} branch {branch_id}: {e}"
+            )
             return []
 
     @staticmethod

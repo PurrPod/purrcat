@@ -284,12 +284,16 @@ def _destroy_sandbox_container():
         if container.status == "running":
             container.stop(timeout=2)
         container.remove(force=True)
-        print("[Info][Config] Old sandbox container (agent_computer) removed; recreated after restart")
+        print(
+            "[Info][Config] Old sandbox container (agent_computer) removed; recreated after restart"
+        )
     except NotFound:
         pass  # 本来就没有容器
     except Exception as e:
         # docker 未装/引擎未启动：忽略，重启后 get_docker_manager 会按新 AGENT_VM_DIR 创建
-        print(f"[Warn][Config] Failed to remove old sandbox container (ignored, recreated after restart): {e}")
+        print(
+            f"[Warn][Config] Failed to remove old sandbox container (ignored, recreated after restart): {e}"
+        )
 
 
 # ── 部署与磁盘维护 ──

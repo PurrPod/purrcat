@@ -297,7 +297,9 @@ def migrate_configs(
                     try:
                         os.replace(spec.path, f"{spec.path}.corrupt-{int(time.time())}")
                     except OSError as e:
-                        print(f"[Warn][Config] Failed to archive corrupt file {spec.path}: {e}")
+                        print(
+                            f"[Warn][Config] Failed to archive corrupt file {spec.path}: {e}"
+                        )
                 new = dict(spec.template())
                 new[CONFIG_VERSION_KEY] = LATEST_VERSION
                 _write(spec.path, new)

@@ -212,7 +212,9 @@ class Agent:
         return self._interaction_id
 
     def force_interrupt(self):
-        print("[Info][Lock] Force interrupt: incrementing interaction ID and signaling tool interrupt")
+        print(
+            "[Info][Lock] Force interrupt: incrementing interaction ID and signaling tool interrupt"
+        )
         self._increment_interaction_id()
         self._tool_interrupt_event.set()  # 掐断正在执行的工具（子进程会被物理 terminate）
         # 🌟 不直接写 idle：旧交互（模型调用/工具）还在 unwind，提前报 idle 会让

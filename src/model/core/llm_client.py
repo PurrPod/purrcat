@@ -56,7 +56,9 @@ class LLMClient:
             except (RateLimitError, APIError) as e:
                 if is_retryable_error(e):
                     if attempt == MAX_RETRIES - 1:
-                        log(f"[Error][Model] Task {task_id} hit max retries after rate limit/network errors")
+                        log(
+                            f"[Error][Model] Task {task_id} hit max retries after rate limit/network errors"
+                        )
                         raise Exception(f"RetryLimitExceeded: {e}")
                     sleep_time = backoff_seconds(attempt)
                     log(
@@ -66,7 +68,9 @@ class LLMClient:
                     # 可打断退避：等待期间收到用户打断信号立即放弃重试
                     if cancel_event is not None:
                         if cancel_event.wait(sleep_time):
-                            log(f"[Warn][Model] Task {task_id} cancelled during backoff")
+                            log(
+                                f"[Warn][Model] Task {task_id} cancelled during backoff"
+                            )
                             raise InterruptedError(
                                 f"cancelled: task {task_id} interrupted by user"
                             )
@@ -74,8 +78,12 @@ class LLMClient:
                         time.sleep(sleep_time)
                 else:
                     # 对于明确的参数错误 (400) 或权限错误 (401/403)，不应重试，直接抛出
-                    log(f"[Error][Model] Unrecoverable API error:\n{traceback.format_exc()}")
+                    log(
+                        f"[Error][Model] Unrecoverable API error:\n{traceback.format_exc()}"
+                    )
                     raise e
             except Exception as e:
-                log(f"[Error][Model] System or network error:\n{traceback.format_exc()}")
+                log(
+                    f"[Error][Model] System or network error:\n{traceback.format_exc()}"
+                )
                 raise e

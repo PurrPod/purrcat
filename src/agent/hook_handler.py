@@ -156,7 +156,9 @@ class HookHandler:
             if old not in self.hooks:
                 continue
             legacy = self.hooks.pop(old)
-            print(f"[Warn][Paradigm] Stage {old} renamed to {new}; update the paradigm file.")
+            print(
+                f"[Warn][Paradigm] Stage {old} renamed to {new}; update the paradigm file."
+            )
             if not isinstance(legacy, list):
                 legacy = [legacy]
             self.hooks.setdefault(new, [])

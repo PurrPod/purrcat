@@ -192,7 +192,9 @@ class SubAgentRunner:
                 self._build_system_prompt(),
                 summary_text,
             )
-            print("[Info][SubAgent] Sub-branch memory summary and safe truncation complete.")
+            print(
+                "[Info][SubAgent] Sub-branch memory summary and safe truncation complete."
+            )
             self.window_token = 0
             self._save_history()
 

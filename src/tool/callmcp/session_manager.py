@@ -237,7 +237,9 @@ class MCPSessionManager:
                     except Exception:
                         pass
 
-            print(f"[Info][MCP] Starting {server_name} and opening persistent connection...")
+            print(
+                f"[Info][MCP] Starting {server_name} and opening persistent connection..."
+            )
             ready_event = asyncio.Event()
 
             task = asyncio.create_task(

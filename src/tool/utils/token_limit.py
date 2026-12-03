@@ -20,7 +20,9 @@ def _get_encoder():
 
             _ENCODER = tiktoken.get_encoding("cl100k_base")
         except Exception as e:
-            print(f"[Warn][TokenLimit] tiktoken unavailable, falling back to heuristic estimate: {e}")
+            print(
+                f"[Warn][TokenLimit] tiktoken unavailable, falling back to heuristic estimate: {e}"
+            )
     return _ENCODER
 
 

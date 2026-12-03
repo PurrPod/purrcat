@@ -20,7 +20,9 @@ import sys
 try:
     import yaml
 except ImportError:  # 沙盒裸 python 环境下给出可读提示
-    print("[Error] Missing dependency pyyaml; run this script with `uv run evals/validate.py`")
+    print(
+        "[Error] Missing dependency pyyaml; run this script with `uv run evals/validate.py`"
+    )
     sys.exit(2)
 
 

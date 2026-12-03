@@ -105,7 +105,9 @@ def run_epoch(
     )
 
     if agent._get_current_interaction_id() != interaction_id:
-        print("[Warn][Session] Interaction ID expired after response; discarding response")
+        print(
+            "[Warn][Session] Interaction ID expired after response; discarding response"
+        )
         return "break"
 
     if usage is not None:
@@ -139,5 +141,7 @@ def run_epoch(
         return "break"
 
     # 🌟 打回后静默重试：不再注入“已自动打回”提示，避免污染上下文
-    print(f"[Debug][Epoch] Epoch {loop_epoch} conditions not met; retrying model iteration.")
+    print(
+        f"[Debug][Epoch] Epoch {loop_epoch} conditions not met; retrying model iteration."
+    )
     return "retry"

@@ -111,5 +111,7 @@ def mark_index_model(vector_engine) -> list:
             collection.modify(metadata=metadata)
             marked.append(collection.name)
         except Exception as error:
-            print(f"[Warn][Memory] Failed to write model marker ({collection.name}): {error}")
+            print(
+                f"[Warn][Memory] Failed to write model marker ({collection.name}): {error}"
+            )
     return marked

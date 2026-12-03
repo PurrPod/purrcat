@@ -173,7 +173,9 @@ def install_embedding_model(endpoint: str | None = None, log=print) -> dict:
         try:
             _download_model(endpoint, log, target_dir=staging)
             if not is_model_dir_complete(staging):
-                raise RuntimeError("Download finished but model directory is incomplete")
+                raise RuntimeError(
+                    "Download finished but model directory is incomplete"
+                )
             # 先释放进程内编码器，Windows 上否则可能因文件句柄无法改名
             reset_embedder_cache()
             if os.path.isdir(EMBEDDING_DIR):
@@ -232,7 +234,9 @@ def ensure_embedding_model() -> None:
 
     def _do_download():
         try:
-            print("[Info][Embedding] Downloading embedding model in background (int8, ~135MB) ...")
+            print(
+                "[Info][Embedding] Downloading embedding model in background (int8, ~135MB) ..."
+            )
             download_model()
             print("[Info][Embedding] Embedding model download complete")
             # 依赖检查可能已写入「嵌入模型未就绪」请求，下载完成后重新核对并清除

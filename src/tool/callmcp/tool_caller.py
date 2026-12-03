@@ -135,7 +135,9 @@ async def _invoke_tool_async(
     except RuntimeError as re:
         raise re
     except Exception as e:
-        print(f"[Error][MCP] Process crashed or connection lost: {e}; clearing cache pool")
+        print(
+            f"[Error][MCP] Process crashed or connection lost: {e}; clearing cache pool"
+        )
         await mcp_manager._close_session(server_name)
         raise ServerConnectionError(server_name, str(e))
 

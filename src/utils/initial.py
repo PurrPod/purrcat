@@ -162,7 +162,9 @@ def ensure_initialized():
             )
         for item in report["files"]:
             if item.get("error"):
-                print(f"[Warn][Init] Config migration failed {item['path']}: {item['error']}")
+                print(
+                    f"[Warn][Init] Config migration failed {item['path']}: {item['error']}"
+                )
     except Exception as e:
         print(f"[Warn][Init] Config structure check failed: {e}")
 
@@ -181,5 +183,7 @@ def ensure_initialized():
     ensure_builtin_worker_paradigm()
 
     if first_run:
-        print(f"[Info][Init] Edit {MODEL_CONFIG_PATH} to set your Agent model and API key")
+        print(
+            f"[Info][Init] Edit {MODEL_CONFIG_PATH} to set your Agent model and API key"
+        )
         print("")

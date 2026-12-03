@@ -205,7 +205,9 @@ def search_events(
                     query, top_k=CANDIDATE_LIMIT, query_embedding=query_embedding
                 )
         except Exception as exc:
-            print(f"[Warn][Memory] Event vector search failed, falling back to FTS: {exc}")
+            print(
+                f"[Warn][Memory] Event vector search failed, falling back to FTS: {exc}"
+            )
             vector_results = []
 
     if mode == "semantic":

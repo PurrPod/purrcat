@@ -121,7 +121,9 @@ def snapshot_message(message: dict, session_id: str) -> dict:
         try:
             path = store_image(session_id, raw, ext)
         except Exception as e:
-            print(f"[Warn][Attachment] Failed to persist image copy; keeping original base64: {e}")
+            print(
+                f"[Warn][Attachment] Failed to persist image copy; keeping original base64: {e}"
+            )
             parts.append(part)
             continue
         parts.append(_text_part(f"[图片 {os.path.basename(path)}]", path))

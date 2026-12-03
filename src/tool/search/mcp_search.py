@@ -62,7 +62,9 @@ class MCPSearcher:
         with self._lock:
             if not self.corpus:
                 return
-            print(f"[Debug][MCP] Building vector matrix for {len(self.tools)} MCP tools...")
+            print(
+                f"[Debug][MCP] Building vector matrix for {len(self.tools)} MCP tools..."
+            )
             self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
                 self.embedding_searcher, self.corpus
             )
