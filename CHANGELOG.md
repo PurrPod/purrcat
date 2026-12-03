@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0]
+
+A release centered on GenUI and the agent runtime: interactive charts with hover tooltips and wheel zoom, inline widgets, a reorganized skill manual, plus unified worker dispatch, skill/MCP injection modes, compaction archives and documented API fields.
+
+**English**
 
 ### Added
 
@@ -132,6 +136,138 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Command node**: the `command` graph node was removed because its cross-platform behavior was unreliable; use an `agent_loop` node to run commands instead.
 - **Cron tool**: the cron tool, its config/API, the system-clock sensor and the task-page trigger were removed; use the Note timeline for alarms.
+
+---
+
+**中文**
+
+本次版本聚焦 GenUI 与 Agent 运行时：交互式图表（悬浮提示、滚轮缩放）、内联小组件、重新组织的技能手册，以及统一 worker 调度、Skill/MCP 注入模式、压缩归档与 API 字段文档。
+
+### 新增
+
+- **API 字段语义**：`src/server/api` 中每个请求体字段都带上 `Field(description=...)`，`GET /openapi.json` 与生成文档会解释每个参数；新增 L3 契约测试，请求字段缺少描述时直接失败。
+- **统一执行器调度**：`Task` 按 `executor` + `worker_kind` 分发——graph（`worker-team`，多 Agent）或 `enable: worker` 的 agentloop（`worker`，单 Agent）；agentloop 在内存中合成为固定的单节点 graph（不写入 `GRAPHS_DIR`），并通过 `Task(action="list_workers")` 与 `GET /api/workers` 和 graph 一起列出。
+- **Worker agentloop**：AgentLoop YAML 支持 `enable`（`main` / `worker`，单个或列表，默认 `main`）与 `model`；只有 `main` 循环出现在聊天范式列表，worker 循环可从 `meta.json` 的 graph 快照恢复，不依赖 graph 文件。
+- **`default_worker` agentloop**：内置 `default` graph 替换为 `enable: worker` 的 `default_worker`，保留 spec 可选工作流；省略 `executor` 时分发到它。
+- **视觉验收 worker**：内置 `visual_worker`（启动时写入 `~/.purrcat/paradigms/`）通过 `mcp_info` hook 加载 chrome-devtools 工具名，然后在桌面 / 600px / 375px 宽度下检查真实页面，报告布局、溢出、控制台与交互问题。
+- **Hook skill/MCP 注入模式**：`skill_info` 与新增的 `mcp_info` 支持 `type: info`（技能描述 / MCP 工具名）或 `type: full`（完整 `SKILL.md` / 工具描述与参数 schema）；省略 `type` 时保持原有的仅描述行为。
+- **压缩历史归档**：每次记忆压缩都会把完整窗口移入 `<session>/archives/`，历史 API 会拼接归档、`context.compacted` 标记与当前窗口，使聊天仍显示压缩前的消息，而模型只看到压缩后的窗口。
+- **上下文预算别名**：`@BUDGET` 展开为当前上下文用量（如 `38% of 500k`），默认范式每 10 轮注入一次。
+- **Memo 上下文动作**：`Memo(action="compact")` 进入现有摘要循环，重建系统提示并只保留交接摘要；`Memo(action="get_budget")` 返回 `@BUDGET` 文本。
+- **项目文档仓库**：创建项目时会初始化 `agent_vm/project_memory/<id>/`，包含 `README.md`、`docs/` 与 `notes/`，并作为 git 仓库完成首次提交；该项目中的新会话会收到仓库路径以及 `git log` / `git diff` 交接指引。
+- **任务耗时 API**：`GET /api/tasks/{id}/elapsed` 返回任务墙钟时间（运行中实时，结束后累计），检查点目录名会清理 Windows 保留字符。
+- **任务分发来源**：每个后台任务在 `meta.json` 记录分发者（`user` / `ui:<plugin_id>` / `agent` / `sensor` / `evolve` / `system`），`GET /api/tasks` 以 `source` 返回；UI 插件向 `POST /api/tasks/run` 传 `plugin_id`。
+- **内置技能**：`purrcat-genui` 位于 `src/utils/builtin_skills/`，启动时若 `~/.purrcat/skills/` 缺失则复制过去，已有用户副本不受影响。
+- **GenUI 图表与视图升级**：`Chart` 柱体在数据帧之间弹簧过渡，折线/面积图随 `RangeSlider` 选区缩放；新增 `ComboChart`（双轴柱状 + 折线）与 `CandleChart`（OHLC 蜡烛 + 均线）；新增 `RangeSlider`（双手柄刷选、实时写回状态）、`Tabs` 与 `Stat`；`SegmentedControl` 支持滑动胶囊与 `plain` 变体。
+- **`StatCard` 指标卡**：新 GenUI 组件把单个 `Stat` 包进固定 `md` 字号的描边卡片，让一排 KPI 有可见卡片面且字号统一；技能推荐独立指标使用 `Grid([StatCard(...)], n)`。
+- **内联 GenUI 小组件**：助手消息支持 `genui-inline` / `openui-inline` 围栏块，并就地挂载到正文流中，小组件可以零散分布在回复里，无需 `.genui` 文件或独立卡片；`Carousel` 子项宽度支持 CSS 长度并按容器夹紧。
+- **GenUI 生成指引**：内置技能要求 Agent 直接发送 DSL，不做浏览器/预览验证；大视图优先 `.genui` 文件，`genui-inline` 只用于小流内小组件；2–4 个 `Stat` 用柔和 `Card` 包裹；对 Agent 隐藏 Markdown 等价组件（`Title`/`Text`/`Table`/`List`/…）文档，让 GenUI 只用于图表、指标、输入、地图与交互。这些组件的渲染能力保留，以兼容外部 OpenUI。
+- **GenUI 水平排版指引**：技能文档把 `Grid` 作为 2–4 个等宽项目/卡片的默认选择（`minWidth` 自动折行），说明 `Row`/`Col` 的第二个参数是间距而非列数，并补充并排卡片示例。
+- **UI 插件指南**：`KernelUpgrade` 在 `create` / `upgrade` 时把编写指南复制到生成插件的 `guide/`；`SKILL.md` 按模块索引参考（会话 / 配置 / 文件 / 容器 / 插件 / 浏览器 / 事件），Agent 只读所需部分，旧的内联指南生成器已移除。
+- **Sensor / MCP 编写指南**：`KernelUpgrade` 为 `sensor` 与 `mcp` 的 create/upgrade 提供渐进披露技能到沙盒 `guide/`（`SKILL.md` + 分主题 `references/`，MCP 另有 `templates/`）；内联 `GUIDE.md` 生成器移除，MCP `evaluation.py` / `evals.json` 从模板读取。
+- **AgentLoop / Graph 编写指南**：`KernelUpgrade` 为 `agentloop` 与 `graph` 的 create/upgrade 提供同样的渐进披露技能到沙盒 `guide/`；内联 `GUIDE.md` 生成器移除，校验器仍以 `evals/validate.py` 复制。
+- **聊天来源**：`chat.send` / `chat.sendBatch` 现在带上宿主派生的 `source: "ui:<plugin_id>"`；事件仍保持 `type: "user"`，输入 hook 照常执行；历史视图显示 `ui:<plugin_id>` 标签（任务分发已使用相同前缀）。Sensor 提示现在携带 `source: "sensor:<name>"`，同时保留给 Agent 的 `[name]` 文本前缀。
+- **应用通知对话框**：任意 UI 插件可通过 `dialog.message`（`title` / `description` / `options`）弹出宿主级模态框，返回所选选项 id，并在打开期间广播 `host.nativeCover`。
+- **默认范式重置**：`POST /api/paradigms/reset` 恢复随包默认的 `default.yaml`；Agent Loop 页面只在默认文件上显示“恢复默认”按钮。
+- **Hook 搜索路由**：`search` 动作支持 `limit`（每条路由 1–15）、`min_score`（置信度阈值，默认 0.30）与 `route: all`，并行搜索 `local` 与 `memory` 并注入合并结果。
+- **搜索置信度过滤**：`skill` / `mcp` / `local` 结果低于 `min_score`（默认 0.30）会被 `Search` 工具与 hook 丢弃；`memory` 路由用同一阈值过滤事件融合分、经验相似度与 graph 置信度；`web` 结果没有相似度分数，保持原样。
+- **记忆分数显示**：融合事件命中现在在时间戳旁显示归一化相关度（`[0.98] …`），与经验区一致。
+- **内置 skill_eval graph**：`skill_eval` 现在随 `default` 一起放在 `src/harness/graph_templates/`，启动时逐字节同步；两个内置 graph 均被工厂、画布保存与市场卸载拒绝，画布标记为只读。其 worker/judge persona 现在走 `on_build_system_prompt`，废弃的 `role` 卡片接线已移除。
+- **向量索引重建**：集合会记录 `embedding_model`；`scripts/reindex_memory.py`、`POST /api/config/memory/reindex` 与记忆设置按钮会重建全部向量，11.18 时期的过期向量会在健康检查中标记，直到重建完成。
+- **启动嵌入检查**：后端仅在模型目录缺失或为空时自动下载；旧模型保持不动并报告为“过期”，不再静默替换。
+- **嵌入模型更新**：记忆设置页可更新过期模型；更新先下载到暂存目录、原子替换，再在后台任务重建全部向量，按钮在刷新后仍保持禁用；中断的运行会被报告并可重试。
+- **事件召回拒绝**：事件检索在 top-1 余弦低于 0.80（按 e5 校准）时拒绝整个查询，而不是逐个候选过滤，从而保留匹配查询的次级命中与 BM25 结果。
+- **便携安装器**：安装程序从内置 `payload.7z` 安装预构建桌面版，注册 `purrcat` 命令、快捷方式与“应用和功能”项，然后引导下载嵌入模型、配置 LLM 并检查运行时依赖。
+- **部署 CLI**：`main.py --check-deps` / `--deploy <item>` 复用安装器的部署探针与安装器，输出 `@@{json}` 行协议并流式打印日志。
+- **卸载器**：`PurrCat.exe --uninstall` 删除快捷方式、`purrcat` 命令、注册表项与安装目录，可选删除嵌入模型与 `~/.purrcat`。
+- **安装器构建流水线**：`npm run dist:installer` 重建后端、桌面版、payload 归档与便携安装 exe，并断言 `ui/web-minimal` 与十个内置插件存在。
+- **文件管理面板**：内置文件面板带 VS Code 风格活动栏，可在彩色网格“文件管理”与可折叠目录树之间切换，支持懒加载分块渲染、标签式独立预览/编辑（文本、代码、Markdown、HTML 可保存）以及拖拽到聊天生成文件引用；目录树默认空，提供“打开文件夹”；聊天中的本地文件链接只打开预览，不影响目录树。
+- **Office 预览**：`GET /api/filesystem/office-pdf` 使用本机 LibreOffice，或在 Windows 上通过 COM 调用已安装的 Word/Excel/PowerPoint（并不随包附带）把 `doc/docx/xls/xlsx/ppt/pptx` 转成 PDF 交给 Chromium 查看器；找不到引擎时面板回退到 MarkItDown Markdown。
+- **输入框草稿**：聊天输入会把未发送文本镜像到 `localStorage`，刷新页面或切换会话后草稿仍在；仅在发送成功后清空。
+
+### 变更
+
+- **插件管理离线 / 删除**：移除内置「插件市场」面板；正式库删除现在发送正确的 `{name}` 载荷，`default` graph 不再被视为内置。
+- **合并热重载**：Skill 合并后立即重建内存索引与向量；所有类型的合并响应都会说明无需重启后端（AgentLoop 对新会话生效，UI 插件需刷新页面）。
+- **默认 Agent 循环**：系统提示改为注入 `@MEMO5`（最近 5 条短期 memo 加最近 5 条长期事件），而不再只有 5 条短期记录；`on_loop_start` 携带任务启动提示；Memo 检查提示要求及时清理项目记忆；重试时不再注入自动“未满足结束循环条件，已自动打回”消息。
+- **Memo 列表追加**：`Memo.add(type="short_term", content=[...])` 现在把整个列表存入一条 memo.json 记录，`@MEMO` 会把列表项摊平成项目符号行。
+- **Memo 事件缓存**：`Memo.add(type="event")` 现在同时把事件追加到 30 条容量的 `memo.json` 缓存（主循环与 DAG 一致），`@MEMO` 直接注入缓存事件，仅在缓存为空时回退到事件库。
+- **默认 Agent 循环去重**：从 `on_input_received` 移除重复的“任务开始前应当检索记忆…”提示，只在 `on_loop_start` 保留一次。
+- **默认范式锁定**：`default.yaml` 由系统维护——启动时若与 `src/agent/system_rules/default.yaml` 不一致则覆盖，保存 API 与 Agent Loop 编辑器拒绝修改，进化工厂拒绝为 `default` 执行创建/升级/合并。
+- **固定 AgentLoop**：聊天 AgentLoop 菜单悬浮显示图钉；固定某个循环后写入 `~/.purrcat/paradigms/.pinned`，新会话优先使用它而非默认范式。
+- **Bash Docker 错误**：未安装/未启动 Docker 时提示“检测到Docker沙盒没启动，请提醒用户安装或启动桌面版Docker”；缺少镜像/容器时提示“检测到镜像/沙盒容器不存在，请提醒用户部署沙盒”。
+- **MCP 测试阶段**：MCP 测试现在严格串行执行 l0 配置/结构 → l1 工具注册与执行 → l2 意图检索，每轮写入 `l0.json` / `l1.json` / `l2.json`；MCP 详情页像 skill 一样在三个阶段的报告间切换。
+- **报告布局**：阶段切换器靠右，报告元信息单元格保留左内边距，通过/失败徽章保持自身宽度并右对齐，不再横跨整行。
+- **插件管理**：内置进化面板更名为「插件管理」，名称显示在侧栏顶部，并新增刷新按钮重新读取沙盒与当前正式列表。
+- **MCP 指南与触发严重级别**：MCP `SKILL.md` 只保留工具开发内容，把交互卡片移到可选的 `references/mcp-apps.md`；MCP 盲测把误触发的负向触发标为 `warn` 而非 `fail`，只有漏掉正向触发才是错误。
+- **MCP 合并描述**：沙盒 `mcp_config.json` 现在带 `description` 字段；合并时保留到全局配置，设置卡片会显示它，且不参与进程指纹。
+- **MCP SDK v2 升级**：MCP 工厂现在以 Python 3.11+、`mcp[cli]>=2` 和协议级 `Client(mcp)` 自测生成 `MCPServer`（MCP Python SDK v2 / 协议 2026-07-28），不再使用 `_tool_manager`；指南记录无状态请求、`server/discover`、`ToolError`、结构化输出、工具命名与 v1→v2 迁移路径，沙盒镜像升级到 Python 3.11。
+- **Skill 串行测试流水线**：skill 测试现在严格串行执行 l0 `SKILL.md` 检查 → l1 触发测试 → l3 skill-eval，并在首次失败时停止；迭代位于 `evals/iterations/iteration-N/`，包含 `l0.json` / `l1.json` / `l3.json` 而非 HTML 报告，并随 skill 合并；构建目标从 `GOAL.md` 移到 `evals/trace_to_skill.json`。
+- **skill_eval 三 Agent graph**：l3 现在会预检查 Docker；runner 把执行器轨迹提取到 `iteration-N/trace.md`，并把原始快照复制为 `executor_memory.jsonl`；技能内容评审写 `skill_review.json`，裁判把 `judge_result.json` 写入同一迭代；`iteration` 是 graph 输入，用于拼接提示与路径；`evals[].remark` 提示会透传；每个 Agent 退出前都通过 `file_operation` 验证交付物。
+- **进化技能详情**：进行中的技能页现在列出带通过/失败图标的测试记录卡，从加号按钮经确认弹窗启动新测试，并显示 l0/l1/l3 分段报告标签，把后端阶段 JSON 渲染为瑞士风格 HTML 报告；技能的沙盒揭示按钮已移除。
+- **l3 实时节点视图**：盲测运行时，l3 标签显示三个 Agent 节点及 RUN/DONE/ERR/KILL 徽章并实时轮询；点击节点会打开该任务的背景任务面板。报告布局现在适配窄框架。
+- **按节点任务统计**：任务现在按节点记录 token、墙钟时间与运行次数（`node_stats`，持久化到 `state.json`）；skill-eval 用例只报告执行器节点的用量，而非整个 graph。
+- **l1 触发门禁**：l1 现在只在正向触发用例未被唤醒时失败；负向用例误触发记为 `warn`（报告中可见），不再阻塞 l3。
+- **默认范式输入 hook**：每次用户输入强制 `search(route="memory")` 改为一段简短提示，要求模型先检查过往经验与本地工具；系统提示现在注入 `purrcat-genui` 技能名称与描述，以及 chrome-devtools MCP 工具名。
+- **AgentLoop 校验**：当 `enable` 包含 `main`（或省略）时，`@TASKSPACE` 现在是错误；检查动作始终按 `failed_prompt` 校验。
+- **Hook 成功提示**：`file_operation` 仅在失败时注入 `failed_prompt`，不再接受成功提示；`keyword_check` 与 `tool_use_check` 仍支持 `successed_prompt`，`command_run` 不注入任何提示。
+- **简化检查语义**：移除 `expect` 字段——检查始终期望成功并使用 `failed_prompt`；`on_tools_executed` 上的 `tool_use_check` 是例外，只注入使用提示。
+- **检查 `max_count`**：只有 `on_loop_end` 上的检查动作接受 `max_count`（默认 1）；同一轮达到该失败次数后检查不再阻塞，校验器在其他阶段出现 `max_count` 时告警。
+- **按阶段区分工具使用检查**：`tool_use_check` 现在按阶段接受不同参数——`on_tools_executed` 只注入 `successed_prompt`（使用提示），未匹配时静默通过；`on_loop_end` 只接受 `failed_prompt` 与 `max_count`；编辑器隐藏不适用的字段，校验器在设置时告警。
+- **通过终端执行命令**：`command_run` 现在把 `command` + `args` 写入共享的持久终端会话，而不是自行 `subprocess`；不再捕获输出或注入成功/失败提示，编辑器中移除 `return_log` / `failed_prompt` / `successed_prompt` / `max_count`，校验器会告警。
+- **文件管理终端**：文件管理插件带一个 xterm.js 终端标签，连接到后端持久 PTY 会话（`/api/terminal/ws?session=main`），回放历史并在断线后重连；Agent 的 `command_run` 与手动输入共享同一个 shell。
+- **工具使用反馈**：当 `tool_use_check` 匹配且未设置 `successed_prompt` 时，现在会注入 `已检测到工具调用：<name>`（并提及匹配的参数条件），`on_tools_executed` 检查不再静默通过。
+- **AgentLoop 阶段重命名**：`on_tool_calling` 重命名为 `on_tools_executed`，文档说明为“本批工具执行之后”；旧名在运行时仍被接受（合并到新阶段），校验器会告警。
+- **AgentLoop 时序选项**：hook 的 `delay` 与 `interval` 现在互斥——`delay` 在指定轮数后执行一次，`interval` 重复执行；同时设置是校验错误。
+- **AgentLoop 重试默认值**：`loop_end_max_retry` 默认改为 1，且必须 `>= 0`；负数会校验失败。
+- **AgentLoop 引用校验**：校验器现在识别运行时的 `@MEMO` / `@MEMO<n>` 与 `@BUDGET` 引用，不再标记为未知。
+- **AgentLoop 编辑器**：默认文件项现在在列表中直接提供“恢复默认”操作，特殊引用帮助覆盖所有运行时别名（含 `@MEMO` / `@MEMO<n>`、`@PLAN`、`@BUDGET`、`@TASKSPACE`）。
+- **默认 AgentLoop 文件名**：随包默认模板与 `~/.purrcat/paradigms/PARADIGM.yaml` 重命名为 `default.yaml`；旧文件原地迁移一次，旧 `paradigm` 会话绑定解析为 `default`，`POST /api/paradigms/reset` 恢复 `default.yaml`。
+- **压缩摘要持久化**：交接摘要只在新系统提示构建完成后写入全局 memo，避免 memo 注入与历史摘要重复；交接提示现在还要求逐字保留关键用户要求与原始会话目标。
+- **分支分发预算保护**：上下文用量超过 75% 时拒绝 `BrainStorm(action="create")`，提示 Agent 先执行 `Memo(action="compact")` 再分发分支。
+- **项目提示重建**：项目文档仓库块现在属于 `_build_system_prompt`，因此能在记忆压缩与任何提示重建后保留，而不再只在会话创建时追加。
+- **会话项目不可变**：会话保持创建时所属项目；跨项目拖拽、`session.moveToProject` 动作与 `PUT /api/sessions/{id}/project` 路由已移除。
+- **安装器流程**：源码模式安装（`install.ps1`、git/uv/npm）替换为 payload 解压；向导顺序为语言 → 安装/数据目录 → 安装 → 嵌入模型 → 模型配置 → 运行时检查 → 完成。
+- **单一范式模板**：默认 AgentLoop 模板现在只存在于 `src/agent/system_rules/default.yaml`，首次运行种子与读取回退共用它，移除重复字面量；多余的 `exist_check @RULES` 步骤已删除。
+- **受管默认 graph**：内置 `default` graph 在启动时逐字节比较，缺失或被修改时从 `src/harness/graph_templates/default/graph.json` 恢复；保存、删除或进化它都会被拒绝，画布显示只读徽章。
+- **事件排序**：混合事件检索现在保留加权 RRF 顺序（向量 0.5 / BM25 0.5，`k=10`），不再按余弦重排；均分与之前偏向量调参的通用 BEIR 分数相当，但对 Agent 记忆语料排序更好；返回分数仍是余弦，默认拒绝门使用最佳候选余弦。
+- **单一描述字段**：插件清单统一使用一个 `description`；移除 `description-zh` / `description-en` / `desc-zh` 及其上传校验要求。市场不再承诺自动安装依赖，但 `dependency` 仍可供宿主使用。
+
+### 移除
+
+- **纯透传 UI 动作**：从宿主动作总线移除 `chat.interrupt`、`projects.list`、`requests.list` 与 `ref.graphs`；插件现在直接调用 `POST /api/chat/interrupt`、`GET /api/projects`、`GET /api/requests` 与 `GET /api/graphs`。
+- **内置 `default` graph**：移除 `graph_templates/default` 及其种子；`BUILTIN_GRAPH_NAMES` 现在只包含 `skill_eval`，其模板种子/只读保护不变。
+- **项目 `MEMORY.md`**：移除项目记忆文件、旧 `PROJECT.md` 迁移与文件系统权限特例，改用按项目的 git 文档仓库。
+- **定时器服务**：移除 `src/timer/`、`/api/timer` 路由、启动生命周期 hook 与 `timer` 任务来源；后台任务不再支持定时分发。
+- **心跳**：移除 `src/agent/heartbeat.py`、`/api/tools/heartbeat` 端点、`heartbeat.json` 种子、`GOAL.md` 与聊天引用选择器中的自托管面板；note 插件现在在页面内自行安排提醒，面板关闭即停止。
+- **`@INFO` 引用**：移除 `@INFO` hook 别名、`~/.purrcat/core/info.json` 种子、`GET /api/config/info` 与子 Agent 技能/工作坊块——这是已退役用户信息功能的残留。
+- **AgentLoop 顶层 `path`**：从 AgentLoop YAML 移除 `path` 字段；工作区路径来自会话，存在该字段时校验器告警。
+- **`command_on` 动作**：移除 `command_on` hook 动作；`command_run`（带 `command` + `args`）是执行命令的唯一方式。
+- **MCP `structuredContent` 兜底卡片**：工具消息不再持久化或渲染 `mcp_data`；只有暴露 `ui://` 资源的工具才渲染 MCP App，原始 JSON/表格结果卡片已移除。
+- **旧经验库与认知图谱**：移除未使用的 `/api/memory/experiences`、`/api/memory/graph`、`/api/memory/markdown` 与 `/api/memory/graph/relation` 路由，以及 `ExperienceEngine` / `GraphEngine` / `EventEngine`、`RAGSearchTool`、记忆 worker、图谱可视化与 v2 迁移脚本；重建、清理、对账、健康与统计现在只处理 `memory.db` 事件及其向量。
+
+### 修复
+
+- **插件管理删除**：正式库删除请求现在直接发送 `{name}`，不再包在 `data` 里，避免所有 skill / MCP / sensor / graph 卸载校验失败。旧 `default` graph 不再被视为内置，因此会显示删除操作并可移除；只有随包 `skill_eval` graph 保持保护。
+- **GenUI 中文对象键**：DSL 词法器现在接受 CJK 标识符，`{名称: ...}` 无需引号即可解析；带引号的键仍然等价。
+- **GenUI 分段控件换行**：`SegmentedControl` 标签不再在胶囊内换行；窄容器横向滚动或整体换行，`Row` 可选择换行。
+- **GenUI 地图标记提示**：点击标记（圆点或标签）现在会选中它，并在图下详情卡中展示其 `description`，而不再只写回绑定变量；多余的 `N 个地点 · 已连线` 底注已移除。
+- **GenUI 徽章尺寸**：`Badge` 现在按文本自适应宽度（`fit-content`），不再在 `Col` 中拉伸成整行宽条，分类标签更紧凑并与周围文字对齐；`Flashcard` 内的徽章跟随其居中布局。
+- **GenUI 图表交互**：`Chart`、`ComboChart` 与 `CandleChart` 悬浮时显示参考线与数值提示卡；饼图/环形图扇区悬浮会高亮，并显示类别、数值与占比；鼠标滚轮缩放可视窗口，写回可选的 `$lo` / `$hi` 绑定，联动的 `RangeSlider` 双向跟随。
+- **GenUI 表格对齐**：数字单元格现在与表头共用左对齐线（使用等宽数字），不再漂到宽列最右侧。
+- **GenUI 彩带动效**：`Celebration` 彩带获得随机尺寸、形状、横向漂移、自旋与 3D 翻转，并沿近似重力的多段路径下落，替代原先统一的竖直下落。
+- **GenUI 技能参考**：`purrcat-genui` 将 `SKILL.md` 保留为短索引，把布局、输入、图表、绘图、函数与示例细节移到 `references/*.md`；Markdown 等价组件（Text / Title / List / Table / Code / Math）重新写入文档。
+- **MCP 沙盒列表**：插件管理现在同时识别 `mcp_config.json` 与旧版根级 `mcp_server_config.json`（或 `app.py` + `server.py` 组合），旧沙盒重新可见，而不再只显示最新一个。
+- **已删除 graph 的任务**：为不存在的 graph 创建的任务现在以 `error` 结束，而不是没有任何节点却静默完成；重置为 `- TODO` 的 Note 卡片会丢弃过期运行记录，从而可再次调度与分发。
+- **向量重建正确性**：重建脚本不再丢弃所有事件（`event_id` 映射为批次键），不再在不可重入锁上死锁，写入模型标记时也不再重发 Chroma 拒绝修改的 `hnsw:*` 索引设置。
+- **文件预览链接**：文件面板已打开时点击本地文件链接不再把预览清空——宿主在面板已可见时跳过重复的容器挂载链，改为向校验过的 frame 发送消息而不是可能过期的广播列表；若宿主在打开过程中重挂载，插件会通过 `sessionStorage` 恢复上次文件。
+- **文件浏览器外壳**：图标改为独立彩色字形，不再垫白色方块；浏览器一次只持有一个项目（打开另一个文件夹会关闭上一个根目录）；侧栏拖拽使用 pointer capture，光标离开 iframe 后不再卡住；切换到浏览器标签时会显式隐藏其原生视图，文件预览不再被遮挡。
+- **网页搜索结果**：Bing 对直连返回 CN“国内”索引，会把多实体查询塌缩为首个词的命中（`langgraph 和 crewai 区别` 只返回 LangGraph 页面）；同一查询经境外出口会返回国际索引与正常对比文章。工具现在先直连请求，当查询词覆盖率低于 0.5 时通过本地代理重试（`PURRCAT_SEARCH_PROXY` / `HTTPS_PROXY` / Windows 代理设置 / 常见本地端口）。`ck/a` 跳转链接会解码为真实 URL。
+
+### 移除
+
+- **Command 节点**：移除 `command` graph 节点，因为其跨平台行为不可靠；改用 `agent_loop` 节点执行命令。
+- **Cron 工具**：移除 cron 工具及其配置/API、系统时钟传感器与任务页触发器；闹钟改用 Note 时间线。
 
 ## [1.1.1]
 
