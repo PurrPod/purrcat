@@ -53,7 +53,7 @@ class AcpSensorBridge:
             dropped = get_registry().drop_by_client(self.name)
             if dropped:
                 print(
-                    f"♻️ [ACP Bridge] {self.name} 重新 initialize，清理 {dropped} 条 stale 会话"
+                    f"[Info][Sensor] {self.name} re-initialized, cleared {dropped} stale sessions"
                 )
 
         # stdio sensor 固定当前活跃会话（硬性行为，sensor 端零决策零配置）：
@@ -144,7 +144,7 @@ class AcpSensorBridge:
                 with open(host_path, "rb") as f:
                     content_b64 = base64.b64encode(f.read()).decode("ascii")
             except Exception as e:
-                print(f"❌ [ACP Bridge] 读文件失败 {host_path}: {e}")
+                print(f"[Error][Sensor] Failed to read file {host_path}: {e}")
                 continue
             mime, _ = mimetypes.guess_type(host_path)
             self._write(

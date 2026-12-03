@@ -61,7 +61,7 @@ class VectorEngine(metaclass=SingletonMeta):
                     from chromadb import PersistentClient
                     from chromadb.config import Settings
 
-                    print("⏳ [LazyLoad] 初始化 ChromaDB 引擎...")
+                    print("[Debug][Memory] Initializing ChromaDB engine...")
                     self._client = PersistentClient(
                         path=self.persist_directory,
                         settings=Settings(anonymized_telemetry=False),
@@ -82,9 +82,9 @@ class VectorEngine(metaclass=SingletonMeta):
             # ONNX 推理，兼容原 SentenceTransformer 模型的权重与 tokenizer
             from src.utils.local_embedding import get_local_embedder
 
-            print("[+] 加载 ONNX 嵌入模型...")
+            print("[Debug][Memory] Loading ONNX embedding model...")
             self._embedding_model = get_local_embedder(self.embedding_model_name)
-            print("[*] ONNX 嵌入模型加载完毕。")
+            print("[Debug][Memory] ONNX embedding model loaded.")
         return self._embedding_model
 
     def reset_embedding_model(self) -> None:
@@ -119,7 +119,7 @@ class VectorEngine(metaclass=SingletonMeta):
             )
             return True
         except Exception as e:
-            print(f"插入事件向量失败: {e}")
+            print(f"[Error][Memory] Failed to insert event vector: {e}")
             return False
 
     def search_events_vector(self, query, top_k=200, query_embedding=None):
@@ -154,7 +154,7 @@ class VectorEngine(metaclass=SingletonMeta):
                 )
             return events
         except Exception as e:
-            print(f"ChromaDB 检索事件失败: {e}")
+            print(f"[Error][Memory] ChromaDB event search failed: {e}")
             return []
 
     def event_similarities(self, event_ids, query_embedding):
@@ -165,7 +165,7 @@ class VectorEngine(metaclass=SingletonMeta):
         try:
             results = self.events_collection.get(ids=ids, include=["embeddings"])
         except Exception as e:
-            print(f"ChromaDB 批量读取事件向量失败: {e}")
+            print(f"[Error][Memory] ChromaDB batch read failed: {e}")
             return {}
 
         embeddings = results.get("embeddings")
@@ -200,7 +200,7 @@ class VectorEngine(metaclass=SingletonMeta):
                 self.events_collection.delete(ids=ids)
             return True
         except Exception as e:
-            print(f"删除事件向量失败: {e}")
+            print(f"[Error][Memory] Failed to delete event vectors: {e}")
             return False
 
     def list_event_ids(self):
@@ -208,7 +208,7 @@ class VectorEngine(metaclass=SingletonMeta):
         try:
             return list(self.events_collection.get()["ids"])
         except Exception as e:
-            print(f"列出事件向量失败: {e}")
+            print(f"[Error][Memory] Failed to list event vectors: {e}")
             return []
 
     # ── 全量重建（更换嵌入模型后使用）──

@@ -233,7 +233,7 @@ def reload(task) -> None:
                 task.init_error = err
 
     except Exception as e:
-        print(f"❌ 读取 Checkpoint 失败: {e}")
+        print(f"[Error][Harness] Failed to read checkpoint: {e}")
 
 
 def migrate_old_memory(task, old_memory: dict) -> None:

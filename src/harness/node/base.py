@@ -50,7 +50,7 @@ class BaseNode:
                         metadata.update(json_data)
         except Exception as e:
             print(
-                f"⚠️ [元数据加载警告] 节点 {self.__class__.__module__} 加载配置出错: {e}"
+                f"[Warn][Node] Failed to load config for node {self.__class__.__module__}: {e}"
             )
         return metadata
 

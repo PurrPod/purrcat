@@ -60,7 +60,7 @@ def _get_vector_engine():
 
         return VectorEngine()
     except Exception as exc:
-        print(f"[MemorySearch] VectorEngine 不可用，退回 FTS: {exc}")
+        print(f"[Warn][Memory] VectorEngine unavailable, falling back to FTS: {exc}")
         return None
 
 
@@ -205,7 +205,7 @@ def search_events(
                     query, top_k=CANDIDATE_LIMIT, query_embedding=query_embedding
                 )
         except Exception as exc:
-            print(f"[MemorySearch] 事件向量检索失败，退回 FTS: {exc}")
+            print(f"[Warn][Memory] Event vector search failed, falling back to FTS: {exc}")
             vector_results = []
 
     if mode == "semantic":

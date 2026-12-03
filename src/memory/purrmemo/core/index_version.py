@@ -111,5 +111,5 @@ def mark_index_model(vector_engine) -> list:
             collection.modify(metadata=metadata)
             marked.append(collection.name)
         except Exception as error:
-            print(f"写入向量模型标记失败（{collection.name}）: {error}")
+            print(f"[Warn][Memory] Failed to write model marker ({collection.name}): {error}")
     return marked

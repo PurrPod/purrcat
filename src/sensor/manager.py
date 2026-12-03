@@ -28,12 +28,12 @@ class SensorManager:
         os.makedirs(self.extension_dir, exist_ok=True)
 
     def load_and_start_all(self):
-        print("🔍 [SensorManager] 正在读取 .purrcat/activate_sensor.json 配置...")
+        print("[Info][Sensor] Reading .purrcat/activate_sensor.json config...")
 
         config = get_sensor_config()
 
         if not config:
-            print("⚠️ [SensorManager] 未检测到有效的 Sensor 配置，已跳过。")
+            print("[Warn][Sensor] No valid sensor config found, skipping.")
             return
 
         for name, cfg in config.items():
@@ -41,7 +41,7 @@ class SensorManager:
 
             if not is_enabled:
                 print(
-                    f"⏸️  [SensorManager] 传感器 '{name}' 已被禁用 (enabled=false)，跳过启动。"
+                    f"[Info][Sensor] Sensor '{name}' disabled (enabled=false), skipping."
                 )
                 continue
 
@@ -50,14 +50,14 @@ class SensorManager:
                 self._start_sensor(name, local_path, cfg)
             else:
                 print(
-                    f"❌ [Manager] 本地缺少 {name}.py，Sensor '{name}' 启动失败"
-                    f"（不再自动下载，请先安装代码到 {self.extension_dir}）"
+                    f"[Error][Sensor] Missing local {name}.py, failed to start sensor '{name}' "
+                    f"(install code under {self.extension_dir})"
                 )
 
         if not self._watchdog_started:
             threading.Thread(target=self._watchdog_loop, daemon=True).start()
             self._watchdog_started = True
-            print("🛡️ [Manager] 进程守护线程已启动")
+            print("[Info][Sensor] Watchdog thread started.")
 
     def _close_stdin(self, process):
         """显式关闭 stdin 写端：进程死后残留管道若交给 GC，flush 会报 OSError[Errno 22]"""
@@ -103,14 +103,15 @@ class SensorManager:
             threading.Thread(
                 target=self._listen_to_stderr, args=(name, process), daemon=True
             ).start()
-            print(f"🚀 [Manager] 成功拉起 Sensor 子进程: {name} (PID: {process.pid})")
+            print(f"[Info][Sensor] Started sensor process: {name} (PID: {process.pid})")
 
         except FileNotFoundError:
             print(
-                "❌ [Manager] 找不到 'uv' 命令！请先安装: curl -LsSf https://astral.sh/uv/install.sh | sh"
+                "[Error][Sensor] 'uv' command not found. Install it first: "
+                "curl -LsSf https://astral.sh/uv/install.sh | sh"
             )
         except Exception as e:
-            print(f"❌ [Manager] 启动 {name} 失败: {e}")
+            print(f"[Error][Sensor] Failed to start {name}: {e}")
 
     def _listen_to_stdout(self, name: str, process: subprocess.Popen):
         bridge: AcpSensorBridge | None = None  # 惰性建桥：首条 JSON-RPC 行到达时
@@ -126,8 +127,9 @@ class SensorManager:
             # 其余（旧 observe/express/log 方言已删除）忽略——旧 sensor 请重写
             if "jsonrpc" not in msg:
                 print(
-                    f"⚠️ [Manager] {name} 输出了非 ACP 方言载荷（已忽略，"
-                    "旧协议已移除，请将 sensor 升级为 ACP 方言）: {line.strip()[:120]}"
+                    f"[Warn][Sensor] {name} emitted non-ACP payload (ignored, "
+                    "legacy protocol removed; upgrade sensor to ACP): "
+                    f"{line.strip()[:120]}"
                 )
                 continue
 
@@ -148,7 +150,7 @@ class SensorManager:
     def _listen_to_stderr(self, name: str, process: subprocess.Popen):
         for line in iter(process.stderr.readline, ""):
             if line:
-                print(f"⚠️ [{name} 日志/报错]: {line.strip()}", file=sys.stderr)
+                print(f"[Warn][Sensor] {name} log/error: {line.strip()}", file=sys.stderr)
 
     def _watchdog_loop(self):
         import time
@@ -158,7 +160,7 @@ class SensorManager:
             for name, process in list(self.processes.items()):
                 if process.poll() is not None:
                     print(
-                        f"🚨 [Manager] 检测到 Sensor [{name}] 已退出，清理进程引用并尝试重启..."
+                        f"[Warn][Sensor] Sensor [{name}] exited, cleaning up and restarting..."
                     )
 
                     self._close_stdin(process)
@@ -195,7 +197,7 @@ class SensorManager:
             return False
         self._kill_process_tree(process)
         self._close_stdin(process)
-        print(f"🛑 [Manager] 已停止 Sensor 子进程: {name} (PID: {process.pid})")
+        print(f"[Info][Sensor] Stopped sensor process: {name} (PID: {process.pid})")
         return True
 
     def restart_sensor(self, name: str) -> bool:
@@ -209,7 +211,7 @@ class SensorManager:
         if old is not None:
             self._kill_process_tree(old)
         if not os.path.exists(script_path):
-            print(f"❌ [Manager] 重启 {name} 失败：本地未找到 {script_path}")
+            print(f"[Error][Sensor] Failed to restart {name}: local script not found at {script_path}")
             return False
         self._start_sensor(name, script_path, config)
         return name in self.processes

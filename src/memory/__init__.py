@@ -27,7 +27,7 @@ def init_memory():
 
             vector_engine = VectorEngine()
         except Exception as exc:
-            print(f"[Memory] VectorEngine 不可用，事件向量暂不索引: {exc}")
+            print(f"[Warn][Memory] VectorEngine unavailable, event indexing paused: {exc}")
             return
 
         from .purrmemo.core.index_worker import process_event_outbox
@@ -36,7 +36,7 @@ def init_memory():
             try:
                 process_event_outbox(get_store(), vector_engine)
             except Exception as exc:
-                print(f"[Memory] 事件索引失败: {exc}")
+                print(f"[Warn][Memory] Event indexing failed: {exc}")
             time.sleep(5)
 
     threading.Thread(target=_loop, daemon=True).start()

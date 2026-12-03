@@ -30,7 +30,7 @@ def process_event_outbox(store, vector_engine, limit: int = 100) -> int:
                 else:
                     ok = bool(vector_engine.delete_event_vectors([memory_id]))
         except Exception as exc:
-            print(f"❌ [IndexWorker] 同步事件 {memory_id} 失败: {exc}")
+            print(f"[Error][Memory] Failed to sync event {memory_id}: {exc}")
             ok = False
 
         if ok:

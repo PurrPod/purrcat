@@ -32,7 +32,7 @@ def ensure_builtin_graphs(graphs_dir: str) -> list[str]:
 def _sync_graph(graphs_dir: str, name: str) -> bool:
     template = builtin_graph_template_path(name)
     if not os.path.isfile(template):
-        print(f"[!] 内置图模板缺失: {template}")
+        print(f"[Warn][Graph] Built-in graph template missing: {template}")
         return False
 
     target = os.path.join(graphs_dir, name, "graph.json")
@@ -42,7 +42,7 @@ def _sync_graph(graphs_dir: str, name: str) -> bool:
 
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(template, target)
-    print(f"[+] 内置图已同步: {target}")
+    print(f"[Info][Graph] Built-in graph synced: {target}")
     return True
 
 

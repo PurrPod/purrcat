@@ -23,7 +23,7 @@ def get_all_node_schemas() -> List[Dict[str, Any]]:
                         schema = json.load(f)
                         schemas.append(schema)
                 except Exception as e:
-                    print(f"⚠️ 加载节点 schema 失败 {item}: {e}")
+                    print(f"[Warn][Node] Failed to load node schema {item}: {e}")
     return schemas
 
 
@@ -35,7 +35,7 @@ def load_node_module(node_type: str):
         )
         return module.Node
     except Exception as e:
-        print(f"❌ 加载节点模块失败 {node_type}: {e}")
+        print(f"[Error][Node] Failed to load node module {node_type}: {e}")
         raise
 
 

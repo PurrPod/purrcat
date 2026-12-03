@@ -67,7 +67,7 @@ def load_task_instance(task_id: str):
 
     task = Task.load_checkpoint(task_dir)
     if task:
-        print(f"✅ 从磁盘加载任务到内存: {task.task_id}")
+        print(f"[Debug][Harness] Loaded task from disk: {task.task_id}")
     return task
 
 

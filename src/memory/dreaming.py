@@ -489,7 +489,7 @@ def trigger_dreaming() -> dict:
                 update_memory_state(
                     {STATE_LAST_RUN: now_iso(), STATE_LAST_SUMMARY: summary}
                 )
-                print(f"🌙 [Dreaming] {summary}")
+                print(f"[Info][Dreaming] {summary}")
                 return
 
             from src.model import AgentModel
@@ -503,17 +503,17 @@ def trigger_dreaming() -> dict:
             update_memory_state(
                 {STATE_LAST_RUN: now_iso(), STATE_LAST_SUMMARY: summary}
             )
-            print(f"🌙 [Dreaming] {summary}")
+            print(f"[Info][Dreaming] {summary}")
         except Exception as exc:
             if _is_cancelled(cancel_event):
                 summary = "Dreaming 已取消"
                 update_memory_state(
                     {STATE_LAST_RUN: now_iso(), STATE_LAST_SUMMARY: summary}
                 )
-                print(f"🌙 [Dreaming] {summary}")
+                print(f"[Info][Dreaming] {summary}")
             else:
                 traceback.print_exc()
-                print(f"❌ [Dreaming] 执行失败: {exc}")
+                print(f"[Error][Dreaming] Run failed: {exc}")
                 update_memory_state(
                     {
                         STATE_LAST_RUN: now_iso(),

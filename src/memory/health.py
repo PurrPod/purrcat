@@ -389,7 +389,7 @@ def run_startup_check() -> Dict[str, Any]:
     after = inspect_memory()
     if not after["ok"]:
         print(
-            "[!] 记忆系统仍有未修复问题："
-            + "；".join(item["message"] for item in after["issues"])
+            f"[Warn][Memory] {len(after['issues'])} memory issue(s) still unresolved; "
+            "see the memory settings page for details."
         )
     return {"before": before, "migration": migration, "health": after}
