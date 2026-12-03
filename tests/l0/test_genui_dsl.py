@@ -154,11 +154,11 @@ def test_range_slider_renders_two_handles() -> None:
 
 def test_range_slider_drives_bar_count_via_slice() -> None:
     html = _render(
-        '$lo = 0\n$hi = 50\n'
+        "$lo = 0\n$hi = 50\n"
         '$rows = [{k: "1", v: 1}, {k: "2", v: 2}, {k: "3", v: 3}, {k: "4", v: 4}]\n'
-        'n = @Count($rows)\n'
-        'from = @Min([@Round($lo / 100 * (n - 1)), n - 1])\n'
-        'to = @Max([from + 1, @Round($hi / 100 * n)])\n'
+        "n = @Count($rows)\n"
+        "from = @Min([@Round($lo / 100 * (n - 1)), n - 1])\n"
+        "to = @Max([from + 1, @Round($hi / 100 * n)])\n"
         'root = ComboChart(@Slice($rows, from, to), "k", ["v"], [], 200)'
     )
     assert html.count("gui-chart-bar") == 2
@@ -192,11 +192,11 @@ def test_stat_card_wraps_stat_in_outline_card() -> None:
 
 def test_line_chart_zooms_via_slice() -> None:
     html = _render(
-        '$lo = 0\n$hi = 50\n'
+        "$lo = 0\n$hi = 50\n"
         '$rows = [{d: "A", v: 10}, {d: "B", v: 20}, {d: "C", v: 30}, {d: "D", v: 40}]\n'
-        'n = @Count($rows)\n'
-        'from = @Min([@Round($lo / 100 * (n - 1)), n - 1])\n'
-        'to = @Max([from + 1, @Round($hi / 100 * n)])\n'
+        "n = @Count($rows)\n"
+        "from = @Min([@Round($lo / 100 * (n - 1)), n - 1])\n"
+        "to = @Max([from + 1, @Round($hi / 100 * n)])\n"
         'root = Chart("line", @Slice($rows, from, to), "d", ["v"], "number", null, false, 200)'
     )
     assert html.count("gui-chart-point") == 2
@@ -242,7 +242,7 @@ def test_flashcard_badges_are_centered() -> None:
 def test_chart_zoom_binding_slices_rows() -> None:
     """Chart 接收 $lo/$hi 后按窗口截取数据，滚轮与滑条共用同一绑定。"""
     html = _render(
-        '$lo = 40\n$hi = 80\n'
+        "$lo = 40\n$hi = 80\n"
         'root = Chart("line", [{d: "a", v: 1}, {d: "b", v: 2}, {d: "c", v: 3}, '
         '{d: "d", v: 4}, {d: "e", v: 5}], "d", ["v"], "number", null, false, 240, $lo, $hi)',
         {"lo": 40, "hi": 80},
@@ -267,7 +267,7 @@ def test_chart_hover_and_wheel_wiring() -> None:
 def test_candle_chart_accepts_zoom_bindings() -> None:
     """K 线图接收 $lo/$hi 后同样按窗口截取，并带上可交互包装。"""
     html = _render(
-        '$lo = 40\n$hi = 80\n'
+        "$lo = 40\n$hi = 80\n"
         'root = CandleChart([{d: "a", o: 1, h: 2, l: 0.5, c: 1.5}, {d: "b", o: 2, h: 3, l: 1.5, c: 2.5}, '
         '{d: "c", o: 3, h: 4, l: 2.5, c: 3.5}, {d: "d", o: 4, h: 5, l: 3.5, c: 4.5}, '
         '{d: "e", o: 5, h: 6, l: 4.5, c: 5.5}], "d", "o", "h", "l", "c", [2], 260, $lo, $hi)',
@@ -279,7 +279,7 @@ def test_candle_chart_accepts_zoom_bindings() -> None:
 
 def test_combo_chart_accepts_zoom_bindings() -> None:
     html = _render(
-        '$lo = 0\n$hi = 100\n'
+        "$lo = 0\n$hi = 100\n"
         'root = ComboChart([{d: "a", bar: 1, line: 2}], "d", ["bar"], ["line"], 240, $lo, $hi)',
         {"lo": 0, "hi": 100},
     )
@@ -533,13 +533,11 @@ def test_selected_map_marker_shows_description_detail() -> None:
     assert "gui-map-detail" in html
     assert "gui-map-detail-title" in html
     assert "gui-map-detail-body" in html
-    assert "role=\"button\"" in html
+    assert 'role="button"' in html
 
 
 def test_map_without_selection_has_no_detail_card() -> None:
-    html = _render(
-        'root = Map([MapMarker("Paris", 48.85, 2.35, "Louvre")], true)'
-    )
+    html = _render('root = Map([MapMarker("Paris", 48.85, 2.35, "Louvre")], true)')
     assert "gui-map" in html
     assert "gui-map-detail" not in html
 

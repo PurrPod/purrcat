@@ -133,4 +133,3 @@ def test_with_system_arguments_injects_tool_call_id_for_callmcp():
     assert with_system_arguments(
         "Bash", {"command": "ls"}, session_id="s1", tool_call_id="call_1"
     ) == {"command": "ls", "session_id": "s1"}
-
