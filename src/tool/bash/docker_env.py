@@ -202,12 +202,12 @@ def _stop_sandbox_on_exit():
         container = client.containers.get(SANDBOX_CONTAINER_NAME)
         if container.status == "running":
             container.stop(timeout=2)
-            print(f"[*] 宿主退出：沙盒 ({SANDBOX_CONTAINER_NAME}) 已休眠")
+            print(f"[Info][Docker] Sandbox ({SANDBOX_CONTAINER_NAME}) stopped on host exit")
     except NotFound:
         # 容器已被手动删除或从未创建，属于正常状态
         pass
     except Exception as e:
-        print(f"[*] 宿主退出时休眠沙盒失败(忽略): {e}")
+        print(f"[Warn][Docker] Failed to stop sandbox on host exit (ignored): {e}")
 
 
 if multiprocessing.current_process().name == "MainProcess":
@@ -252,7 +252,7 @@ class DockerManager:
             raise ValueError("A Docker image must be provided.")
 
         self.engine = _resolve_docker_cmd()
-        print(f"使用容器引擎: {self.engine}")
+        print(f"[Info][Docker] Container engine: {self.engine}")
 
         try:
             self.client = docker.from_env()
@@ -297,7 +297,7 @@ class DockerManager:
         try:
             self.client = docker.from_env()
         except Exception as e:
-            print(f"[!] 重新连接 Docker 失败: {e}")
+            print(f"[Error][Docker] Failed to reconnect to Docker: {e}")
         self.container = None
         self._started = False
 
@@ -310,7 +310,7 @@ class DockerManager:
             except Exception as e:
                 if not _is_docker_conn_error(e) or attempt == 2:
                     raise
-                print(f"[!] Docker 连接已失效，重连后重试: {e}")
+                print(f"[Warn][Docker] Docker connection lost, reconnecting and retrying: {e}")
                 self._reset_client()
                 time.sleep(1)
 
@@ -320,13 +320,13 @@ class DockerManager:
                 self.container.reload()
                 if self.container.status == "running":
                     self._ensure_env_dirs()
-                    print(f"[*] 复用已有沙盒 ({self.container_name})，状态: running")
+                    print(f"[Info][Docker] Reusing existing sandbox ({self.container_name}), status: running")
                     return
             except Exception:
                 pass
 
         if self._started:
-            print(f"[-] 沙盒 ({self.container_name}) 状态异常，尝试重启...")
+            print(f"[Warn][Docker] Sandbox ({self.container_name}) state abnormal, restarting...")
 
         # ---------- 替换旧容器清理逻辑：唤醒休眠容器 ----------
         try:
@@ -343,8 +343,8 @@ class DockerManager:
                     mount_src
                 ) != self._norm_mount_path(want_src):
                     print(
-                        f"沙盒 ({self.container_name}) 挂载错位: 容器挂 {mount_src}，"
-                        f"当前数据根要求 {want_src}，销毁重建..."
+                        f"[Warn][Docker] Sandbox ({self.container_name}) mount mismatch: container has {mount_src}, "
+                        f"data root requires {want_src}; recreating..."
                     )
                     if existing_container.status == "running":
                         existing_container.stop(timeout=2)
@@ -356,8 +356,8 @@ class DockerManager:
             rev = (existing_container.labels or {}).get(ENV_REVISION_LABEL)
             if rev != SANDBOX_ENV_REVISION:
                 print(
-                    f"沙盒 ({self.container_name}) 运行参数版本 {rev or '未标注'} "
-                    f"≠ 当前 {SANDBOX_ENV_REVISION}，销毁重建（工作目录文件不受影响）..."
+                    f"[Warn][Docker] Sandbox ({self.container_name}) runtime revision {rev or 'unlabeled'} "
+                    f"!= current {SANDBOX_ENV_REVISION}; recreating (workspace files unaffected)..."
                 )
                 if existing_container.status == "running":
                     existing_container.stop(timeout=2)
@@ -365,10 +365,10 @@ class DockerManager:
                 raise NotFound("env revision mismatch, force recreate")
 
             if existing_container.status != "running":
-                print(f"[-] 发现休眠沙盒 ({self.container_name})，正在唤醒...")
+                print(f"[Info][Docker] Found sleeping sandbox ({self.container_name}), waking up...")
                 existing_container.start()
             else:
-                print(f"[*] 专属沙盒 ({self.container_name}) 已在运行。")
+                print(f"[Info][Docker] Sandbox ({self.container_name}) already running")
 
             self.container = existing_container
             self._started = True
@@ -379,7 +379,7 @@ class DockerManager:
             # 上次重建中途连接断开时，旧环境还在 _prev 里，优先恢复而不是新建空容器
             try:
                 prev = self.client.containers.get(self.container_name + "_prev")
-                print(f"[!] 发现上次重建中断的沙盒 ({prev.name})，正在恢复...")
+                print(f"[Warn][Docker] Found sandbox from interrupted rebuild ({prev.name}), recovering...")
                 prev.rename(self.container_name)
                 self.container = self.client.containers.get(self.container_name)
                 if self.container.status != "running":
@@ -390,7 +390,7 @@ class DockerManager:
             except Exception:
                 pass
             print(
-                f"未找到沙盒 ({self.container_name})，将基于镜像 {self.image} 创建全新虚拟机..."
+                f"[Info][Docker] No sandbox ({self.container_name}) found, creating a new VM from image {self.image}..."
             )
             pass  # 继续往下走原来的创建代码
         except DockerException as e:
@@ -399,20 +399,20 @@ class DockerManager:
         env_vars = _get_container_env()
 
         try:
-            print(f"正在基于镜像 {self.image} 创建全新沙盒...")
+            print(f"[Info][Docker] Creating new sandbox from image {self.image}...")
             self.container = self._run_container(self.image, self._build_volumes())
             self._ensure_env_dirs()
             self._prune_stale_mount_dirs()
 
             if env_vars.get("HTTP_PROXY"):
                 proxy_url = env_vars["HTTP_PROXY"]
-                print(f"检测到代理环境，正在为容器内部 apt 注入代理配置: {proxy_url}")
+                print(f"[Info][Docker] Proxy detected, injecting proxy config for apt: {proxy_url}")
                 apt_cmd = f'sh -c \'echo "Acquire::http::Proxy \\"{proxy_url}\\";\\nAcquire::https::Proxy \\"{proxy_url}\\";" > /etc/apt/apt.conf.d/99proxy\''
                 self.container.exec_run(apt_cmd, user="root")
 
             self._run_setup_script()
             self._started = True
-            print("全新沙盒环境启动就绪！")
+            print("[Info][Docker] New sandbox environment ready")
         except ImageNotFound:
             raise DockerImageNotFoundError(f"找不到镜像: {self.image}")
         except DockerException as e:
@@ -534,7 +534,7 @@ class DockerManager:
         if not os.path.isfile(host_path):
             return
         print(
-            f"[*] 发现 {host_path}，重建后自动执行以恢复容器环境（可能需要几分钟）..."
+            f"[Info][Docker] Found {host_path}; will run after rebuild to restore environment (may take a few minutes)..."
         )
         try:
             exit_code, output = self.container.exec_run(
@@ -545,9 +545,9 @@ class DockerManager:
             text = (output or b"").decode("utf-8", "replace").strip()
             if text:
                 print(text[-2000:])
-            print(f"[{'*' if exit_code == 0 else '!'}] setup.sh 退出码: {exit_code}")
+            print(f"[Info][Docker] setup.sh exit code: {exit_code}")
         except Exception as e:
-            print(f"[!] setup.sh 执行失败(忽略): {e}")
+            print(f"[Warn][Docker] setup.sh failed (ignored): {e}")
 
     def stop(self):
         with self._lifecycle_lock, _sandbox_file_lock():
@@ -558,11 +558,11 @@ class DockerManager:
 
             if self.container:
                 try:
-                    print(f"[-] 正在让沙盒 ({self.container_name}) 休眠...")
+                    print(f"[Info][Docker] Stopping sandbox ({self.container_name})...")
                     self.container.stop(timeout=2)
-                    print("[*] 沙盒已休眠，所有的依赖安装和系统变更已被保留")
+                    print("[Info][Docker] Sandbox stopped; installed dependencies and system changes preserved")
                 except Exception as e:
-                    print(f"[*] 休眠沙盒失败: {e}")
+                    print(f"[Warn][Docker] Failed to stop sandbox: {e}")
 
             self.container = None
 
@@ -623,7 +623,7 @@ class DockerManager:
                 container.stop(timeout=2)
             container.remove(force=True, v=True)
         except Exception as e:
-            print(f"[!] 清理容器 {name} 失败(忽略): {e}")
+            print(f"[Warn][Docker] Failed to remove container {name} (ignored): {e}")
 
     def _preflight_mounts(self, desired: list[dict]):
         """提交快照前先用一次性容器验证宿主目录确实可被 Docker 挂载。"""
@@ -677,7 +677,7 @@ class DockerManager:
             except Exception as e:
                 raise RuntimeError(f"沙盒环境快照失败，已取消挂载变更: {e}") from e
         else:
-            print("[*] 容器文件系统无变化，跳过环境快照")
+            print("[Debug][Docker] Container filesystem unchanged, skipping environment snapshot")
 
         if old.status == "running":
             old.stop(timeout=3)
@@ -691,7 +691,7 @@ class DockerManager:
             )
         except Exception as e:
             # 新容器创建失败：清理残留并重启旧容器，避免沙盒不可用
-            print(f"[!] 挂载重建失败，正在回滚旧容器: {e}")
+            print(f"[Error][Docker] Mount rebuild failed, rolling back to old container: {e}")
             self._remove_container_if_exists(self.container_name)
             old.rename(self.container_name)
             old.start()
@@ -708,7 +708,7 @@ class DockerManager:
                 self.client.images.remove(previous_state_id, force=True)
             except Exception:
                 pass
-        print("[*] 沙盒已按挂载配置重建，容器内已安装环境已保留")
+        print("[Info][Docker] Sandbox rebuilt from mount config; installed environment preserved")
 
     def apply_mounts(self) -> dict:
         """把当前挂载配置应用到沙盒（必要时快照重建）。"""
@@ -723,7 +723,7 @@ class DockerManager:
             self._start_with_recovery()
             desired = sandbox_mounts.container_mounts(configured)
             if not self._mounts_match(desired, self._mounted_paths()):
-                print("[*] 应用挂载配置：正在快照重建沙盒（容器环境保留）...")
+                print("[Info][Docker] Applying mount config: snapshot rebuilding sandbox (environment preserved)...")
                 self._recreate_with_mounts(desired)
             if not self._mounts_match(desired, self._mounted_paths()):
                 raise RuntimeError("沙盒挂载未能应用，请检查 Docker 与挂载源")
@@ -856,7 +856,7 @@ class DockerManager:
         if session_id in self.shell_pool:
             return
 
-        print(f"[+] Auto-creating new shell session: '{session_id}'")
+        print(f"[Debug][Docker] Auto-creating shell session: '{session_id}'")
         shell_process = self._spawn_shell_process()
         with self.pool_lock:
             if session_id in self.shell_pool:
@@ -875,7 +875,7 @@ class DockerManager:
                 process = session["process"]
                 if check_alive(process):
                     force_close(process)
-            print(f"[-] Shell session closed: {session_id}")
+            print(f"[Debug][Docker] Shell session closed: {session_id}")
 
     def _restart_shell(self, session_id: str):
         session = self.shell_pool.get(session_id)
@@ -895,7 +895,7 @@ class DockerManager:
         with session["lock"]:
             process = session["process"]
             if not check_alive(process):
-                print(f"[yellow]Shell '{session_id}' died. Restarting...[/yellow]")
+                print(f"[Warn][Docker] Shell '{session_id}' died, restarting...")
                 self._restart_shell(session_id)
                 process = session["process"]
 
@@ -915,7 +915,7 @@ class DockerManager:
                     break
                 except pexpect.exceptions.TIMEOUT:
                     partial_output = self._clean_ansi(process.before or "")
-                    print(f"[red]Shell '{session_id}' timed out. Resetting...[/red]")
+                    print(f"[Warn][Docker] Shell '{session_id}' timed out, resetting...")
                     self._restart_shell(session_id)
                     process = session["process"]
                     raise BashTimeoutError(f"部分输出:\n{partial_output.strip()}")
@@ -930,8 +930,8 @@ class DockerManager:
                         ) from e
                     eof_retried = True
                     print(
-                        f"[yellow]Shell '{session_id}' 会话断开(EOF)，"
-                        "正在重启会话并重试命令...[/yellow]"
+                        f"[Warn][Docker] Shell '{session_id}' disconnected (EOF), "
+                        "restarting session and retrying command..."
                     )
                     self._restart_shell(session_id)
                     process = session["process"]

@@ -124,7 +124,7 @@ def _render_via_host(url: str, timeout: int = 20) -> Optional[str]:
         if payload.get("ok") and payload.get("html"):
             return payload["html"]
     except Exception as e:
-        print(f"[Fetch] 宿主渲染失败: {e}")
+        print(f"[Warn][Fetch] Host rendering failed: {e}")
     return None
 
 

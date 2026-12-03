@@ -154,7 +154,7 @@ def submit_request_operation(task_id: str, content: str, node_id: str) -> tuple:
                     try:
                         asyncio.run(task.run())
                     except Exception as e:
-                        print(f"恢复任务运行异常: {e}")
+                        print(f"[Error][Task] Failed to resume task run: {e}")
 
                 t = threading.Thread(target=_resume_task, daemon=True)
                 t.start()

@@ -181,5 +181,5 @@ def handle_media_content(
         )
 
     except Exception as e:
-        print(f"[多媒体处理异常] {e}")
+        print(f"[Error][Media] {e}")
         return content_data

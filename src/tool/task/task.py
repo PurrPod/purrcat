@@ -240,8 +240,8 @@ def _handle_vision(**kwargs) -> str:
                 pass
         if session_id and limit_bytes > 0 and used_bytes + extra_bytes > limit_bytes:
             print(
-                f"[Vision] 直注后请求体积约 {(used_bytes + extra_bytes) / 1024 / 1024:.1f}MB "
-                f"超过上限 {limit_bytes / 1024 / 1024:.1f}MB，改用视觉顾问分析"
+                f"[Debug][Vision] Direct request size ~{(used_bytes + extra_bytes) / 1024 / 1024:.1f}MB "
+                f"exceeds limit {limit_bytes / 1024 / 1024:.1f}MB, using vision advisor"
             )
             try:
                 result = vision(

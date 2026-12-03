@@ -61,7 +61,7 @@ def save_app(app_id: str, payload: dict, html: str) -> bool:
             json.dump(payload, f, ensure_ascii=False)
         return True
     except Exception as e:
-        print(f"[MCP App] 保存失败 {app_id}: {e}")
+        print(f"[Error][MCP] Failed to save app {app_id}: {e}")
         return False
 
 

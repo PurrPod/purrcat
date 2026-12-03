@@ -60,23 +60,23 @@ class SkillSearcher:
         self.corpus_matrix = None
         self.bm25 = None
         # 不在这里算向量！
-        print(f"SkillSearcher 元数据已加载 (共 {len(self.skills)} 个技能)")
+        print(f"[Debug][Skill] Metadata loaded ({len(self.skills)} skills)")
 
     def build_vectors_in_background(self):
         """新增：由后台事件循环触发的缓慢操作"""
         with self._lock:
             if not self.corpus:
                 return
-            print(f"[+] 正在为 {len(self.skills)} 个 Skill 构建向量矩阵...")
+            print(f"[Debug][Skill] Building vector matrix for {len(self.skills)} skills...")
             self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
                 self.embedding_searcher, self.corpus
             )
-            print("[*] Skill 向量矩阵构建完毕。")
+            print("[Debug][Skill] Vector matrix built")
 
     def reload_index(self, skill_dir: str = SKILL_DIR):
         """暴露给外部调用的热更新接口"""
         with self._lock:
-            print("[+] 正在扫描本地文件，重载 SkillSearcher 内存索引...")
+            print("[Debug][Skill] Scanning local files, reloading in-memory index...")
             self._initialize(skill_dir)
 
     def search(self, query: str, top_k: int = 3, mode: str = "hybrid") -> List[Dict]:
@@ -91,11 +91,11 @@ class SkillSearcher:
                 if self.bm25 is None:
                     self.bm25 = _shared.build_bm25(self.corpus)
             elif mode != "regex" and (self.corpus_matrix is None or self.bm25 is None):
-                print("[+] 检测到索引未就绪，正在强制同步构建...")
+                print("[Debug][Skill] Index not ready, building synchronously...")
                 self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
                     self.embedding_searcher, self.corpus
                 )
-                print("[*] 同步构建完成！")
+                print("[Debug][Skill] Synchronous build complete")
 
             # 获取引用快照以防止后续计算时被修改
             current_matrix = self.corpus_matrix
@@ -228,7 +228,7 @@ def rebuild_skill_vectors_async():
         try:
             SkillSearcher(SKILL_DIR).build_vectors_in_background()
         except Exception as e:
-            print(f"[-] Skill 向量后台构建失败: {e}")
+            print(f"[Warn][Skill] Background vector build failed: {e}")
 
     threading.Thread(target=_worker, daemon=True, name="Skill-Vector-Build").start()
 

@@ -48,7 +48,7 @@ def _open_url_in_builtin_browser(url: str) -> bool:
         with urllib.request.urlopen(req, timeout=3) as resp:
             return resp.status == 200
     except Exception as err:
-        print(f"[CallMCP] 内置浏览器回落失败: {err}")
+        print(f"[Warn][MCP] Built-in browser fallback failed: {err}")
         return False
 
 
@@ -164,21 +164,21 @@ def CallMCP(server_name: str, tool_name: str, arguments: dict = None, **kwargs) 
 
 def initialize_mcp_sync():
     """同步初始化：检查式启动，全量拉取留给用户或统一后台线程触发"""
-    print("正在检查 [MCP] Schema 缓存状态...")
+    print("[Debug][MCP] Checking schema cache status...")
     try:
         import os
 
         if os.path.exists(MCP_SCHEMA_CACHE_FILE):
             print(
-                f"检测到本地已有 MCP 缓存 ({MCP_SCHEMA_CACHE_FILE})，跳过全量拉取。如需刷新请调用 reload_mcp_schema 工具。"
+                f"[Debug][MCP] Found local cache ({MCP_SCHEMA_CACHE_FILE}), skipping full fetch. Call reload_mcp_schema to refresh."
             )
             return
 
-        print("未检测到 mcp_schema.json，正在进行首次全量拉取...")
+        print("[Info][MCP] No mcp_schema.json found, running initial full fetch...")
         schemas = fetch_and_cache_schemas()
-        print(f"成功完成首次 [MCP] 缓存加载，共 {len(schemas)} 个 Schema")
+        print(f"[Info][MCP] Initial schema cache loaded ({len(schemas)} schemas)")
     except Exception as e:
-        print(f"初始化 [MCP] 异常: {e}")
+        print(f"[Error][MCP] Initialization failed: {e}")
         traceback.print_exc()
 
 

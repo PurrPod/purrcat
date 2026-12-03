@@ -128,14 +128,14 @@ async def _invoke_tool_async(
                         html,
                     )
             except Exception as e:
-                print(f"[MCP App] 读取 UI 资源失败 {resource_uri}: {e}")
+                print(f"[Warn][MCP] Failed to read UI resource {resource_uri}: {e}")
 
         return output, app_saved
 
     except RuntimeError as re:
         raise re
     except Exception as e:
-        print(f"[MCP 异常] 检测到进程崩溃或连接断开: {e}，正在强制清理缓存池...")
+        print(f"[Error][MCP] Process crashed or connection lost: {e}; clearing cache pool")
         await mcp_manager._close_session(server_name)
         raise ServerConnectionError(server_name, str(e))
 
@@ -170,7 +170,7 @@ async def _list_tools_async(server_name: str = None) -> List[Dict]:
                     }
                 )
         except Exception as e:
-            print(f"[MCP] 获取 {name} 工具列表失败: {e}")
+            print(f"[Warn][MCP] Failed to list tools for {name}: {e}")
 
     return tools_index
 

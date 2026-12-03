@@ -55,23 +55,23 @@ class MCPSearcher:
         self.tools = temp_tools
         self.corpus = temp_corpus
         # 不在这里算向量！
-        print(f"MCPSearcher 元数据已加载 (共 {len(self.tools)} 个工具)")
+        print(f"[Debug][MCP] Metadata loaded ({len(self.tools)} tools)")
 
     def build_vectors_in_background(self):
         """新增：由后台事件循环触发的缓慢操作"""
         with self._lock:
             if not self.corpus:
                 return
-            print(f"[Background] 正在为 {len(self.tools)} 个 MCP 工具构建向量矩阵...")
+            print(f"[Debug][MCP] Building vector matrix for {len(self.tools)} MCP tools...")
             self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
                 self.embedding_searcher, self.corpus
             )
-            print("[*] MCP 向量矩阵构建完毕。")
+            print("[Debug][MCP] Vector matrix built")
 
     def reload_index(self):
         """暴露给外部调用的热更新接口"""
         with self._lock:
-            print("正在从本地缓存重载 MCPSearcher 内存索引...")
+            print("[Debug][MCP] Reloading in-memory index from local cache...")
             self._initialize()
 
     def search(
@@ -88,11 +88,11 @@ class MCPSearcher:
                 if self.bm25 is None:
                     self.bm25 = _shared.build_bm25(self.corpus)
             elif mode != "regex" and (self.corpus_matrix is None or self.bm25 is None):
-                print("[JIT] 检测到索引未就绪，正在强制同步构建...")
+                print("[Debug][MCP] Index not ready, building synchronously...")
                 self.corpus_matrix, self.bm25 = _shared.build_hybrid_index(
                     self.embedding_searcher, self.corpus
                 )
-                print("[JIT] 同步构建完成！")
+                print("[Debug][MCP] Synchronous build complete")
 
             # 获取引用快照以防止后续计算时被修改
             current_matrix = self.corpus_matrix
@@ -270,6 +270,6 @@ def rebuild_vectors_async():
         try:
             MCPSearcher().build_vectors_in_background()
         except Exception as e:
-            print(f"[-] MCP 向量后台构建失败: {e}")
+            print(f"[Warn][MCP] Background vector build failed: {e}")
 
     threading.Thread(target=_worker, daemon=True, name="MCP-Vector-Build").start()

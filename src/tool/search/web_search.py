@@ -115,7 +115,7 @@ def _get_session(proxy: str):
                     proxies=_proxies(proxy),
                 )
             except Exception as e:
-                print(f"[Search Debug]Bing 首页预热失败: {e}")
+                print(f"[Debug][Search] Bing homepage warmup failed: {e}")
             _sessions[proxy] = session
         return _sessions[proxy]
 
@@ -206,8 +206,8 @@ def _fetch_html(url: str, proxy: str) -> str:
         proxies=_proxies(proxy),
     )
     print(
-        f"[Search Debug]Bing HTTP 状态码: {response.status_code}"
-        f" (出口={proxy or '直连'})"
+        f"[Debug][Search] Bing HTTP status: {response.status_code}"
+        f" (exit={proxy or 'direct'})"
     )
     return response.text
 
@@ -215,7 +215,7 @@ def _fetch_html(url: str, proxy: str) -> str:
 def _bing_search(query: str, max_results: int = 5) -> list:
     """伪装版 Bing 爬虫（使用 chrome 指纹绕过 SSL 拦截）"""
     url = _build_search_url(query)
-    print(f"[Search Debug]正在请求 Bing 搜索: {url}")
+    print(f"[Debug][Search] Requesting Bing search: {url}")
 
     proxy = _detect_proxy()
     best = []
@@ -226,12 +226,12 @@ def _bing_search(query: str, max_results: int = 5) -> list:
         try:
             html = _fetch_html(url, candidate)
         except Exception as e:
-            print(f"[Search Debug]Bing 搜索异常: {e}")
+            print(f"[Debug][Search] Bing search error: {e}")
             continue
 
         results = _parse_bing_html(html, max_results)
         score = _relevance(results, query) if results else 0.0
-        print(f"[Search Debug]成功解析到 Bing 有效搜索结果: {len(results)} 条")
+        print(f"[Debug][Search] Parsed {len(results)} valid Bing results")
 
         if results and score > best_score:
             best, best_score = results, score

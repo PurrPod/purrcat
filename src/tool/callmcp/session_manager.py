@@ -49,7 +49,7 @@ def load_configs() -> dict:
     try:
         return get_mcp_config().get("mcpServers", {})
     except Exception as e:
-        print(f"[MCP 网关] 加载配置文件失败: {e}")
+        print(f"[Error][MCP] Failed to load config: {e}")
         return {}
 
 
@@ -100,7 +100,7 @@ class MCPSessionManager:
                 "fingerprint": _config_fingerprint(config),
             }
             ready_event.set()
-            print(f"连接到 {server_name} MCP服务器")
+            print(f"[Info][MCP] Connected to {server_name}")
             await close_event.wait()
 
     async def _server_lifecycle_task(
@@ -114,7 +114,7 @@ class MCPSessionManager:
 
         except Exception as e:
             ready_event.set()
-            print(f"[MCP 异常] Server '{server_name}' 运行异常或断开连接: {e}")
+            print(f"[Warn][MCP] Server '{server_name}' failed or disconnected: {e}")
         finally:
             if server_name in self.sessions:
                 del self.sessions[server_name]
@@ -145,7 +145,7 @@ class MCPSessionManager:
     ):
         raw_command = config.get("command", "")
         if not raw_command:
-            print(f"[MCP 异常] Server '{server_name}' 配置缺失 command 或 url")
+            print(f"[Warn][MCP] Server '{server_name}' config missing command or url")
             ready_event.set()
             return
 
@@ -193,11 +193,11 @@ class MCPSessionManager:
 
                     if now - ctx["last_active"] > timeout:
                         print(
-                            f"[-] '{server_name}' 闲置超过 {timeout}s，自动关闭释放资源。"
+                            f"[Info][MCP] '{server_name}' idle over {timeout}s, closing to release resources"
                         )
                         await self._close_session(server_name)
             except Exception as e:
-                print(f"[-] MCP 清理器异常 {e}，将继续运行...")
+                print(f"[Warn][MCP] Cleaner error: {e}; continuing")
                 await asyncio.sleep(1)
 
     async def _close_session(self, server_name: str):
@@ -205,12 +205,12 @@ class MCPSessionManager:
             self.sessions[server_name]["close_event"].set()
 
     async def shutdown_all(self):
-        print("\n[-] 发送关闭信号给 MCP 子进程")
+        print("[Info][MCP] Sending shutdown signal to MCP subprocesses")
         tasks = [self._close_session(name) for name in list(self.sessions.keys())]
         if tasks:
             await asyncio.gather(*tasks)
             await asyncio.sleep(0.5)
-        print("[-] 所有 MCP 子进程已清理完毕")
+        print("[Info][MCP] All MCP subprocesses stopped")
 
     async def get_session(self, server_name: str, config: dict) -> ClientSession:
         lock = await self._get_lock(server_name)
@@ -225,7 +225,7 @@ class MCPSessionManager:
                 # 配置已变化（如用户补填了 env / 修改了启动命令）：
                 # env 在子进程 spawn 时固化，必须重启进程才能生效
                 print(
-                    f"[MCP] '{server_name}' 启动配置已变化，正在重启子进程以应用新配置…"
+                    f"[Info][MCP] '{server_name}' config changed, restarting subprocess"
                 )
                 await self._close_session(server_name)
                 old_task = self.lifecycle_tasks.get(server_name)
@@ -237,7 +237,7 @@ class MCPSessionManager:
                     except Exception:
                         pass
 
-            print(f"[+] 正在启动 {server_name} 并建立长连接...")
+            print(f"[Info][MCP] Starting {server_name} and opening persistent connection...")
             ready_event = asyncio.Event()
 
             task = asyncio.create_task(

@@ -54,9 +54,9 @@ async def _fetch_server_schemas_async(server_name: str, config: dict) -> List[Di
             _list_server_schemas(server_name, config), timeout=30.0
         )
     except asyncio.TimeoutError:
-        print(f"警告: [MCP] 拉取 {server_name} Schema 超时（30s），已跳过")
+        print(f"[Warn][MCP] Fetching schema for {server_name} timed out (30s), skipped")
     except Exception as e:
-        print(f"警告: [MCP] 拉取 {server_name} Schema 失败: {e}")
+        print(f"[Warn][MCP] Failed to fetch schema for {server_name}: {e}")
     return []
 
 
@@ -77,7 +77,7 @@ async def _fetch_all_schemas_async() -> List[Dict]:
     all_schemas = []
     for r in results:
         if isinstance(r, Exception):
-            print(f"警告: [MCP] 拉取 Schema 失败: {r}")
+            print(f"[Warn][MCP] Failed to fetch schema: {r}")
         elif r:
             all_schemas.extend(r)
     return all_schemas
@@ -92,7 +92,7 @@ def _write_cache(schemas: List[Dict]) -> None:
         for schema in schemas:
             f.write(json.dumps(schema, ensure_ascii=False) + "\n")
 
-    print(f"信息: [MCP] Schema 已缓存至 {MCP_SCHEMA_CACHE_FILE}")
+    print(f"[Info][MCP] Schema cached to {MCP_SCHEMA_CACHE_FILE}")
 
 
 def _background_refresh() -> None:
@@ -102,7 +102,7 @@ def _background_refresh() -> None:
             schemas = _run_sync(_fetch_all_schemas_async)
             _write_cache(schemas)
     except Exception as e:
-        print(f"警告: [MCP] 后台刷新 Schema 失败: {e}")
+        print(f"[Warn][MCP] Background schema refresh failed: {e}")
     finally:
         _REFRESHING.clear()
 
@@ -159,7 +159,7 @@ def load_cached_schemas() -> List[Dict]:
                         if line.strip():
                             schemas.append(json.loads(line))
         except Exception as e:
-            print(f"警告: [MCP] 读取 Schema 缓存失败: {e}")
+            print(f"[Warn][MCP] Failed to read schema cache: {e}")
             _start_background_refresh()
             return []
         return schemas
