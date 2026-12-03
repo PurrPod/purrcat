@@ -47,7 +47,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **Portable installer**: the setup app now installs the prebuilt desktop build from a bundled `payload.7z`, registers the `purrcat` command, shortcuts and an Apps & features entry, then guides through embedding-model download, LLM configuration and runtime dependency checks.
 - **Deploy CLI**: `main.py --check-deps` / `--deploy <item>` reuse the deploy probe and installers for the installer, emitting a line-based `@@{json}` protocol with streamed logs.
 - **Uninstaller**: `PurrCat.exe --uninstall` removes shortcuts, the `purrcat` command, the registry entry and the install folder, with optional deletion of the embedding model and `~/.purrcat`.
-- **Installer build pipeline**: `npm run dist:installer` rebuilds the backend, desktop build, payload archive and portable setup exe, asserting that `ui/web-minimal` and the ten builtin plugins are present.
+- **Installer build pipeline**: `npm run dist:installer` rebuilds the backend, desktop build, payload archive and portable setup exe, asserting that `ui/web-minimal` and the nine builtin plugins are present.
 - **File manager panel**: a builtin file panel with a VS Code-style activity bar switching between a colorful grid "file manager" and a collapsible explorer tree, lazy-loading with chunked rendering, tabbed independent preview/editing (text, code, Markdown and HTML can be saved), and drag-to-chat file references; the explorer starts empty with an "open folder" action, and local file links from chat only open the preview without touching the tree.
 - **Office preview**: `GET /api/filesystem/office-pdf` converts `doc/docx/xls/xlsx/ppt/pptx` with a locally installed LibreOffice or, on Windows, the installed Word/Excel/PowerPoint via COM (never bundled) and serves the PDF to Chromium's viewer; when no engine is found the panel falls back to MarkItDown Markdown.
 - **Composer draft**: the chat input mirrors its unsent text into `localStorage`, so refreshing the page or switching between sessions keeps the draft; it is cleared only after a successful send.
@@ -180,7 +180,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **便携安装器**：安装程序从内置 `payload.7z` 安装预构建桌面版，注册 `purrcat` 命令、快捷方式与“应用和功能”项，然后引导下载嵌入模型、配置 LLM 并检查运行时依赖。
 - **部署 CLI**：`main.py --check-deps` / `--deploy <item>` 复用安装器的部署探针与安装器，输出 `@@{json}` 行协议并流式打印日志。
 - **卸载器**：`PurrCat.exe --uninstall` 删除快捷方式、`purrcat` 命令、注册表项与安装目录，可选删除嵌入模型与 `~/.purrcat`。
-- **安装器构建流水线**：`npm run dist:installer` 重建后端、桌面版、payload 归档与便携安装 exe，并断言 `ui/web-minimal` 与十个内置插件存在。
+- **安装器构建流水线**：`npm run dist:installer` 重建后端、桌面版、payload 归档与便携安装 exe，并断言 `ui/web-minimal` 与九个内置插件存在。
 - **文件管理面板**：内置文件面板带 VS Code 风格活动栏，可在彩色网格“文件管理”与可折叠目录树之间切换，支持懒加载分块渲染、标签式独立预览/编辑（文本、代码、Markdown、HTML 可保存）以及拖拽到聊天生成文件引用；目录树默认空，提供“打开文件夹”；聊天中的本地文件链接只打开预览，不影响目录树。
 - **Office 预览**：`GET /api/filesystem/office-pdf` 使用本机 LibreOffice，或在 Windows 上通过 COM 调用已安装的 Word/Excel/PowerPoint（并不随包附带）把 `doc/docx/xls/xlsx/ppt/pptx` 转成 PDF 交给 Chromium 查看器；找不到引擎时面板回退到 MarkItDown Markdown。
 - **输入框草稿**：聊天输入会把未发送文本镜像到 `localStorage`，刷新页面或切换会话后草稿仍在；仅在发送成功后清空。
