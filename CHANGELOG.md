@@ -44,6 +44,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **Startup embedding check**: the backend only auto-downloads when the model directory is missing or empty; an older model is left untouched and reported as "outdated" instead of being silently replaced.
 - **Embedding model update**: the memory settings page can update an outdated model; the update downloads into a staging directory, swaps it atomically, then rebuilds all vectors in a background job whose button stays disabled across refreshes, and an interrupted run is reported and retryable.
 - **Event recall rejection**: event search rejects a whole query when its top-1 cosine is below 0.80 (e5-calibrated) instead of filtering each candidate, keeping secondary matches and BM25 hits for matching queries.
+- **Update check**: Settings now opens on a new Home tab showing the running version and checking GitHub Releases (10-minute cache); `GET /api/config/update` returns the latest tag, release notes, publish time and release URL, and accepts `PURRCAT_GITHUB_TOKEN` for private repositories or API rate limits.
+- **Installer navigation**: every setup step gains a Back button, and the step indicator now shows numbered circles, check marks and connecting lines.
 - **Portable installer**: the setup app now installs the prebuilt desktop build from a bundled `payload.7z`, registers the `purrcat` command, shortcuts and an Apps & features entry, then guides through embedding-model download, LLM configuration and runtime dependency checks.
 - **Deploy CLI**: `main.py --check-deps` / `--deploy <item>` reuse the deploy probe and installers for the installer, emitting a line-based `@@{json}` protocol with streamed logs.
 - **Uninstaller**: `PurrCat.exe --uninstall` removes shortcuts, the `purrcat` command, the registry entry and the install folder, with optional deletion of the embedding model and `~/.purrcat`.
@@ -54,6 +56,9 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### Changed
 
+- **Release automation**: publishing a GitHub Release or running the `PurrCat Release` workflow now builds the Windows portable installer on `windows-latest` with `npm run dist:installer` and uploads `PurrCat-Setup-<version>.exe` to the release; package versions are synced from the tag automatically.
+- **Installer UX**: setup is now a single centered column with actions grouped in the footer; picking an install folder appends `PurrCat`; the model step takes model name (`deepseek-flash`), API key and base URL (`https://api.deepseek.com`) with a "configure later" path; dependency checks add Git with one-click install; the window shows version 1.2.0.
+- **Local API binding**: the backend listens on `127.0.0.1` by default (set `PURRCAT_API_HOST=0.0.0.0` to let the Docker sandbox reach it), so first launch triggers at most one Windows firewall prompt.
 - **Plugin manager offline / deletes**: removed the built-in 「插件市场」 panel; formal-library deletes now send the correct `{name}` payload, and the `default` graph is no longer treated as builtin.
 - **Merge hot reload**: Skill merges now rebuild the in-memory index and vectors immediately; merge responses for all types state that no backend restart is needed (AgentLoop applies to new sessions, UI plugins need a page refresh).
 - **Default agent loop**: system prompt now injects `@MEMO5` (last 5 short-term memo entries plus the 5 most recent long-term events) instead of only 5 short-term entries; `on_loop_start` carries the task kickoff hint; the Memo check prompt asks for timely project-memory cleanup; the automatic “未满足结束循环条件，已自动打回” message is no longer injected on retry.
@@ -116,6 +121,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### Fixed
 
+- **Installed size display**: the uninstall registry entry now reports the real install-folder size instead of a hardcoded 1,500,000 KB, so Windows Settings no longer shows ~1.49 GB for a ~590 MB install.
+- **Uninstaller discoverability**: the installer now always writes `卸载 PurrCat.lnk` next to `PurrCat.exe`, so the uninstaller is visible in the install folder even when the Start menu shortcut is disabled.
 - **Plugin manager deletes**: formal-library delete requests now send `{name}` directly instead of wrapping it in `data`, which made every skill / MCP / sensor / graph uninstall fail validation. The legacy `default` graph is no longer treated as builtin, so it shows a delete action and can be removed; only the seeded `skill_eval` graph stays protected.
 - **GenUI Chinese object keys**: the DSL tokenizer now accepts CJK identifiers, so `{名称: ...}` parses without quotes; quoted keys remain equivalent.
 - **GenUI segmented control wrapping**: `SegmentedControl` labels no longer wrap inside a pill; narrow containers scroll horizontally or wrap the whole control, and `Row` can opt into wrapping.
@@ -177,6 +184,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **启动嵌入检查**：后端仅在模型目录缺失或为空时自动下载；旧模型保持不动并报告为“过期”，不再静默替换。
 - **嵌入模型更新**：记忆设置页可更新过期模型；更新先下载到暂存目录、原子替换，再在后台任务重建全部向量，按钮在刷新后仍保持禁用；中断的运行会被报告并可重试。
 - **事件召回拒绝**：事件检索在 top-1 余弦低于 0.80（按 e5 校准）时拒绝整个查询，而不是逐个候选过滤，从而保留匹配查询的次级命中与 BM25 结果。
+- **版本更新检测**：设置中心新增并默认打开「首页」，显示当前版本并通过 GitHub Releases 检查更新（缓存 10 分钟）；`GET /api/config/update` 返回最新 tag、发行说明、发布时间与发行页链接，支持 `PURRCAT_GITHUB_TOKEN` 应对私有仓库或接口限流。
+- **安装器导航**：每个安装步骤都增加「上一步」按钮；步骤指示器改为带编号圆圈、完成勾选与连接线的流程条。
 - **便携安装器**：安装程序从内置 `payload.7z` 安装预构建桌面版，注册 `purrcat` 命令、快捷方式与“应用和功能”项，然后引导下载嵌入模型、配置 LLM 并检查运行时依赖。
 - **部署 CLI**：`main.py --check-deps` / `--deploy <item>` 复用安装器的部署探针与安装器，输出 `@@{json}` 行协议并流式打印日志。
 - **卸载器**：`PurrCat.exe --uninstall` 删除快捷方式、`purrcat` 命令、注册表项与安装目录，可选删除嵌入模型与 `~/.purrcat`。
@@ -187,6 +196,9 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### 变更
 
+- **自动发版**：在 GitHub 发布 Release 或手动运行 `PurrCat Release` workflow 时，会在 `windows-latest` 上执行 `npm run dist:installer` 打包 Windows 便携安装器，并把 `PurrCat-Setup-<version>.exe` 上传到对应 Release；版本号自动从 tag 同步。
+- **安装器体验**：改为居中的单列布局与底部分组按钮；浏览选择安装目录后自动补上 `PurrCat`；模型页改为模型名称（默认 `deepseek-flash`）、API Key、接口地址（默认 `https://api.deepseek.com`）三项输入，并支持稍后配置；依赖检查新增 Git 与一键安装；版本显示 1.2.0。
+- **本地 API 监听**：后端默认只监听 `127.0.0.1`（需要 Docker 沙盒访问时设置 `PURRCAT_API_HOST=0.0.0.0`），首次启动最多只弹一次 Windows 防火墙提示。
 - **插件管理离线 / 删除**：移除内置「插件市场」面板；正式库删除现在发送正确的 `{name}` 载荷，`default` graph 不再被视为内置。
 - **合并热重载**：Skill 合并后立即重建内存索引与向量；所有类型的合并响应都会说明无需重启后端（AgentLoop 对新会话生效，UI 插件需刷新页面）。
 - **默认 Agent 循环**：系统提示改为注入 `@MEMO5`（最近 5 条短期 memo 加最近 5 条长期事件），而不再只有 5 条短期记录；`on_loop_start` 携带任务启动提示；Memo 检查提示要求及时清理项目记忆；重试时不再注入自动“未满足结束循环条件，已自动打回”消息。
@@ -248,6 +260,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### 修复
 
+- **安装体积显示**：卸载登记项的 `EstimatedSize` 改为安装目录的真实大小，不再写死 1,500,000 KB，Windows 设置不会再给约 590 MB 的安装显示 1.49 GB。
+- **卸载入口可见性**：安装器现在始终在 `PurrCat.exe` 同目录写入 `卸载 PurrCat.lnk`，即使未勾选开始菜单快捷方式，也能在安装文件夹里直接找到卸载程序。
 - **插件管理删除**：正式库删除请求现在直接发送 `{name}`，不再包在 `data` 里，避免所有 skill / MCP / sensor / graph 卸载校验失败。旧 `default` graph 不再被视为内置，因此会显示删除操作并可移除；只有随包 `skill_eval` graph 保持保护。
 - **GenUI 中文对象键**：DSL 词法器现在接受 CJK 标识符，`{名称: ...}` 无需引号即可解析；带引号的键仍然等价。
 - **GenUI 分段控件换行**：`SegmentedControl` 标签不再在胶囊内换行；窄容器横向滚动或整体换行，`Row` 可选择换行。
