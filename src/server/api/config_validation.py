@@ -54,7 +54,7 @@ def load_json_data(path: str, default: Any, log_prefix: str = "[Config API]") ->
             return json.load(f)
     except Exception as e:
         if log_prefix:
-            print(f"{log_prefix} 读取 {os.path.basename(path)} 失败: {e}")
+            print(f"[Error]{log_prefix} Failed to read {os.path.basename(path)}: {e}")
         return default
 
 

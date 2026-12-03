@@ -205,7 +205,7 @@ def maybe_weekly_prune() -> None:
             return
         prune_build_cache(_log)
     except Exception as e:
-        print(f"[DiskMaintenance] 定期清理构建缓存失败(忽略): {e}")
+        print(f"[Warn][Disk] Periodic build cache cleanup failed (ignored): {e}")
 
 
 def rebuild_sandbox() -> tuple[bool, str]:

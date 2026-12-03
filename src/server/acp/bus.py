@@ -66,7 +66,7 @@ class AcpEventBus:
                 # 同步消费者（stdio 桥）
                 cb(envelope)
         except Exception as e:
-            print(f"[ACP Bus] 事件投递失败（已吞）: {e}")
+            print(f"[Warn][ACP] Event delivery failed (swallowed): {e}")
 
 
 _bus = AcpEventBus()

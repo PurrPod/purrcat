@@ -25,13 +25,13 @@ SANDBOX_IMAGE_SOURCES = [
     f"docker.io/sukice/{IMAGE_TAG}",
 ]
 DOCKER_NOT_FOUND_HINT = (
-    "[*] 未检测到 Docker。沙盒功能（Bash 执行）将不可用。\n"
-    "    安装指引: https://docs.docker.com/get-docker/\n"
-    "    Windows 推荐 Docker Desktop（需要启用 WSL2），安装后重启系统。"
+    "[Warn][Sandbox] Docker not found; sandbox Bash execution is unavailable.\n"
+    "    Install: https://docs.docker.com/get-docker/\n"
+    "    Windows: Docker Desktop with WSL2, then reboot."
 )
 DOCKER_DAEMON_HINT = (
-    "[*] 检测到 Docker CLI，但 daemon 未启动。\n"
-    "    请先启动 Docker Desktop / dockerd，然后重试。"
+    "[Warn][Sandbox] Docker CLI found but daemon is not running.\n"
+    "    Start Docker Desktop / dockerd and retry."
 )
 
 _sandbox_lock = threading.Lock()
@@ -150,19 +150,20 @@ def ensure_sandbox_image() -> None:
 
     def _do_pull():
         try:
-            print("[*] 未检测到沙盒镜像，后台开始多源拉取...")
-            print("    首次下载可能需要几分钟，取决于网络。")
+            print("[Info][Sandbox] Sandbox image not found; pulling from multiple sources in background ...")
+            print("    First download may take a few minutes depending on network.")
             ok = pull_sandbox_image(docker)
             if ok:
-                print(f"[+] 沙盒镜像已就绪: {SANDBOX_IMAGE_TAG}")
+                print(f"[Info][Sandbox] Sandbox image ready: {SANDBOX_IMAGE_TAG}")
             else:
-                print("[!] 所有镜像源均拉取失败。")
+                print("[Error][Sandbox] All image sources failed.")
                 print(
-                    "    可在 配置中心 → 部署 → 镜像源 设置自定义源后重试，"
-                    "或手动拉取任一源后执行 docker tag <镜像> my_agent_env:latest"
+                    "    Set a custom source in Settings > Deploy > Registry and retry, "
+                    "or pull any source manually and run: "
+                    "docker tag <image> my_agent_env:latest"
                 )
         except Exception as e:
-            print(f"[!] 沙盒镜像下载异常: {e}")
+            print(f"[Error][Sandbox] Sandbox image pull failed: {e}")
         finally:
             _sandbox_running.clear()
 

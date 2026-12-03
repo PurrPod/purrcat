@@ -94,7 +94,7 @@ def ensure_builtin_worker_paradigms() -> list[str]:
         if not os.path.exists(target):
             with open(target, "w", encoding="utf-8") as f:
                 f.write(builtin_worker_text(filename))
-            print(f"[+] 内置 Worker 范式已同步: {target}")
+            print(f"[Info][Init] Builtin worker paradigm synced: {target}")
         paths.append(target)
     return paths
 

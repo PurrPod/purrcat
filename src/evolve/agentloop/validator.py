@@ -20,7 +20,7 @@ import sys
 try:
     import yaml
 except ImportError:  # 沙盒裸 python 环境下给出可读提示
-    print("缺少依赖 pyyaml，请用 `uv run evals/validate.py` 运行本脚本")
+    print("[Error] Missing dependency pyyaml; run this script with `uv run evals/validate.py`")
     sys.exit(2)
 
 
@@ -578,18 +578,18 @@ def _print_report(title, report):
     print("=" * 56)
     for c in report["checks"]:
         if c["ok"]:
-            mark = "✅"
+            mark = "PASS"
         elif c["level"] == "error":
-            mark = "❌"
+            mark = "FAIL"
         else:
-            mark = "⚠️ "
+            mark = "WARN"
         line = f"  {mark} [{c['level']}] {c['title']}"
         if not c["ok"] and c["detail"]:
-            line += f" — {c['detail']}"
+            line += f" - {c['detail']}"
         print(line)
     print(
-        f"\n错误 {report['errors']}，警告 {report['warnings']}，"
-        f"结论：{'✅ 通过' if report['ok'] else '❌ 未通过'}"
+        f"\nErrors: {report['errors']}, warnings: {report['warnings']}, "
+        f"result: {'PASS' if report['ok'] else 'FAIL'}"
     )
     return report["ok"]
 
@@ -597,10 +597,10 @@ def _print_report(title, report):
 def main():
     path, name = _locate_config()
     if not path:
-        print("❌ 未在沙盒根目录找到 agentloop YAML（*.yaml/*.yml）")
+        print("[Error] No agentloop YAML found in sandbox root (*.yaml/*.yml)")
         return 1
     report = validate_agentloop_file(path, expected_name=name)
-    ok = _print_report(f"AgentLoop 校验：{os.path.basename(path)}", report)
+    ok = _print_report(f"AgentLoop validation: {os.path.basename(path)}", report)
 
     # 落盘结论，供宿主/前端读取
     out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "outputs")
@@ -612,7 +612,8 @@ def main():
         pass
 
     print(
-        "\n提示：修正 ✗ 项后重跑本脚本；全绿后再用 KernelUpgrade(action='merge', type='agentloop') 申请合并。"
+        "\nFix failed checks and rerun; once all pass, request merge via "
+        "KernelUpgrade(action='merge', type='agentloop')."
     )
     return 0 if ok else 1
 

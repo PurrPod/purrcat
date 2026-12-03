@@ -56,6 +56,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### Changed
 
+- **Console logs**: backend `print` output is now concise English with `[Info]` / `[Debug]` / `[Warn]` / `[Error]` tags, with no emoji or Chinese characters; verbose internal traces are marked `[Debug]`.
 - **Release automation**: publishing a GitHub Release or running the `PurrCat Release` workflow now builds the Windows portable installer on `windows-latest` with `npm run dist:installer` and uploads `PurrCat-Setup-<version>.exe` to the release; package versions are synced from the tag automatically.
 - **Installer UX**: setup is now a single centered column with actions grouped in the footer; picking an install folder appends `PurrCat`; the model step takes model name (`deepseek-flash`), API key and base URL (`https://api.deepseek.com`) with a "configure later" path; dependency checks add Git with one-click install; the window shows version 1.2.0.
 - **Local API binding**: the backend listens on `127.0.0.1` by default (set `PURRCAT_API_HOST=0.0.0.0` to let the Docker sandbox reach it), so first launch triggers at most one Windows firewall prompt.
@@ -196,6 +197,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### 变更
 
+- **控制台日志**：后端 `print` 输出统一为简洁英文，带 `[Info]` / `[Debug]` / `[Warn]` / `[Error]` 标签，不再包含 emoji 与中文；内部诊断信息统一标记为 `[Debug]`。
 - **自动发版**：在 GitHub 发布 Release 或手动运行 `PurrCat Release` workflow 时，会在 `windows-latest` 上执行 `npm run dist:installer` 打包 Windows 便携安装器，并把 `PurrCat-Setup-<version>.exe` 上传到对应 Release；版本号自动从 tag 同步。
 - **安装器体验**：改为居中的单列布局与底部分组按钮；浏览选择安装目录后自动补上 `PurrCat`；模型页改为模型名称（默认 `deepseek-flash`）、API Key、接口地址（默认 `https://api.deepseek.com`）三项输入，并支持稍后配置；依赖检查新增 Git 与一键安装；版本显示 1.2.0。
 - **本地 API 监听**：后端默认只监听 `127.0.0.1`（需要 Docker 沙盒访问时设置 `PURRCAT_API_HOST=0.0.0.0`），首次启动最多只弹一次 Windows 防火墙提示。

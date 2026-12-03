@@ -83,7 +83,7 @@ def test_read_json_if_exists_handles_missing_valid_and_broken(tmp_path, capsys):
     broken = tmp_path / "broken.json"
     broken.write_text("{not-json", encoding="utf-8")
     assert config._read_json_if_exists(str(broken)) == {}
-    assert "加载 JSON 文件失败" in capsys.readouterr().out
+    assert "Failed to load JSON file" in capsys.readouterr().out
 
 
 def test_config_getters_return_empty_when_files_missing(tmp_path, monkeypatch):

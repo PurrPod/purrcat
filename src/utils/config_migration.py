@@ -252,7 +252,7 @@ def _backup(path: str, backup_dir: str) -> str | None:
         shutil.copy2(path, target)
         return target
     except OSError as e:
-        print(f"[Config] 备份失败 {path}: {e}")
+        print(f"[Warn][Config] Backup failed {path}: {e}")
         return None
 
 
@@ -297,7 +297,7 @@ def migrate_configs(
                     try:
                         os.replace(spec.path, f"{spec.path}.corrupt-{int(time.time())}")
                     except OSError as e:
-                        print(f"[Config] 损坏文件留档失败 {spec.path}: {e}")
+                        print(f"[Warn][Config] Failed to archive corrupt file {spec.path}: {e}")
                 new = dict(spec.template())
                 new[CONFIG_VERSION_KEY] = LATEST_VERSION
                 _write(spec.path, new)
@@ -346,7 +346,7 @@ def migrate_configs(
         except Exception as e:  # 单文件失败不影响其它文件
             item["error"] = str(e)
             item["action"] = "failed"
-            print(f"[Config] 迁移失败 {spec.path}: {e}")
+            print(f"[Error][Config] Migration failed {spec.path}: {e}")
         results.append(item)
 
     return {

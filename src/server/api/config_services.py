@@ -107,7 +107,7 @@ def purge_sensor(name: str) -> dict:
 
         stopped = get_manager().stop_sensor(name)
     except Exception as e:
-        print(f"[Config API] 彻底删除时停止 Sensor 失败 {name}: {e}")
+        print(f"[Warn][Config] Failed to stop sensor during purge {name}: {e}")
 
     script_path = os.path.join(SENSOR_EXTENSION_DIR, f"{name}.py")
     file_deleted = False
@@ -134,7 +134,7 @@ def purge_sensor(name: str) -> dict:
                     text=True,
                 )
         except Exception as e:
-            print(f"[Config API] 彻底删除时 git rm 失败 {name}: {e}")
+            print(f"[Warn][Config] git rm failed during purge {name}: {e}")
     if not file_deleted and os.path.isfile(script_path):
         try:
             os.remove(script_path)
@@ -196,7 +196,7 @@ def setup_data_root(payload: Dict[str, Any]) -> dict:
     if not save_global_setting("data_root", value):
         raise HTTPException(status_code=500, detail="保存数据盘配置失败")
 
-    print(f"[Config API] 首次启动数据盘已设置: {value}（重启后生效）")
+    print(f"[Info][Config] Initial data root set: {value} (takes effect after restart)")
     return {"status": "ok", "data_root": value, "message": "数据盘设置成功，重启后生效"}
 
 
@@ -257,8 +257,8 @@ def change_data_root(payload: Dict[str, Any]) -> dict:
     _destroy_sandbox_container()
 
     print(
-        f"[Config API] 数据根目录已切换: {old_root} -> {new_root}"
-        f"（复制 {copied_files} 个文件，旧数据保留，重启后生效）"
+        f"[Info][Config] Data root switched: {old_root} -> {new_root} "
+        f"({copied_files} files copied; old data kept, restart to apply)"
     )
     return {
         "status": "ok",
@@ -284,12 +284,12 @@ def _destroy_sandbox_container():
         if container.status == "running":
             container.stop(timeout=2)
         container.remove(force=True)
-        print("[Config API] 旧沙盒容器 (agent_computer) 已销毁，重启后按新数据根重建")
+        print("[Info][Config] Old sandbox container (agent_computer) removed; recreated after restart")
     except NotFound:
         pass  # 本来就没有容器
     except Exception as e:
         # docker 未装/引擎未启动：忽略，重启后 get_docker_manager 会按新 AGENT_VM_DIR 创建
-        print(f"[Config API] 销毁旧沙盒容器失败(忽略，重启后重建): {e}")
+        print(f"[Warn][Config] Failed to remove old sandbox container (ignored, recreated after restart): {e}")
 
 
 # ── 部署与磁盘维护 ──
@@ -492,6 +492,6 @@ def apply_sandbox_mounts() -> dict:
     try:
         get_docker_manager().apply_mounts()
     except Exception as e:
-        print(f"[!] 应用沙盒挂载失败: {e}")
+        print(f"[Error][Sandbox] Failed to apply sandbox mounts: {e}")
         raise HTTPException(status_code=500, detail=f"应用挂载失败：{e}") from e
     return {"status": "ok", **list_sandbox_mounts()}

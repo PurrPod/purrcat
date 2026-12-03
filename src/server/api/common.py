@@ -27,7 +27,7 @@ def save_json_file(path: str, data: Any, log_prefix: str = "[Config API]") -> bo
             json.dump(data, f, indent=2, ensure_ascii=False)
         return True
     except Exception as e:
-        print(f"{log_prefix} 保存配置文件失败 {path}: {e}")
+        print(f"[Error]{log_prefix} Failed to save config file {path}: {e}")
         return False
 
 

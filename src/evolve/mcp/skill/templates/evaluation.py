@@ -177,7 +177,7 @@ async def main():
             encoding="utf-8",
         ) as f:
             json.dump(results, f, ensure_ascii=False, indent=2)
-    print("✅ 执行完毕")
+    print("[Info] Execution finished")
 
 
 if __name__ == "__main__":

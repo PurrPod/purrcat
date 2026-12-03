@@ -118,7 +118,7 @@ def save_mounts(mounts: Iterable[dict]) -> bool:
             json.dump({"mounts": normalized}, f, indent=4, ensure_ascii=False)
         return True
     except Exception as e:
-        print(f"[Mounts] 保存挂载配置失败: {e}")
+        print(f"[Error][Mounts] Failed to save mount config: {e}")
         return False
 
 

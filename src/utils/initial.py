@@ -58,7 +58,7 @@ def sync_builtin_skills() -> list[str]:
         shutil.copytree(src, dst)
         synced.append(name)
     for name in synced:
-        print(f"[+] 内置技能已同步: {name}")
+        print(f"[Info][Init] Builtin skill synced: {name}")
     return synced
 
 
@@ -87,7 +87,7 @@ def _generate_all_configs():
     try:
         get_acp_token()
     except Exception as e:
-        print(f"[!] ACP token 预生成失败: {e}")
+        print(f"[Warn][Init] Failed to pre-generate ACP token: {e}")
 
     # ACP 转接脚本部署/刷新（幂等）：~/.purrcat/bin/acp_relay.py
     deploy_acp_relay()
@@ -98,7 +98,7 @@ def _generate_all_configs():
 
     sync_builtin_skills()
 
-    print(f"[+] 配置目录已就绪: {PURRCAT_DIR}")
+    print(f"[Info][Init] Config directory ready: {PURRCAT_DIR}")
 
 
 # ==========================================
@@ -115,7 +115,7 @@ def deploy_acp_relay(force: bool = False) -> bool:
     """
     src = os.path.join(BASE_DIR, "scripts", "acp_relay.py")
     if not os.path.isfile(src):
-        print(f"[!] ACP relay 内置源缺失: {src}")
+        print(f"[Warn][Init] ACP relay source missing: {src}")
         return False
     try:
         with open(src, "r", encoding="utf-8") as f:
@@ -125,10 +125,10 @@ def deploy_acp_relay(force: bool = False) -> bool:
                 if f.read() == source:
                     return True  # 已是最新，无需动
         write_text(ACP_RELAY_PATH, source)
-        print(f"[+] ACP relay 已部署: {ACP_RELAY_PATH}")
+        print(f"[Info][Init] ACP relay deployed: {ACP_RELAY_PATH}")
         return True
     except Exception as e:
-        print(f"[!] ACP relay 部署失败: {e}")
+        print(f"[Error][Init] ACP relay deployment failed: {e}")
         return False
 
 
@@ -146,7 +146,7 @@ def ensure_initialized():
     """
     first_run = not os.path.exists(PURRCAT_DIR)
     if first_run:
-        print("[*] 首次运行，正在自动初始化 ~/.purrcat 配置目录...")
+        print("[Info][Init] First run; initializing ~/.purrcat ...")
     _generate_all_configs()
 
     # 🌟 文件级版本/结构检测：缺失补模板、旧版删废弃字段并迁移、损坏文件备份后重建；
@@ -157,14 +157,14 @@ def ensure_initialized():
         report = migrate_configs()
         if report["changed"]:
             print(
-                f"[+] 配置结构已迁移 {report['changed']} 项"
-                + (f"（备份: {report['backup_dir']}）" if report["backup_dir"] else "")
+                f"[Info][Init] Migrated config structure: {report['changed']} item(s)"
+                + (f" (backup: {report['backup_dir']})" if report["backup_dir"] else "")
             )
         for item in report["files"]:
             if item.get("error"):
-                print(f"[!] 配置迁移失败 {item['path']}: {item['error']}")
+                print(f"[Warn][Init] Config migration failed {item['path']}: {item['error']}")
     except Exception as e:
-        print(f"[!] 配置结构检测失败: {e}")
+        print(f"[Warn][Init] Config structure check failed: {e}")
 
     # 内置图（skill_eval）落盘到用户图目录，缺失或被改动时用模板修复
     from src.harness.graph_init import ensure_builtin_graphs
@@ -181,5 +181,5 @@ def ensure_initialized():
     ensure_builtin_worker_paradigm()
 
     if first_run:
-        print(f"[*] 请编辑 {MODEL_CONFIG_PATH} 填入你的 Agent 模型和 API Key")
+        print(f"[Info][Init] Edit {MODEL_CONFIG_PATH} to set your Agent model and API key")
         print("")

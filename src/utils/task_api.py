@@ -107,9 +107,9 @@ def delete_task(task_id: str):
     if checkpoint_dir and os.path.exists(checkpoint_dir):
         try:
             shutil.rmtree(checkpoint_dir)
-            print(f"[DEBUG] 已删除任务文件夹: {checkpoint_dir}")
+            print(f"[Debug][Task] Removed task folder: {checkpoint_dir}")
         except Exception as e:
-            print(f"[ERROR] 删除任务文件夹失败: {e}")
+            print(f"[Error][Task] Failed to remove task folder: {e}")
             return False
 
     return True

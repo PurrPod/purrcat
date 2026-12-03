@@ -54,7 +54,7 @@ def list_projects_api():
             project["repo_path"] = ProjectStore.repo_dir(project["id"])
         return projects
     except Exception as e:
-        print(f"[ERROR] /api/projects - 异常: {e}")
+        print(f"[Error][API] /api/projects failed: {e}")
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -69,7 +69,7 @@ def create_project_api(req: ProjectCreateReq):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        print(f"[ERROR] /api/projects - 异常: {e}")
+        print(f"[Error][API] /api/projects failed: {e}")
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -87,7 +87,7 @@ def update_project_api(project_id: str, req: ProjectUpdateReq):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        print(f"[ERROR] /api/projects/{project_id} - 异常: {e}")
+        print(f"[Error][API] /api/projects/{project_id} failed: {e}")
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -127,7 +127,7 @@ def delete_project_api(project_id: str, delete_sessions: bool = False):
             deleted += 1
         except Exception as e:
             failed += 1
-            print(f"[ERROR] 删除项目内会话 {sid} 失败: {e}")
+            print(f"[Error][API] Failed to delete session {sid} in project: {e}")
     if failed:
         raise HTTPException(
             status_code=500,

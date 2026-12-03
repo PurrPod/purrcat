@@ -181,10 +181,10 @@ def _hot_restart_sensors():
             manager = get_manager()
             manager.stop_all()
             manager.load_and_start_all()
-            print("✅ [Sensor工厂] 合并后热重启完成")
+            print("[Info][Sensor] Hot restart complete after merge")
         except Exception as e:
             print(
-                f"⚠️ [Sensor工厂] 合并后热重启失败（不影响代码合并，可手动 reload）: {e}"
+                f"[Warn][Sensor] Hot restart after merge failed (merge is unaffected; reload manually): {e}"
             )
 
     threading.Thread(

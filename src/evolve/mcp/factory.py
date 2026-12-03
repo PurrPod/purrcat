@@ -55,10 +55,10 @@ def _hot_reload_after_merge():
             MCPSearcher().reload_index()
             rebuild_vectors_async()
             print(
-                f"✅ [MCP工厂] 合并后热加载完成，系统共载入 {len(schemas)} 个 MCP 工具"
+                f"[Info][MCP] Hot reload complete after merge; loaded {len(schemas)} MCP tools"
             )
         except Exception as e:
-            print(f"⚠️ [MCP工厂] 合并后热加载失败（不影响代码合并，可手动刷新）: {e}")
+            print(f"[Warn][MCP] Hot reload after merge failed (merge is unaffected; refresh manually): {e}")
             # 失败必须让用户看见：否则只会在之后表现为"调得到工具、但 fetch 查不到服务器"
             try:
                 from src.agent.manager import manager
@@ -72,7 +72,7 @@ def _hot_reload_after_merge():
                     type="system",
                 )
             except Exception as notify_err:
-                print(f"⚠️ [MCP工厂] 热加载失败通知也发送失败: {notify_err}")
+                print(f"[Warn][MCP] Failed to send hot reload failure notice: {notify_err}")
 
     threading.Thread(target=_worker, daemon=True, name="MCP-Merge-HotReload").start()
 
@@ -91,7 +91,7 @@ def _stop_running_mcp(server_name: str, target_dir: str):
         fut = asyncio.run_coroutine_threadsafe(_close_mcp_session(server_name), loop)
         fut.result(timeout=30)
     except Exception as e:
-        print(f"[MCP工厂] 优雅关闭 {server_name} 失败，将尝试强制结束进程: {e}")
+        print(f"[Warn][MCP] Graceful shutdown of {server_name} failed; forcing process kill: {e}")
 
     _kill_processes_by_dir(target_dir)
     time.sleep(0.5)

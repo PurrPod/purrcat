@@ -132,7 +132,7 @@ def _load_json_file(file_path: str) -> dict:
         with open(file_path, "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception as e:
-        print(f"[Config] 加载 JSON 文件失败 {file_path}: {e}")
+        print(f"[Warn][Config] Failed to load JSON file {file_path}: {e}")
         return {}
 
 
@@ -147,7 +147,7 @@ def _save_json_file(file_path: str, data: dict) -> bool:
             json.dump(data, f, indent=2, ensure_ascii=False)
         return True
     except Exception as e:
-        print(f"[Config] 保存 JSON 文件失败 {file_path}: {e}")
+        print(f"[Error][Config] Failed to save JSON file {file_path}: {e}")
         return False
 
 
@@ -196,7 +196,7 @@ def save_global_setting(key: str, value: Any) -> bool:
             with open(GLOBAL_CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump(settings, f, indent=4, ensure_ascii=False)
         except Exception as e:
-            print(f"[Config] 保存全局配置失败: {e}")
+            print(f"[Error][Config] Failed to save global settings: {e}")
             ok = False
     return ok
 

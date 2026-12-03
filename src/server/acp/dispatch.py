@@ -70,12 +70,12 @@ def save_inbound_file(source: str, params: dict) -> dict | None:
     try:
         data = base64.b64decode(params.get("content_b64") or "")
     except Exception as e:
-        print(f"❌ [ACP] {source} 上传文件 base64 解码失败: {e}")
+        print(f"[Error][ACP] {source} upload base64 decode failed: {e}")
         return None
     if not data:
         return None
     if len(data) > MAX_SENSOR_FILE_BYTES:
-        print(f"⚠️ [ACP] {source} 上传文件超过 20MB 上限，已丢弃")
+        print(f"[Warn][ACP] {source} upload exceeds 20MB limit; dropped")
         return None
 
     # 文件名只保留 basename 并清洗 Windows 非法字符，防路径穿越
@@ -160,7 +160,7 @@ def _handle_launch_task(req: dict) -> dict:
             )
             loop.run_until_complete(task.run())
         except Exception as e:
-            print(f"❌ [ACP] 后台任务执行崩溃: {e}")
+            print(f"[Error][ACP] Background task crashed: {e}")
 
     threading.Thread(target=_run_bg_task, daemon=True).start()
     return _rpc_result(req.get("id"), {"launched": True})

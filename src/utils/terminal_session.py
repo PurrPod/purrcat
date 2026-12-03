@@ -266,7 +266,7 @@ def run_command(command: str, session_id: str = DEFAULT_SESSION_ID) -> bool:
         get_session(session_id).run(command)
         return True
     except Exception as e:
-        print(f"[Warn] terminal session '{session_id}' 执行失败: {e}")
+        print(f"[Warn][Terminal] Session '{session_id}' command failed: {e}")
         return False
 
 

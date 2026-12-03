@@ -160,7 +160,7 @@ def migrate_graphs_to_folders(root: Optional[str] = None) -> List[str]:
             with open(src_path, "r", encoding="utf-8") as f:
                 graph_data = json.load(f)
         except Exception as e:
-            print(f"⚠️ [Graph迁移] 跳过无法解析的 {entry}: {e}")
+            print(f"[Warn][Graph] Skipping unparsable {entry}: {e}")
             continue
 
         graph_data = upgrade_required_inputs(graph_data)
@@ -179,6 +179,7 @@ def migrate_graphs_to_folders(root: Optional[str] = None) -> List[str]:
             with open(note, "w", encoding="utf-8") as f:
                 f.write(deprecated_note(removed))
             print(
-                f"⚠️ [Graph迁移] {name} 引用已移除节点: {removed}（已写入 DEPRECATED_NODES.txt）"
+                f"[Warn][Graph] {name} references removed nodes: {removed} "
+                "(written to DEPRECATED_NODES.txt)"
             )
     return migrated

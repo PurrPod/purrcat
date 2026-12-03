@@ -204,7 +204,8 @@ def ensure_embedding_model() -> None:
     # 否则会下到默认位置，等用户选好数据盘后还得重下
     if not is_data_root_configured():
         print(
-            "[*] 数据根目录尚未配置，跳过嵌入模型下载（可在应用内 配置中心 → 部署 页安装）"
+            "[Info][Embedding] Data root not configured; skipping embedding model "
+            "download (install from Settings > Deploy)"
         )
         return
 
@@ -216,8 +217,8 @@ def ensure_embedding_model() -> None:
         return
     if state == "outdated":
         print(
-            f"[!] 嵌入模型不是当前版本（需要 {MODEL_NAME}），已跳过自动替换；"
-            "请在 配置中心 → 记忆 页更新"
+            f"[Warn][Embedding] Embedding model is outdated (requires {MODEL_NAME}); "
+            "auto-replace skipped. Update from Settings > Memory"
         )
         return
 
@@ -231,16 +232,16 @@ def ensure_embedding_model() -> None:
 
     def _do_download():
         try:
-            print("[*] 正在后台下载嵌入模型（int8 约 135MB）...")
+            print("[Info][Embedding] Downloading embedding model in background (int8, ~135MB) ...")
             download_model()
-            print("[+] 嵌入模型下载完成！")
+            print("[Info][Embedding] Embedding model download complete")
             # 依赖检查可能已写入「嵌入模型未就绪」请求，下载完成后重新核对并清除
             from src.utils.dependency_check import check_and_warn_dependencies
 
             check_and_warn_dependencies()
         except Exception as e:
-            print(f"[!] 嵌入模型下载失败: {e}")
-            print("    可稍后在应用内 配置中心 → 部署 页重试")
+            print(f"[Error][Embedding] Embedding model download failed: {e}")
+            print("    Retry later from Settings > Deploy")
         finally:
             _downloading_flag.clear()
 

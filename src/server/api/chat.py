@@ -124,7 +124,7 @@ def get_sessions():
         sessions_dict = get_session_list()
         return build_session_list(sessions_dict)
     except Exception as e:
-        print(f"[ERROR] /api/sessions - 异常: {e}")
+        print(f"[Error][API] /api/sessions failed: {e}")
         traceback.print_exc()
         raise
 
@@ -173,7 +173,7 @@ def checkout_session_api(session_id: str):
         switch_session(session_id)
         return {"status": "ok"}
     except Exception as e:
-        print(f"[ERROR] /api/sessions/{session_id}/checkout - 异常: {e}")
+        print(f"[Error][API] /api/sessions/{session_id}/checkout failed: {e}")
         traceback.print_exc()
         raise
 
@@ -189,7 +189,7 @@ def get_session_history_api(session_id: str, branch_id: str = "main"):
 
         return attach_history_apps(history)
     except Exception as e:
-        print(f"[ERROR] /api/sessions/{session_id} - 异常: {e}")
+        print(f"[Error][API] /api/sessions/{session_id} failed: {e}")
         traceback.print_exc()
         raise
 
@@ -224,7 +224,7 @@ def create_new_session(req: NewSessionReq):
         )
         return {"id": session_id, "alias": req.alias or session_id}
     except Exception as e:
-        print(f"[ERROR] /api/sessions/new - 异常: {e}")
+        print(f"[Error][API] /api/sessions/new failed: {e}")
         traceback.print_exc()
         raise
 
@@ -259,7 +259,7 @@ def switch_session_paradigm_api(session_id: str, req: ParadigmSwitchReq):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        print(f"[ERROR] /api/sessions/{session_id}/paradigm - 异常: {e}")
+        print(f"[Error][API] /api/sessions/{session_id}/paradigm failed: {e}")
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e)) from e
     return {
@@ -283,7 +283,7 @@ def branch_session_api(session_id: str, req: BranchSessionReq):
 
         return {"id": new_id, "alias": req.alias}
     except Exception as e:
-        print(f"[ERROR] /api/sessions/{session_id}/branch - 异常: {e}")
+        print(f"[Error][API] /api/sessions/{session_id}/branch failed: {e}")
         traceback.print_exc()
         raise
 
@@ -295,7 +295,7 @@ def delete_session_api(session_id: str):
         delete_session(session_id)
         return {"status": "ok"}
     except Exception as e:
-        print(f"[ERROR] /api/sessions/{session_id} - 异常: {e}")
+        print(f"[Error][API] /api/sessions/{session_id} failed: {e}")
         traceback.print_exc()
         raise
 
@@ -321,7 +321,7 @@ def chat(req: ChatReq, background_tasks: BackgroundTasks):
             "processed_message": processed_message,
         }
     except Exception as e:
-        print(f"[ERROR] /api/chat - 异常: {e}")
+        print(f"[Error][API] /api/chat failed: {e}")
         traceback.print_exc()
         raise
 
@@ -346,7 +346,7 @@ def chat_batch(req: ChatBatchReq, background_tasks: BackgroundTasks):
 
         return {"status": "processing", "processed_events": processed_events}
     except Exception as e:
-        print(f"[ERROR] /api/chat/batch - 异常: {e}")
+        print(f"[Error][API] /api/chat/batch failed: {e}")
         traceback.print_exc()
         raise
 
@@ -360,7 +360,7 @@ def get_session_status(session_id: str):
         _ensure_manager_initialized()
         return build_session_status(get_agent_status(), session_id)
     except Exception as e:
-        print(f"[ERROR] /api/sessions/{session_id}/status - 异常: {e}")
+        print(f"[Error][API] /api/sessions/{session_id}/status failed: {e}")
         traceback.print_exc()
         return {"is_thinking": False, "state": "idle"}
 
@@ -376,7 +376,7 @@ def force_interrupt_api():
         ok = agent_force_interrupt()
         return {"status": "ok" if ok else "no_agent", "interrupted": ok}
     except Exception as e:
-        print(f"[ERROR] /api/chat/interrupt - 异常: {e}")
+        print(f"[Error][API] /api/chat/interrupt failed: {e}")
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -392,7 +392,7 @@ def compress_memory_api(background_tasks: BackgroundTasks):
         background_tasks.add_task(_run_memory_compression)
         return {"status": "processing"}
     except Exception as e:
-        print(f"[ERROR] /api/chat/compress-memory - 异常: {e}")
+        print(f"[Error][API] /api/chat/compress-memory failed: {e}")
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -400,9 +400,12 @@ def compress_memory_api(background_tasks: BackgroundTasks):
 def _run_memory_compression():
     try:
         ok = flush_agent_memory()
-        print(f"[Memory] 手动记忆压缩完成: {'成功' if ok else '失败(无Agent实例)'}")
+        print(
+            f"[Info][Memory] Manual memory compression finished: "
+            f"{'success' if ok else 'failed (no agent instance)'}"
+        )
     except Exception as e:
-        print(f"[ERROR] 记忆压缩后台任务异常: {e}")
+        print(f"[Error][Memory] Compression background task failed: {e}")
         traceback.print_exc()
 
 

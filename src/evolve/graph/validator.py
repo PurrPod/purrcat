@@ -435,19 +435,19 @@ def _print_report(title, report):
     print("=" * 68)
     for i, c in enumerate(checks, 1):
         if c["ok"]:
-            mark = "✅ PASS"
+            mark = "PASS"
         elif c["level"] == "error":
-            mark = "❌ FAIL"
+            mark = "FAIL"
         else:
-            mark = "⚠️  WARN"
+            mark = "WARN"
         line = f"{i:>2}. {mark} [{c['level']}] {c['title']}"
         if c["detail"]:
-            line += f" — {c['detail']}"
+            line += f" - {c['detail']}"
         print(line)
     print(
-        f"\n共 {total} 项，通过 {passed}/{total}；"
-        f"错误 {report['errors']}，警告 {report['warnings']}，"
-        f"结论：{'✅ 通过' if report['ok'] else '❌ 未通过'}"
+        f"\nTotal: {total}, passed: {passed}/{total}; "
+        f"errors: {report['errors']}, warnings: {report['warnings']}, "
+        f"result: {'PASS' if report['ok'] else 'FAIL'}"
     )
     return report["ok"]
 
@@ -455,10 +455,10 @@ def _print_report(title, report):
 def main():
     folder, name = _locate_folder()
     if not folder:
-        print("❌ 未在沙盒中找到含 graph.json 的文件夹")
+        print("[Error] No folder containing graph.json found in sandbox")
         return 1
     report = validate_graph_folder(folder, expected_name=name)
-    ok = _print_report(f"Graph 校验：{name}/graph.json", report)
+    ok = _print_report(f"Graph validation: {name}/graph.json", report)
 
     out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "outputs")
     try:
@@ -469,7 +469,8 @@ def main():
         pass
 
     print(
-        "\n提示：修正 ✗ 项后重跑本脚本；全绿后再用 KernelUpgrade(action='merge', type='graph') 申请合并。"
+        "\nFix failed checks and rerun; once all pass, request merge via "
+        "KernelUpgrade(action='merge', type='graph')."
     )
     return 0 if ok else 1
 
