@@ -28,6 +28,8 @@ curl -fsSL https://raw.githubusercontent.com/PurrPod/purrcat/main/install.sh | b
 
 **Windows（PowerShell）**
 
+也可以从 [Release](https://github.com/PurrPod/purrcat/releases) 下载安装包，或使用下面的脚本：
+
 ```powershell
 irm https://raw.githubusercontent.com/PurrPod/purrcat/main/install.ps1 | iex
 ```
@@ -41,7 +43,7 @@ purrcat desktop start # 启动 Electron 桌面端
 purrcat desktop update # 更新源码并刷新依赖
 ```
 
-> **安装说明：** 目前仅提供源码安装方式，不提供预打包的桌面安装包。Windows 安装流程验证较充分；macOS / Linux 的测试覆盖相对有限。Windows 下安装 Docker Desktop 后，需要手动启动一次以完成初始化并接受相关协议。
+> **安装说明：** Windows 也可以从 [Release](https://github.com/PurrPod/purrcat/releases) 页面下载预打包安装包；推荐源码安装，以便及时获取最新功能与修复。Windows 安装流程验证较充分；macOS / Linux 的测试覆盖相对有限。Windows 下安装 Docker Desktop 后，需要手动启动一次以完成初始化并接受相关协议。
 
 ### API 端口
 

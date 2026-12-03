@@ -16,7 +16,7 @@ Let expression no longer be a lossy compression — let the Agent work your way.
 
 ## Quickstart
 
-> PurrCat is still iterating quickly. Installing from source is recommended so you can pick up the latest features and fixes as they land.
+> PurrCat is still iterating quickly. Installing from source is recommended so you can pick up the latest features and fixes as they land. 
 
 ### One-line install
 
@@ -27,6 +27,8 @@ curl -fsSL https://raw.githubusercontent.com/PurrPod/purrcat/main/install.sh | b
 ```
 
 **Windows (PowerShell)**
+
+You can download from [Release](https://github.com/PurrPod/purrcat/releases) or use the script below:
 
 ```powershell
 irm https://raw.githubusercontent.com/PurrPod/purrcat/main/install.ps1 | iex
@@ -41,7 +43,7 @@ purrcat desktop start # Launch the Electron desktop app
 purrcat desktop update # Update the source and refresh dependencies
 ```
 
-> **Installation notes:** Only source installation is currently offered — there are no pre-packaged desktop installers. The Windows flow is well tested; macOS / Linux have more limited test coverage. On Windows, Docker Desktop must be launched manually once after installation to complete setup and accept its agreement.
+> **Installation notes:** Windows also offers a pre-packaged installer on the [Releases](https://github.com/PurrPod/purrcat/releases) page; source installation remains recommended so you can pick up the latest features and fixes. The Windows source flow is well tested; macOS / Linux have more limited test coverage. On Windows, Docker Desktop must be launched manually once after installation to complete setup and accept its agreement.
 
 ### API port
 
