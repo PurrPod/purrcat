@@ -1133,6 +1133,25 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 | --- | --- | --- |
 | 200 | Successful Response | - |
 
+### `GET /api/config/update`
+
+**标题**：Api Check Update
+
+对比当前版本与 GitHub 最新发行版，返回版本号、更新说明与发行页链接。
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| force | query | boolean | 否 | 忽略缓存，强制重新检查 |
+
+#### 响应
+
+| 状态码 | 描述 | Schema |
+| --- | --- | --- |
+| 200 | Successful Response | - |
+| 422 | Validation Error | HTTPValidationError |
+
 ## DAG Graphs
 
 ### `GET /api/graphs`

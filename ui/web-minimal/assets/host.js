@@ -527,9 +527,9 @@
     { key: "task", title: "\u540E\u53F0\u6A21\u578B" },
     { key: "vision", title: "\u89C6\u89C9\u987E\u95EE" }
   ];
-  var DEPLOY_ITEMS = ["uv", "node", "sandbox", "embedding"];
-  var DEPLOY_LABEL = { uv: "uv", node: "node", sandbox: "Docker \u6C99\u76D2", embedding: "embedding" };
-  var DEPLOY_DESC = { uv: "Python \u4F9D\u8D56\u4E0E\u8FD0\u884C\u73AF\u5883", node: "\u524D\u7AEF\u5BBF\u4E3B\u4E0E\u63D2\u4EF6\u6784\u5EFA", sandbox: "Docker \u9694\u79BB\u6267\u884C\u73AF\u5883", embedding: "\u672C\u5730\u5411\u91CF\u5316\u6A21\u578B" };
+  var DEPLOY_ITEMS = ["uv", "node", "git", "sandbox", "embedding"];
+  var DEPLOY_LABEL = { uv: "uv", node: "node", git: "git", sandbox: "Docker \u6C99\u76D2", embedding: "embedding" };
+  var DEPLOY_DESC = { uv: "Python \u4F9D\u8D56\u4E0E\u8FD0\u884C\u73AF\u5883", node: "\u524D\u7AEF\u5BBF\u4E3B\u4E0E\u63D2\u4EF6\u6784\u5EFA", git: "\u9879\u76EE\u4ED3\u5E93\u4E0E\u7248\u672C\u7BA1\u7406", sandbox: "Docker \u9694\u79BB\u6267\u884C\u73AF\u5883", embedding: "\u672C\u5730\u5411\u91CF\u5316\u6A21\u578B" };
   var DEPLOY_CHIP = { detecting: "\u68C0\u6D4B\u4E2D", missing: "\u672A\u5B89\u88C5", failed: "\u5931\u8D25", running: "\u90E8\u7F72\u4E2D", installed: "\u5F85\u91CD\u542F", ready: "\u5DF2\u5C31\u7EEA" };
   var cfgState = {
     data: {},
@@ -647,7 +647,7 @@
     main.appendChild(tb);
     return tb;
   }
-  var CONFIG_TITLE = { plugins: "UI \u63D2\u4EF6\u8BBE\u7F6E", model: "\u6A21\u578B\u8BBE\u7F6E", sensor: "\u4F20\u611F\u5668\u8BBE\u7F6E", file: "\u6587\u4EF6\u6743\u9650\u8BBE\u7F6E", mcp: "MCP \u8BBE\u7F6E", memory: "\u8BB0\u5FC6\u8BBE\u7F6E", soul: "\u5168\u5C40\u4EBA\u8BBE\u8BBE\u7F6E", acp: "ACP \u8BBE\u7F6E", deploy: "\u90E8\u7F72\u8BBE\u7F6E" };
+  var CONFIG_TITLE = { home: "\u9996\u9875", plugins: "UI \u63D2\u4EF6\u8BBE\u7F6E", model: "\u6A21\u578B\u8BBE\u7F6E", sensor: "\u4F20\u611F\u5668\u8BBE\u7F6E", file: "\u6587\u4EF6\u6743\u9650\u8BBE\u7F6E", mcp: "MCP \u8BBE\u7F6E", memory: "\u8BB0\u5FC6\u8BBE\u7F6E", soul: "\u5168\u5C40\u4EBA\u8BBE\u8BBE\u7F6E", acp: "ACP \u8BBE\u7F6E", deploy: "\u90E8\u7F72\u8BBE\u7F6E" };
   var REFRESH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.1"/><path d="M20 4v7h-7"/></svg>';
   var EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   var EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.3A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-2.4 3.1"/><path d="M6.6 6.6C3.6 8.6 2 12 2 12s3.5 6 10 6c1.4 0 2.7-.3 3.9-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
@@ -754,6 +754,125 @@
         HOST.alert("\u64CD\u4F5C\u5931\u8D25\uFF1A" + (e && e.message || "\u672A\u77E5\u9519\u8BEF"));
       });
     });
+  }
+  function renderHomeSection(main) {
+    settingsPageHead(main, "home", function() {
+      main.innerHTML = "";
+      renderHomeSection(main);
+    });
+    const card = cfgCard(main);
+    const head = cfgCardHead(card, "\u7248\u672C\u66F4\u65B0", "App", "\u4ECE GitHub Releases \u68C0\u67E5\u662F\u5426\u6709\u65B0\u7248\u672C");
+    const chip = HOST.document.createElement("span");
+    chip.className = "cfg-chip off";
+    chip.textContent = "\u68C0\u67E5\u4E2D";
+    head.titleRow.appendChild(chip);
+    const checkBtn = HOST.document.createElement("button");
+    checkBtn.className = "btn cfg-home-check";
+    checkBtn.textContent = "\u68C0\u67E5\u66F4\u65B0";
+    head.right.appendChild(checkBtn);
+    const body = HOST.document.createElement("div");
+    body.className = "cfg-card-body cfg-home-body";
+    const rows = HOST.document.createElement("div");
+    rows.className = "cfg-home-rows";
+    function addRow(label) {
+      const row = HOST.document.createElement("div");
+      row.className = "cfg-home-row";
+      const k = HOST.document.createElement("span");
+      k.className = "cfg-home-key";
+      k.textContent = label;
+      const v = HOST.document.createElement("span");
+      v.className = "cfg-home-val";
+      v.textContent = "\u2014";
+      row.appendChild(k);
+      row.appendChild(v);
+      rows.appendChild(row);
+      return v;
+    }
+    const currentEl = addRow("\u5F53\u524D\u7248\u672C");
+    const latestEl = addRow("\u6700\u65B0\u7248\u672C");
+    const publishedEl = addRow("\u53D1\u5E03\u65F6\u95F4");
+    body.appendChild(rows);
+    const message = HOST.document.createElement("div");
+    message.className = "cfg-tip";
+    message.textContent = "\u6B63\u5728\u68C0\u67E5 GitHub Releases\u2026";
+    body.appendChild(message);
+    const notes = HOST.document.createElement("pre");
+    notes.className = "cfg-home-notes";
+    notes.hidden = true;
+    body.appendChild(notes);
+    const actions = HOST.document.createElement("div");
+    actions.className = "cfg-home-actions";
+    const releaseBtn = HOST.document.createElement("button");
+    releaseBtn.className = "btn";
+    releaseBtn.textContent = "\u6253\u5F00\u53D1\u884C\u9875";
+    releaseBtn.hidden = true;
+    actions.appendChild(releaseBtn);
+    body.appendChild(actions);
+    card.appendChild(body);
+    let releaseUrl = "";
+    releaseBtn.addEventListener("click", function() {
+      if (!releaseUrl) return;
+      const pc = HOST.purrcat;
+      if (pc && pc.openExternal) pc.openExternal(releaseUrl);
+      else window.open(releaseUrl, "_blank");
+    });
+    function setBusy(busy) {
+      checkBtn.disabled = busy;
+      checkBtn.textContent = busy ? "\u68C0\u67E5\u4E2D\u2026" : "\u68C0\u67E5\u66F4\u65B0";
+    }
+    function fmtDate(value) {
+      if (!value) return "\u2014";
+      const d = new Date(value);
+      if (isNaN(d.getTime())) return value;
+      const pad = function(n) {
+        return String(n).padStart(2, "0");
+      };
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+    function apply(data) {
+      setBusy(false);
+      currentEl.textContent = data.current ? "v" + String(data.current).replace(/^v/i, "") : "\u2014";
+      latestEl.textContent = data.latest ? "v" + data.latest : "\u2014";
+      publishedEl.textContent = fmtDate(data.published_at);
+      if (data.error) {
+        chip.className = "cfg-chip warn";
+        chip.textContent = "\u68C0\u67E5\u5931\u8D25";
+        const reason = data.error === "network" ? "\u65E0\u6CD5\u8FDE\u63A5 GitHub\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u4EE3\u7406\u540E\u91CD\u8BD5\u3002" : data.error === "rate_limited" ? "GitHub \u63A5\u53E3\u89E6\u53D1\u9650\u6D41\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002" : data.error === "not_found" ? "\u6CA1\u6709\u627E\u5230\u53D1\u884C\u7248\uFF08\u4ED3\u5E93\u53EF\u80FD\u672A\u516C\u5F00\u6216\u5C1A\u65E0 Release\uFF09\u3002" : "\u68C0\u67E5\u5931\u8D25\uFF1A" + data.error;
+        message.textContent = reason;
+        notes.hidden = true;
+        releaseBtn.hidden = false;
+      } else if (data.has_update) {
+        chip.className = "cfg-chip ok";
+        chip.textContent = "\u6709\u65B0\u7248\u672C";
+        message.textContent = "\u53D1\u73B0\u65B0\u7248\u672C v" + data.latest + "\uFF0C\u5F53\u524D\u7248\u672C v" + data.current + "\u3002";
+        notes.textContent = data.notes || "";
+        notes.hidden = !data.notes;
+        releaseBtn.hidden = false;
+      } else {
+        chip.className = "cfg-chip on";
+        chip.textContent = "\u5DF2\u662F\u6700\u65B0";
+        message.textContent = "\u5F53\u524D\u5DF2\u662F\u6700\u65B0\u7248\u672C v" + data.current + "\u3002";
+        notes.hidden = true;
+        releaseBtn.hidden = false;
+      }
+      releaseUrl = data.release_url || "";
+    }
+    function load(force) {
+      setBusy(true);
+      message.textContent = "\u6B63\u5728\u68C0\u67E5 GitHub Releases\u2026";
+      fetch("/api/config/update" + (force ? "?force=1" : "")).then(function(r) {
+        return r.json();
+      }).then(apply).catch(function() {
+        setBusy(false);
+        chip.className = "cfg-chip warn";
+        chip.textContent = "\u68C0\u67E5\u5931\u8D25";
+        message.textContent = "\u65E0\u6CD5\u8BF7\u6C42\u672C\u5730\u540E\u7AEF\uFF0C\u8BF7\u91CD\u542F\u5E94\u7528\u540E\u91CD\u8BD5\u3002";
+      });
+    }
+    checkBtn.addEventListener("click", function() {
+      load(true);
+    });
+    load(false);
   }
   function renderConfigSection(main, key) {
     settingsPageHead(main, key);
@@ -3990,9 +4109,9 @@
   }
 
   // ui/web-minimal/src/host/settings-tabs.ts
-  var CONFIG_NAV = ["plugins", "model", "sensor", "file", "mcp", "memory", "soul", "acp", "deploy"];
-  var CONFIG_LABEL = { plugins: "UI \u63D2\u4EF6", model: "\u6A21\u578B", sensor: "\u4F20\u611F\u5668", file: "\u6587\u4EF6\u6743\u9650", mcp: "MCP", memory: "\u8BB0\u5FC6", soul: "\u5168\u5C40\u4EBA\u8BBE", acp: "ACP", deploy: "\u90E8\u7F72" };
-  var settingsTab = "plugins";
+  var CONFIG_NAV = ["home", "plugins", "model", "sensor", "file", "mcp", "memory", "soul", "acp", "deploy"];
+  var CONFIG_LABEL = { home: "\u9996\u9875", plugins: "UI \u63D2\u4EF6", model: "\u6A21\u578B", sensor: "\u4F20\u611F\u5668", file: "\u6587\u4EF6\u6743\u9650", mcp: "MCP", memory: "\u8BB0\u5FC6", soul: "\u5168\u5C40\u4EBA\u8BBE", acp: "ACP", deploy: "\u90E8\u7F72" };
+  var settingsTab = "home";
   var settingsRenderedTab = "";
   var deployPollT = null;
   function setSettingsTab(v) {
@@ -4036,6 +4155,7 @@
     main.className = "settings-main";
     bodyEl.appendChild(main);
     if (settingsTab === "plugins") renderPluginsTab(main);
+    else if (settingsTab === "home") renderHomeSection(main);
     else renderConfigSection(main, settingsTab);
     settingsRenderedTab = settingsTab;
     if (keepTop) {

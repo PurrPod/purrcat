@@ -262,7 +262,11 @@ async function createBackend() {
     ['--api', '--headless', '--api-port', String(apiPort)],
     {
       cwd: path.dirname(exe),
-      env: { ...process.env, PURRCAT_API_PORT: String(apiPort) },
+      env: {
+        ...process.env,
+        PURRCAT_API_PORT: String(apiPort),
+        PURRCAT_APP_VERSION: app.getVersion(),
+      },
       windowsHide: true,
     },
   );

@@ -2686,6 +2686,50 @@
         ]
       }
     },
+    "/api/config/update": {
+      "get": {
+        "description": "对比当前版本与 GitHub 最新发行版，返回版本号、更新说明与发行页链接。",
+        "operationId": "api_check_update_api_config_update_get",
+        "parameters": [
+          {
+            "description": "忽略缓存，强制重新检查",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "忽略缓存，强制重新检查",
+              "title": "Force",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Check Update",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
     "/api/evolve/diff": {
       "get": {
         "operationId": "get_diff_api_api_evolve_diff_get",

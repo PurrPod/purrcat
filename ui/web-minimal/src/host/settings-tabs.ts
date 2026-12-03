@@ -1,7 +1,7 @@
 // 设置面板导航与插件总览（抽屉、启停、区域分组）
 import { PANEL_CONTAINER_ID } from './areas.js';
 import { callAction, syncNativeCover } from './bus.js';
-import { renderConfigSection, settingsPageHead } from './config-center.js';
+import { renderConfigSection, renderHomeSection, settingsPageHead } from './config-center.js';
 import { activeRow, panelWindowKey, tileMode } from './layout.js';
 import { reloadManifest } from './manifest.js';
 import { refreshFixedSlot } from './mount.js';
@@ -15,9 +15,9 @@ import type { PluginDescriptor } from './types.js';
 
   // ---- 设置面板：左导航 + 内容区（宿主固有资产，非插件）----
   // 主导航：UI 插件 + 原配置中心逐标签页
-  export const CONFIG_NAV = ['plugins', 'model', 'sensor', 'file', 'mcp', 'memory', 'soul', 'acp', 'deploy'];
-  export const CONFIG_LABEL: Record<string, string> = { plugins: 'UI 插件', model: '模型', sensor: '传感器', file: '文件权限', mcp: 'MCP', memory: '记忆', soul: '全局人设', acp: 'ACP', deploy: '部署' };
-  export let settingsTab = 'plugins';
+  export const CONFIG_NAV = ['home', 'plugins', 'model', 'sensor', 'file', 'mcp', 'memory', 'soul', 'acp', 'deploy'];
+  export const CONFIG_LABEL: Record<string, string> = { home: '首页', plugins: 'UI 插件', model: '模型', sensor: '传感器', file: '文件权限', mcp: 'MCP', memory: '记忆', soul: '全局人设', acp: 'ACP', deploy: '部署' };
+  export let settingsTab = 'home';
   export let settingsRenderedTab = '';   // 上一次渲染的标签页（同页重建才恢复滚动位置）
   export let deployPollT: number | null = null;   // 部署页轮询定时器句柄
   // 跨模块只读导入无法赋值：由本模块持有，外部通过 setter 写入
@@ -56,6 +56,7 @@ import type { PluginDescriptor } from './types.js';
     main.className = 'settings-main';
     bodyEl.appendChild(main);
     if (settingsTab === 'plugins') renderPluginsTab(main);
+    else if (settingsTab === 'home') renderHomeSection(main);
     else renderConfigSection(main, settingsTab);
     settingsRenderedTab = settingsTab;
     if (keepTop) {

@@ -11,9 +11,9 @@ import { HOST } from './state.js';
     { key: 'vision', title: '视觉顾问' },
   ];
   export const MODEL_SDKS = ['openai'];
-  export const DEPLOY_ITEMS = ['uv', 'node', 'sandbox', 'embedding'];
-  export const DEPLOY_LABEL: Record<string, string> = { uv: 'uv', node: 'node', sandbox: 'Docker 沙盒', embedding: 'embedding' };
-  const DEPLOY_DESC: Record<string, string> = { uv: 'Python 依赖与运行环境', node: '前端宿主与插件构建', sandbox: 'Docker 隔离执行环境', embedding: '本地向量化模型' };
+  export const DEPLOY_ITEMS = ['uv', 'node', 'git', 'sandbox', 'embedding'];
+  export const DEPLOY_LABEL: Record<string, string> = { uv: 'uv', node: 'node', git: 'git', sandbox: 'Docker 沙盒', embedding: 'embedding' };
+  const DEPLOY_DESC: Record<string, string> = { uv: 'Python 依赖与运行环境', node: '前端宿主与插件构建', git: '项目仓库与版本管理', sandbox: 'Docker 隔离执行环境', embedding: '本地向量化模型' };
   const DEPLOY_CHIP: Record<string, string> = { detecting: '检测中', missing: '未安装', failed: '失败', running: '部署中', installed: '待重启', ready: '已就绪' };
   export const cfgState: {
     data: Record<string, any>;
@@ -124,7 +124,7 @@ import { HOST } from './state.js';
     return tb;
   }
 
-  export const CONFIG_TITLE: Record<string, string> = { plugins: 'UI 插件设置', model: '模型设置', sensor: '传感器设置', file: '文件权限设置', mcp: 'MCP 设置', memory: '记忆设置', soul: '全局人设设置', acp: 'ACP 设置', deploy: '部署设置' };
+  export const CONFIG_TITLE: Record<string, string> = { home: '首页', plugins: 'UI 插件设置', model: '模型设置', sensor: '传感器设置', file: '文件权限设置', mcp: 'MCP 设置', memory: '记忆设置', soul: '全局人设设置', acp: 'ACP 设置', deploy: '部署设置' };
   const REFRESH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.1"/><path d="M20 4v7h-7"/></svg>';
   const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.3A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-2.4 3.1"/><path d="M6.6 6.6C3.6 8.6 2 12 2 12s3.5 6 10 6c1.4 0 2.7-.3 3.9-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
@@ -254,8 +254,143 @@ import { HOST } from './state.js';
     });
   }
 
-  export function renderConfigSection(main: HTMLElement, key: string) {    settingsPageHead(main, key);
-    if (key === 'acp') return renderAcpCard(main);
+  // ---- 首页：版本信息与 GitHub 更新检测 ----
+  export function renderHomeSection(main: HTMLElement) {
+    settingsPageHead(main, 'home', function () {
+      main.innerHTML = '';
+      renderHomeSection(main);
+    });
+
+    const card = cfgCard(main);
+    const head = cfgCardHead(card, '版本更新', 'App', '从 GitHub Releases 检查是否有新版本');
+    const chip = HOST.document.createElement('span');
+    chip.className = 'cfg-chip off';
+    chip.textContent = '检查中';
+    head.titleRow.appendChild(chip);
+    const checkBtn = HOST.document.createElement('button');
+    checkBtn.className = 'btn cfg-home-check';
+    checkBtn.textContent = '检查更新';
+    head.right.appendChild(checkBtn);
+
+    const body = HOST.document.createElement('div');
+    body.className = 'cfg-card-body cfg-home-body';
+    const rows = HOST.document.createElement('div');
+    rows.className = 'cfg-home-rows';
+    function addRow(label: string) {
+      const row = HOST.document.createElement('div');
+      row.className = 'cfg-home-row';
+      const k = HOST.document.createElement('span');
+      k.className = 'cfg-home-key';
+      k.textContent = label;
+      const v = HOST.document.createElement('span');
+      v.className = 'cfg-home-val';
+      v.textContent = '—';
+      row.appendChild(k);
+      row.appendChild(v);
+      rows.appendChild(row);
+      return v;
+    }
+    const currentEl = addRow('当前版本');
+    const latestEl = addRow('最新版本');
+    const publishedEl = addRow('发布时间');
+    body.appendChild(rows);
+
+    const message = HOST.document.createElement('div');
+    message.className = 'cfg-tip';
+    message.textContent = '正在检查 GitHub Releases…';
+    body.appendChild(message);
+
+    const notes = HOST.document.createElement('pre');
+    notes.className = 'cfg-home-notes';
+    notes.hidden = true;
+    body.appendChild(notes);
+
+    const actions = HOST.document.createElement('div');
+    actions.className = 'cfg-home-actions';
+    const releaseBtn = HOST.document.createElement('button');
+    releaseBtn.className = 'btn';
+    releaseBtn.textContent = '打开发行页';
+    releaseBtn.hidden = true;
+    actions.appendChild(releaseBtn);
+    body.appendChild(actions);
+    card.appendChild(body);
+
+    let releaseUrl = '';
+    releaseBtn.addEventListener('click', function () {
+      if (!releaseUrl) return;
+      const pc = HOST.purrcat;
+      if (pc && pc.openExternal) pc.openExternal(releaseUrl);
+      else window.open(releaseUrl, '_blank');
+    });
+
+    function setBusy(busy: boolean) {
+      checkBtn.disabled = busy;
+      checkBtn.textContent = busy ? '检查中…' : '检查更新';
+    }
+
+    function fmtDate(value: string) {
+      if (!value) return '—';
+      const d = new Date(value);
+      if (isNaN(d.getTime())) return value;
+      const pad = function (n: number) { return String(n).padStart(2, '0'); };
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+        ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function apply(data: any) {
+      setBusy(false);
+      currentEl.textContent = data.current ? 'v' + String(data.current).replace(/^v/i, '') : '—';
+      latestEl.textContent = data.latest ? 'v' + data.latest : '—';
+      publishedEl.textContent = fmtDate(data.published_at);
+      if (data.error) {
+        chip.className = 'cfg-chip warn';
+        chip.textContent = '检查失败';
+        const reason = data.error === 'network'
+          ? '无法连接 GitHub，请检查网络或代理后重试。'
+          : data.error === 'rate_limited'
+            ? 'GitHub 接口触发限流，请稍后再试。'
+            : data.error === 'not_found'
+              ? '没有找到发行版（仓库可能未公开或尚无 Release）。'
+              : '检查失败：' + data.error;
+        message.textContent = reason;
+        notes.hidden = true;
+        releaseBtn.hidden = false;
+      } else if (data.has_update) {
+        chip.className = 'cfg-chip ok';
+        chip.textContent = '有新版本';
+        message.textContent = '发现新版本 v' + data.latest + '，当前版本 v' + data.current + '。';
+        notes.textContent = data.notes || '';
+        notes.hidden = !data.notes;
+        releaseBtn.hidden = false;
+      } else {
+        chip.className = 'cfg-chip on';
+        chip.textContent = '已是最新';
+        message.textContent = '当前已是最新版本 v' + data.current + '。';
+        notes.hidden = true;
+        releaseBtn.hidden = false;
+      }
+      releaseUrl = data.release_url || '';
+    }
+
+    function load(force: boolean) {
+      setBusy(true);
+      message.textContent = '正在检查 GitHub Releases…';
+      fetch('/api/config/update' + (force ? '?force=1' : ''))
+        .then(function (r) { return r.json(); })
+        .then(apply)
+        .catch(function () {
+          setBusy(false);
+          chip.className = 'cfg-chip warn';
+          chip.textContent = '检查失败';
+          message.textContent = '无法请求本地后端，请重启应用后重试。';
+        });
+    }
+
+    checkBtn.addEventListener('click', function () { load(true); });
+    load(false);
+  }
+
+  export function renderConfigSection(main: HTMLElement, key: string) {    settingsPageHead(main, key);    if (key === 'acp') return renderAcpCard(main);
     if (key === 'deploy') return renderDeployCards(main);
     if (key === 'soul') return renderSoulEditor(main);
     if (key === 'memory') return renderMemoryCards(main, key);
@@ -2053,7 +2188,7 @@ import { HOST } from './state.js';
     sec.appendChild(card);
   }
 
-  // ---- deploy：四步线性列表 + 状态指示灯 ----
+  // ---- deploy：依赖项线性列表 + 状态指示灯 ----
   export function deployState(it: string, ov: any) {
     // 数据未到达时先展示占位卡片，避免整页空白直到检测完成
     if (!ov || !ov.items) return { state: 'detecting', clickable: false, text: '检测中…', item: null, task: null };

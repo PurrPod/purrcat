@@ -136,6 +136,7 @@ EXPECTED_ROUTES = {
         ("/api/config/setup-data-root", "POST", "api_setup_data_root"),
         ("/api/config/change-data-root", "POST", "api_change_data_root"),
         ("/api/config/meta", "GET", "api_get_config_meta"),
+        ("/api/config/update", "GET", "api_check_update"),
     ],
     "memory": [
         ("/api/memory/events", "GET", "get_events"),
@@ -363,6 +364,24 @@ def test_get_tools_readonly_lists(monkeypatch, tmp_path):
     assert client.get("/api/tools/market/agentloops/installed").json() == ["loop-b"]
 
 
+def test_config_update_route(monkeypatch):
+    from src.server.api import config
+
+    monkeypatch.setattr(
+        config,
+        "check_update",
+        lambda force=False: {
+            "current": "1.2.0",
+            "has_update": False,
+            "force": force,
+        },
+    )
+    client = _client(config.router)
+
+    assert client.get("/api/config/update").json()["force"] is False
+    assert client.get("/api/config/update?force=1").json()["force"] is True
+
+
 def test_config_meta_contract():
     """SPEC-014 AC-4：/api/config/meta 的关键字段集合不变。"""
     from src.server.api import config
@@ -374,6 +393,7 @@ def test_config_meta_contract():
         "DATA_ROOT",
         "BASE_DIR",
         "settings_path",
+        "app_version",
     }
 
 

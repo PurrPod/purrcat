@@ -7,12 +7,13 @@
 import os
 from typing import Any, Dict
 
-from fastapi import APIRouter, HTTPException, Body
+from fastapi import APIRouter, HTTPException, Body, Query
 
 # 👇 引入全局的 agent_manager
 from src.agent.manager import manager as agent_manager
 
 from src.api_port import read_runtime_port
+from src.utils.app_update import check_update, get_app_version
 
 from src.server.api import common, config_services, config_validation
 from src.utils.config import (
@@ -530,4 +531,14 @@ def api_get_config_meta():
         "DATA_ROOT": DATA_ROOT,  # 大型数据根目录（读 settings.json data_root，重启生效）
         "BASE_DIR": BASE_DIR,  # 程序只读目录（打包后是 _MEIPASS）
         "settings_path": str(GLOBAL_CONFIG_FILE),
+        "app_version": get_app_version(),
     }
+
+
+# ── Update Check（检查 GitHub Releases 是否有新版本） ──
+@router.get("/update")
+def api_check_update(
+    force: bool = Query(False, description="忽略缓存，强制重新检查"),  # noqa: B008
+):
+    """对比当前版本与 GitHub 最新发行版，返回版本号、更新说明与发行页链接。"""
+    return check_update(force=force)
