@@ -16,6 +16,10 @@ on:
           - alpha
           - beta
           - stable
+  # 在 GitHub 上手动发布 Release 时也自动打包 Windows 安装器；
+  # 由本 workflow 用 GITHUB_TOKEN 创建的 Release 不会再次触发，避免循环。
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -23,6 +27,7 @@ permissions:
 jobs:
   validate:
     name: Validate Release
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -91,6 +96,7 @@ jobs:
   publish:
     name: Publish Release
     needs: [validate]
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -141,10 +147,83 @@ jobs:
             fi
           fi
 
-  # 分发模式已切换为源码 + 一键安装（install.ps1 / install.sh），不再打包桌面端
-  # 安装包。GitHub Release 会自动附带 tag 的 Source code (zip/tar.gz) 产物，
-  # 无需额外的打包步骤；UI 构建校验由 ci.yml 在 main 分支上覆盖
-  #
+  # 发布新版本后自动构建 Windows 便携安装器并上传到对应 Release：
+  # - 手动触发本 workflow：validate 通过后构建（构建耗时长，release 通常已创建，上传前会重试等待）
+  # - 在 GitHub 上直接发布 Release：release.published 事件触发构建
+  # 产物由 scripts/build_installer.mjs 生成，包含后端、桌面端与 payload。
+  build-windows:
+    name: Build Windows Installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || format('v{0}', inputs.version) }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Node Dependencies
+        run: npm ci
+
+      - name: Install Python Dependencies
+        run: uv sync --locked --group dev
+
+      - name: Set Version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          export VERSION="${TAG#v}"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          node -e "
+          const fs = require('fs');
+          const file = 'installer/package.json';
+          const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+          pkg.version = process.env.VERSION;
+          fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+          "
+
+      - name: Build Windows Installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:installer
+
+      - name: Verify Installer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem release-installer/*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'No installer artifact in release-installer/' }
+          Write-Host "Built $($exe.FullName) ($([math]::Round($exe.Length / 1MB, 1)) MB)"
+
+      - name: Upload Release Asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          # workflow_dispatch 时 publish 与 build 并行，等待 Release 创建完成
+          for _ in $(seq 1 90); do
+            if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+            sleep 10
+          done
+          gh release view "$TAG" >/dev/null
+
+          gh release upload "$TAG" release-installer/*.exe --clobber
+
   # 暂不打包 macOS dmg：未购买 Apple Developer 证书，无签名 dmg 会被 Gatekeeper
   # 拦截（"已损坏/无法验证开发者"），用户体验极差。购入证书后取消注释，
   # 并配置 CSC_LINK / CSC_KEY_PASSWORD 走正式签名 + 公证流程
