@@ -224,6 +224,97 @@ def test_segmented_control_labels_do_not_wrap() -> None:
     assert "flex: 0 0 auto" in rule
 
 
+def test_badge_hugs_its_text_instead_of_stretching() -> None:
+    """Badge 作为弹性列的子项时不被 stretch 拉成长条，宽度贴合文字。"""
+    css = (GENUI_DIR / "genui.css").read_text(encoding="utf-8")
+    rule = css.split(".gui-badge {", 1)[1].split("}", 1)[0]
+    assert "width: fit-content" in rule
+    assert "max-width: 100%" in rule
+
+
+def test_flashcard_badges_are_centered() -> None:
+    """Flashcard 内容整体居中，分类徽章也跟着居中而不是贴左。"""
+    css = (GENUI_DIR / "genui.css").read_text(encoding="utf-8")
+    rule = css.split(".gui-flashcard-body .gui-badge {", 1)[1].split("}", 1)[0]
+    assert "align-self: center" in rule
+
+
+def test_chart_zoom_binding_slices_rows() -> None:
+    """Chart 接收 $lo/$hi 后按窗口截取数据，滚轮与滑条共用同一绑定。"""
+    html = _render(
+        '$lo = 40\n$hi = 80\n'
+        'root = Chart("line", [{d: "a", v: 1}, {d: "b", v: 2}, {d: "c", v: 3}, '
+        '{d: "d", v: 4}, {d: "e", v: 5}], "d", ["v"], "number", null, false, 240, $lo, $hi)',
+        {"lo": 40, "hi": 80},
+    )
+    assert html.count('class="gui-chart-point"') == 4
+    assert ">a<" not in html
+
+
+def test_chart_hover_and_wheel_wiring() -> None:
+    """图表带悬浮参考线 / 提示卡，并在滚轮时写回缩放绑定。"""
+    js = (GENUI_DIR / "components-chart.js").read_text(encoding="utf-8")
+    assert "gui-chart-tip" in js
+    assert "gui-chart-hover-guide" in js
+    assert "addEventListener('wheel'" in js
+    assert "chartZoom" in js
+    css = (GENUI_DIR / "genui.css").read_text(encoding="utf-8")
+    assert ".gui-chart-tip {" in css
+    assert ".gui-chart-tip-row" in css
+    assert ".gui-chart-hover-guide" in css
+
+
+def test_candle_chart_accepts_zoom_bindings() -> None:
+    """K 线图接收 $lo/$hi 后同样按窗口截取，并带上可交互包装。"""
+    html = _render(
+        '$lo = 40\n$hi = 80\n'
+        'root = CandleChart([{d: "a", o: 1, h: 2, l: 0.5, c: 1.5}, {d: "b", o: 2, h: 3, l: 1.5, c: 2.5}, '
+        '{d: "c", o: 3, h: 4, l: 2.5, c: 3.5}, {d: "d", o: 4, h: 5, l: 3.5, c: 4.5}, '
+        '{d: "e", o: 5, h: 6, l: 4.5, c: 5.5}], "d", "o", "h", "l", "c", [2], 260, $lo, $hi)',
+        {"lo": 40, "hi": 80},
+    )
+    assert html.count('class="gui-chart-candle"') == 4
+    assert "gui-chart-zoomable" in html
+
+
+def test_combo_chart_accepts_zoom_bindings() -> None:
+    html = _render(
+        '$lo = 0\n$hi = 100\n'
+        'root = ComboChart([{d: "a", bar: 1, line: 2}], "d", ["bar"], ["line"], 240, $lo, $hi)',
+        {"lo": 0, "hi": 100},
+    )
+    assert "gui-chart-combo" in html
+    assert "gui-chart-zoomable" in html
+
+
+def test_pie_slices_are_hoverable() -> None:
+    html = _render(
+        'root = Chart("donut", [{k: "A", v: 3}, {k: "B", v: 7}], "k", ["v"], "number")'
+    )
+    assert html.count('data-pie="') == 2
+    assert "gui-chart-slice" in html
+    js = (GENUI_DIR / "components-chart.js").read_text(encoding="utf-8")
+    assert "attachPieInteractions" in js
+
+
+def test_table_numbers_align_left_with_header() -> None:
+    """数字列与表头共用同一条左对齐线。"""
+    css = (GENUI_DIR / "genui.css").read_text(encoding="utf-8")
+    rule = css.split(".gui-table td.num {", 1)[1].split("}", 1)[0]
+    assert "text-align: left" in rule
+
+
+def test_confetti_has_varied_motion() -> None:
+    """彩带带横向漂移与 3D 翻转，尺寸/时长随机。"""
+    css = (GENUI_DIR / "genui.css").read_text(encoding="utf-8")
+    assert "rotateX" in css
+    assert "var(--dx" in css
+    js = (GENUI_DIR / "components-draw.js").read_text(encoding="utf-8")
+    assert "'--dx'" in js
+    assert "'--spin'" in js
+    assert "'--flip'" in js
+
+
 def test_stat_component() -> None:
     html = _render('root = Stat("高", "31.39", "+1.2%", "success", "lg")')
     assert "gui-stat-value" in html
@@ -238,7 +329,8 @@ def test_map_projection_route_and_labels() -> None:
     assert "gui-map" in html
     assert "<polyline" in html
     assert "Paris" in html and "Lyon" in html
-    assert "2 个地点" in html
+    assert "gui-map-caption" not in html
+    assert "个地点" not in html
 
 
 def test_form_controls_bind_state() -> None:
@@ -427,9 +519,29 @@ def test_map_accepts_marker_children() -> None:
     html = _render(
         'root = Map([MapMarker("Paris", 48.85, 2.35), MapMarker("Lyon", 45.76, 4.83)], true)'
     )
-    assert "2 个地点" in html
     assert "Paris" in html and "Lyon" in html
     assert "<polyline" in html
+    assert "gui-map-caption" not in html
+
+
+def test_selected_map_marker_shows_description_detail() -> None:
+    html = _render(
+        '$spot = "故宫博物院"\n'
+        'root = Map([MapMarker("天安门广场", 39.9087, 116.3975, "08:30 看升旗"), '
+        'MapMarker("故宫博物院", 39.9163, 116.3972, "提前 7 天预约")], true, $spot, 240)'
+    )
+    assert "gui-map-detail" in html
+    assert "gui-map-detail-title" in html
+    assert "gui-map-detail-body" in html
+    assert "role=\"button\"" in html
+
+
+def test_map_without_selection_has_no_detail_card() -> None:
+    html = _render(
+        'root = Map([MapMarker("Paris", 48.85, 2.35, "Louvre")], true)'
+    )
+    assert "gui-map" in html
+    assert "gui-map-detail" not in html
 
 
 def test_list_item_marker_keywords_are_not_rendered_as_text() -> None:

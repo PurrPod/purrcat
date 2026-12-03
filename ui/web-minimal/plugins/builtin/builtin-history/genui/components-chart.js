@@ -10,6 +10,8 @@
 
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
 
+  function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
   function toNum(v) { var n = Number(v); return isFinite(n) ? n : null; }
 
   function clampRatio(v) { return Math.max(0, Math.min(2, v)); }
@@ -258,7 +260,7 @@
       } else {
         path = 'M' + cx + ' ' + cy + 'L' + x0 + ' ' + y0 + 'A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x1 + ' ' + y1 + 'Z';
       }
-      inner += '<path d="' + path + '" fill="' + SERIES_COLORS[i % SERIES_COLORS.length] + '" opacity="0.94"><title>' + esc(String(data.rows[i][data.x])) + ': ' + esc(fmtValue(v, format, currency, decimals)) + '</title></path>';
+      inner += '<path data-pie="' + i + '" class="gui-chart-slice" d="' + path + '" fill="' + SERIES_COLORS[i % SERIES_COLORS.length] + '" opacity="0.94"><title>' + esc(String(data.rows[i][data.x])) + ': ' + esc(fmtValue(v, format, currency, decimals)) + '</title></path>';
       angle = end;
     });
     if (donut && total > 0) {
@@ -446,55 +448,373 @@
     }));
   }
 
+  function percentSlice(rows, lo, hi) {
+    var n = rows.length;
+    if (n <= 2 || (lo <= 0 && hi >= 100)) return rows;
+    var from = clampNum(Math.floor(lo / 100 * (n - 1)), 0, n - 1);
+    var to = clampNum(Math.ceil(hi / 100 * (n - 1)), from + 1, n - 1);
+    return rows.slice(from, to + 1);
+  }
+
+  function chartGeometry(type, W, H, data) {
+    var pad = { left: 56, right: 16, top: 18, bottom: 30 };
+    var plotW = W - pad.left - pad.right;
+    var n = data.rows.length;
+    if (!n) return null;
+    if (type === 'combo' || type === 'candle') {
+      var gp = type === 'combo'
+        ? { left: 52, right: 52, top: 18, bottom: 30 }
+        : { left: 8, right: 58, top: 16, bottom: 30 };
+      var pw = W - gp.left - gp.right;
+      var bd = pw / Math.max(1, n);
+      return {
+        pad: gp,
+        hit: function (px) {
+          var i = clampNum(Math.floor((px - gp.left) / bd), 0, n - 1);
+          return { index: i, x: gp.left + bd * (i + 0.5) };
+        }
+      };
+    }
+    if (type === 'bar') {
+      var band = plotW / Math.max(1, n);
+      return {
+        pad: pad,
+        hit: function (px) {
+          var i = clampNum(Math.floor((px - pad.left) / band), 0, n - 1);
+          return { index: i, x: pad.left + band * (i + 0.5) };
+        }
+      };
+    }
+    if (type === 'scatter') {
+      var xs = data.rows.map(function (r) { return Number(r[data.x]); });
+      var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+      if (!isFinite(minX) || !isFinite(maxX)) return null;
+      if (minX === maxX) maxX = minX + 1;
+      return {
+        pad: pad,
+        hit: function (px) {
+          var best = 0, dist = Infinity;
+          for (var i = 0; i < n; i++) {
+            var cx = pad.left + plotW * (xs[i] - minX) / (maxX - minX);
+            if (Math.abs(cx - px) < dist) { dist = Math.abs(cx - px); best = i; }
+          }
+          return { index: best, x: pad.left + plotW * (xs[best] - minX) / (maxX - minX) };
+        }
+      };
+    }
+    return {
+      pad: pad,
+      hit: function (px) {
+        var i = n <= 1 ? 0 : clampNum(Math.round((px - pad.left) / plotW * (n - 1)), 0, n - 1);
+        return { index: i, x: n <= 1 ? pad.left + plotW / 2 : pad.left + plotW * i / (n - 1) };
+      }
+    };
+  }
+
+  function chartZoom(ctx, seq, loB, hiB, tag) {
+    var read = null, write = null;
+    if (loB && hiB) {
+      read = function () {
+        var lo = Number(loB.value), hi = Number(hiB.value);
+        return [clampNum(isFinite(lo) ? lo : 0, 0, 100), clampNum(isFinite(hi) ? hi : 100, 0, 100)];
+      };
+      write = function (lo, hi) {
+        loB.set(lo);
+        hiB.set(hi);
+        if (ctx && ctx.schedule) ctx.schedule(60);
+      };
+    } else if (ctx && ctx.runtime) {
+      ctx.runtime.chartZoom = ctx.runtime.chartZoom || {};
+      var key = 'z' + seq + ':' + tag;
+      var slot = ctx.runtime.chartZoom[key] || (ctx.runtime.chartZoom[key] = { lo: 0, hi: 100 });
+      read = function () { return [slot.lo, slot.hi]; };
+      write = function (lo, hi) {
+        slot.lo = lo;
+        slot.hi = hi;
+        if (ctx.schedule) ctx.schedule(60);
+      };
+    }
+    return read ? { read: read, write: write } : null;
+  }
+
+  function attachChartInteractions(el, opts) {
+    var svg = el.querySelector('.gui-chart-svg');
+    var tip = el.querySelector('.gui-chart-tip');
+    if (!svg || !tip || !opts.geom) return null;
+    var ns = 'http://www.w3.org/2000/svg';
+    var guide = document.createElementNS(ns, 'line');
+    guide.setAttribute('class', 'gui-chart-hover-guide');
+    guide.setAttribute('y1', opts.geom.pad.top.toFixed(1));
+    guide.setAttribute('y2', (opts.H - opts.geom.pad.bottom).toFixed(1));
+    guide.style.opacity = '0';
+    svg.appendChild(guide);
+
+    function hide() {
+      guide.style.opacity = '0';
+      tip.style.opacity = '0';
+    }
+
+    function show(ev) {
+      var rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      var hit = opts.geom.hit((ev.clientX - rect.left) / rect.width * opts.W);
+      var row = hit && opts.rows[hit.index];
+      if (!row) return;
+      guide.setAttribute('x1', hit.x.toFixed(1));
+      guide.setAttribute('x2', hit.x.toFixed(1));
+      guide.style.opacity = '1';
+      while (tip.firstChild) tip.removeChild(tip.firstChild);
+      var head = document.createElement('div');
+      head.className = 'gui-chart-tip-x';
+      head.textContent = String(row[opts.xKey] == null ? '' : row[opts.xKey]);
+      tip.appendChild(head);
+      (opts.tip ? opts.tip(row) : []).forEach(function (it) {
+        var line = document.createElement('div');
+        line.className = 'gui-chart-tip-row';
+        var dot = document.createElement('i');
+        dot.style.background = it.color;
+        var name = document.createElement('span');
+        name.className = 'gui-chart-tip-name';
+        name.textContent = it.name;
+        var value = document.createElement('b');
+        value.textContent = it.value;
+        line.appendChild(dot);
+        line.appendChild(name);
+        line.appendChild(value);
+        tip.appendChild(line);
+      });
+      var tw = tip.offsetWidth || 110;
+      var cx = hit.x / opts.W * rect.width;
+      tip.style.left = clampNum(cx, tw / 2 + 4, rect.width - tw / 2 - 4) + 'px';
+      tip.style.opacity = '1';
+    }
+
+    function wheel(ev) {
+      if (!opts.zoom) return;
+      var rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      ev.preventDefault();
+      var p = clampNum((ev.clientX - rect.left) / rect.width, 0, 1);
+      var win = opts.zoom.read();
+      var span = win[1] - win[0];
+      if (!(span > 0)) return;
+      var next = clampNum(span * (ev.deltaY > 0 ? 1.18 : 1 / 1.18), 4, 100);
+      var center = win[0] + span * p;
+      var lo = center - next * p, hi = lo + next;
+      if (lo < 0) { lo = 0; hi = next; }
+      if (hi > 100) { hi = 100; lo = 100 - next; }
+      lo = Math.round(lo * 10) / 10;
+      hi = Math.round(hi * 10) / 10;
+      if (hi - lo < 3) return;
+      opts.zoom.write(lo, hi);
+    }
+
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerleave', hide);
+    svg.addEventListener('wheel', wheel, { passive: false });
+    return function () {
+      svg.removeEventListener('pointermove', show);
+      svg.removeEventListener('pointerleave', hide);
+      svg.removeEventListener('wheel', wheel);
+    };
+  }
+
+  function attachPieInteractions(el, opts) {
+    var svg = el.querySelector('.gui-chart-svg');
+    var tip = el.querySelector('.gui-chart-tip');
+    if (!svg || !tip) return null;
+    var slices = svg.querySelectorAll('[data-pie]');
+    if (!slices.length) return null;
+    var total = 0;
+    opts.values.forEach(function (v) { total += Math.max(0, v); });
+
+    function hide() {
+      for (var i = 0; i < slices.length; i++) slices[i].style.opacity = '';
+      tip.style.opacity = '0';
+    }
+
+    function show(ev) {
+      var target = ev.target;
+      var path = target && target.closest ? target.closest('[data-pie]') : null;
+      if (!path) { hide(); return; }
+      var idx = Number(path.getAttribute('data-pie'));
+      var row = opts.rows[idx];
+      if (!row) return;
+      for (var i = 0; i < slices.length; i++) slices[i].style.opacity = i === idx ? '1' : '0.45';
+      while (tip.firstChild) tip.removeChild(tip.firstChild);
+      var head = document.createElement('div');
+      head.className = 'gui-chart-tip-x';
+      head.textContent = String(row[opts.xKey] == null ? '' : row[opts.xKey]);
+      tip.appendChild(head);
+      var line = document.createElement('div');
+      line.className = 'gui-chart-tip-row';
+      var dot = document.createElement('i');
+      dot.style.background = SERIES_COLORS[idx % SERIES_COLORS.length];
+      var name = document.createElement('span');
+      name.className = 'gui-chart-tip-name';
+      name.textContent = opts.series[0] || '值';
+      var value = document.createElement('b');
+      value.textContent = fmtValue(opts.values[idx] || 0, opts.format, opts.currency, null);
+      line.appendChild(dot);
+      line.appendChild(name);
+      line.appendChild(value);
+      tip.appendChild(line);
+      if (total > 0) {
+        var pct = document.createElement('div');
+        pct.className = 'gui-chart-tip-row';
+        var pname = document.createElement('span');
+        pname.className = 'gui-chart-tip-name';
+        pname.textContent = '占比';
+        var pval = document.createElement('b');
+        pval.textContent = (opts.values[idx] / total * 100).toFixed(1) + '%';
+        pct.appendChild(pname);
+        pct.appendChild(pval);
+        tip.appendChild(pct);
+      }
+      var wrapRect = el.getBoundingClientRect();
+      var svgRect = svg.getBoundingClientRect();
+      var tw = tip.offsetWidth || 110;
+      var left = ev.clientX - wrapRect.left;
+      var top = ev.clientY - wrapRect.top - 34;
+      tip.style.left = clampNum(left, tw / 2 + 4, svgRect.width - tw / 2 - 4) + 'px';
+      tip.style.top = Math.max(2, top) + 'px';
+      tip.style.opacity = '1';
+    }
+
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerleave', hide);
+    return function () {
+      svg.removeEventListener('pointermove', show);
+      svg.removeEventListener('pointerleave', hide);
+    };
+  }
+
   C.Chart = function (args, ctx) {
     var type = U.arg(args, 0) || 'bar';
-    var data = buildRows(G.plain(args[1]), U.arg(args, 2), U.arr(args[3]));
+    var full = buildRows(G.plain(args[1]), U.arg(args, 2), U.arr(args[3]));
     var format = U.arg(args, 4);
     var currency = U.arg(args, 5);
     var stacked = U.truthy(args[6]);
     var height = U.numArg(U.arg(args, 7), 260) || 260;
     var W = 640, H = Math.max(140, Math.min(720, height));
-    var svg;
-    if (!data.rows.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
-    if (type === 'line' || type === 'area') svg = lineChart(W, H, data, type === 'area', format, currency);
-    else if (type === 'pie' || type === 'donut') svg = pieChart(W, H, data, type === 'donut', format, currency);
-    else if (type === 'scatter') svg = scatterChart(W, H, data, format, currency);
-    else {
+    if (!full.rows.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
+    var seq = chartSeq(ctx);
+    var zoomable = type === 'line' || type === 'area' || type === 'bar' || type === 'scatter';
+    var zoom = zoomable ? chartZoom(ctx, seq, U.bindArg(args[8]), U.bindArg(args[9]), full.x + ':' + full.series.join(',')) : null;
+    var data = full;
+    if (zoom) {
+      var win = zoom.read();
+      data = { rows: percentSlice(full.rows, win[0], win[1]), x: full.x, series: full.series };
+    }
+    var svg, geom = null, pie = null;
+    if (type === 'line' || type === 'area') {
+      svg = lineChart(W, H, data, type === 'area', format, currency);
+      geom = chartGeometry('line', W, H, data);
+    } else if (type === 'pie' || type === 'donut') {
+      svg = pieChart(W, H, data, type === 'donut', format, currency);
+      pie = {
+        rows: data.rows,
+        xKey: data.x,
+        series: data.series,
+        format: format,
+        currency: currency,
+        values: data.rows.map(function (row) { return Math.max(0, Number(row[data.series[0]]) || 0); })
+      };
+    } else if (type === 'scatter') {
+      svg = scatterChart(W, H, data, format, currency);
+      geom = chartGeometry('scatter', W, H, data);
+    } else {
       var map = animMap(ctx);
-      var key = 'bar:' + chartSeq(ctx, 'chart') + ':' + data.x + ':' + data.series.join(',');
+      var key = 'bar:' + seq + ':' + data.x + ':' + data.series.join(',');
       var anim = { prev: map && map[key] };
       svg = barChart(W, H, data, stacked, format, currency, null, anim);
       if (map) map[key] = anim.next;
+      geom = chartGeometry('bar', W, H, data);
     }
-    return h('div', { cls: 'gui-chart' }, [raw(svg), legend(data.series)]);
+    var interactive = (!!geom || !!pie) && typeof document !== 'undefined';
+    var wrap = h('div', {
+      cls: 'gui-chart' + (zoom ? ' gui-chart-zoomable' : '') + (interactive ? ' gui-chart-hoverable' : '')
+    }, [
+      raw(svg),
+      interactive ? h('div', { cls: 'gui-chart-tip' }, []) : null,
+      legend(data.series)
+    ]);
+    if (interactive) {
+      wrap.ref = function (el) {
+        if (pie) return attachPieInteractions(el, pie);
+        return attachChartInteractions(el, {
+          W: W, H: H, geom: geom, rows: data.rows, xKey: data.x, zoom: zoom,
+          tip: function (row) {
+            return data.series.map(function (s, si) {
+              return {
+                name: s,
+                value: fmtValue(Number(row[s]) || 0, format, currency, null),
+                color: SERIES_COLORS[si % SERIES_COLORS.length]
+              };
+            });
+          }
+        });
+      };
+    }
+    return wrap;
   };
 
   C.ComboChart = function (args, ctx) {
-    var rows = U.arr(args[0]).filter(function (r) { return r && typeof r === 'object'; });
+    var full = U.arr(args[0]).filter(function (r) { return r && typeof r === 'object'; });
     var xKey = U.str(args[1]);
     var bars = U.arr(args[2]).map(function (s) { return String(s); });
     var lines = U.arr(args[3]).map(function (s) { return String(s); });
     var height = U.numArg(U.arg(args, 4), 260) || 260;
-    if (!rows.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
+    if (!full.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
     if (!xKey) {
-      var keys = Object.keys(rows[0] || {});
+      var keys = Object.keys(full[0] || {});
       xKey = keys[0] || '';
     }
     if (!bars.length && !lines.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
     var W = 640, H = Math.max(140, Math.min(720, height));
+    var seq = chartSeq(ctx);
+    var zoom = chartZoom(ctx, seq, U.bindArg(args[5]), U.bindArg(args[6]),
+      'combo:' + xKey + ':' + bars.join(',') + ':' + lines.join(','));
+    var rows = full;
+    if (zoom) rows = percentSlice(full, zoom.read()[0], zoom.read()[1]);
     var map = animMap(ctx);
-    var key = 'combo:' + chartSeq(ctx, 'combo') + ':' + xKey + ':' + bars.join(',') + ':' + lines.join(',');
+    var key = 'combo:' + seq + ':' + xKey + ':' + bars.join(',') + ':' + lines.join(',');
     var anim = { prev: map && map[key] };
     var svg = comboChart(W, H, rows, xKey, bars, lines, anim);
     if (map) map[key] = anim.next;
     var entries = [];
     bars.forEach(function (s, i) { entries.push({ name: s, color: SERIES_COLORS[i % SERIES_COLORS.length] }); });
     lines.forEach(function (s, i) { entries.push({ name: s, color: SERIES_COLORS[(bars.length + i) % SERIES_COLORS.length] }); });
-    return h('div', { cls: 'gui-chart gui-chart-combo' }, [raw(svg), entries.length ? legendEntries(entries) : null]);
+    var interactive = typeof document !== 'undefined';
+    var wrap = h('div', {
+      cls: 'gui-chart gui-chart-combo' + (zoom ? ' gui-chart-zoomable' : '') + (interactive ? ' gui-chart-hoverable' : '')
+    }, [
+      raw(svg),
+      interactive ? h('div', { cls: 'gui-chart-tip' }, []) : null,
+      entries.length ? legendEntries(entries) : null
+    ]);
+    if (interactive) {
+      wrap.ref = function (el) {
+        return attachChartInteractions(el, {
+          W: W, H: H, geom: chartGeometry('combo', W, H, { rows: rows }), rows: rows, xKey: xKey, zoom: zoom,
+          tip: function (row) {
+            var items = [];
+            bars.forEach(function (s, i) {
+              items.push({ name: s, value: smartValue(toNum(row[s]) || 0), color: SERIES_COLORS[i % SERIES_COLORS.length] });
+            });
+            lines.forEach(function (s, i) {
+              items.push({ name: s, value: smartValue(toNum(row[s]) || 0), color: SERIES_COLORS[(bars.length + i) % SERIES_COLORS.length] });
+            });
+            return items;
+          }
+        });
+      };
+    }
+    return wrap;
   };
 
   C.CandleChart = function (args, ctx) {
-    var rows = U.arr(args[0]).filter(function (r) { return r && typeof r === 'object'; });
+    var full = U.arr(args[0]).filter(function (r) { return r && typeof r === 'object'; });
     var xKey = U.str(args[1]) || 'date';
     var oKey = U.str(args[2]) || 'open';
     var hKey = U.str(args[3]) || 'high';
@@ -502,13 +822,41 @@
     var cKey = U.str(args[5]) || 'close';
     var periods = U.arr(args[6]).map(function (p) { return Number(p); }).filter(function (p) { return isFinite(p) && p > 0; });
     var height = U.numArg(U.arg(args, 7), 280) || 280;
-    if (!rows.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
+    if (!full.length) return h('div', { cls: 'gui-chart-empty' }, [t('暂无数据')]);
     var W = 640, H = Math.max(160, Math.min(720, height));
+    var seq = chartSeq(ctx);
+    var zoom = chartZoom(ctx, seq, U.bindArg(args[8]), U.bindArg(args[9]),
+      'candle:' + xKey + ':' + oKey + ':' + cKey);
+    var rows = full;
+    if (zoom) rows = percentSlice(full, zoom.read()[0], zoom.read()[1]);
     var out = candleChart(W, H, rows, xKey, oKey, hKey, lKey, cKey, periods);
-    return h('div', { cls: 'gui-chart gui-chart-candle-wrap' }, [
+    var interactive = typeof document !== 'undefined';
+    var wrap = h('div', {
+      cls: 'gui-chart gui-chart-candle-wrap' + (zoom ? ' gui-chart-zoomable' : '') + (interactive ? ' gui-chart-hoverable' : '')
+    }, [
       raw(out.svg),
+      interactive ? h('div', { cls: 'gui-chart-tip' }, []) : null,
       out.ma.length ? legendEntries(out.ma) : null
     ]);
+    if (interactive) {
+      wrap.ref = function (el) {
+        return attachChartInteractions(el, {
+          W: W, H: H, geom: chartGeometry('candle', W, H, { rows: rows }), rows: rows, xKey: xKey, zoom: zoom,
+          tip: function (row) {
+            var o = toNum(row[oKey]), h2 = toNum(row[hKey]), l = toNum(row[lKey]), c = toNum(row[cKey]);
+            var up = o == null || c == null ? true : c >= o;
+            var color = up ? 'var(--gui-chart-4)' : 'var(--gui-chart-3)';
+            return [
+              { name: '开', value: o == null ? '—' : priceLabel(o), color: color },
+              { name: '高', value: h2 == null ? '—' : priceLabel(h2), color: color },
+              { name: '低', value: l == null ? '—' : priceLabel(l), color: color },
+              { name: '收', value: c == null ? '—' : priceLabel(c), color: color }
+            ];
+          }
+        });
+      };
+    }
+    return wrap;
   };
 
   function hashColor(label) {
@@ -561,37 +909,49 @@
       var points = markers.map(function (m) { return proj.x(m.lng).toFixed(1) + ',' + proj.y(m.lat).toFixed(1); }).join(' ');
       nodes.push(h('polyline', { attrs: { points: points, fill: 'none', stroke: 'var(--gui-accent)', 'stroke-width': 2, 'stroke-dasharray': '5 5', opacity: 0.55 } }));
     }
+    var selectedMarker = null;
+    var selectedLabel = '';
     markers.forEach(function (m, i) {
       var label = String(m.label == null ? '地点 ' + (i + 1) : m.label);
       var selected = current === label;
+      if (selected) { selectedMarker = m; selectedLabel = label; }
       var color = m.category ? hashColor(m.category) : SERIES_COLORS[i % SERIES_COLORS.length];
-      nodes.push(h('circle', {
+      var kids = [h('circle', {
         attrs: {
           cx: proj.x(m.lng).toFixed(1), cy: proj.y(m.lat).toFixed(1), r: selected ? 9 : 6.5,
           fill: color, stroke: 'var(--gui-surface)', 'stroke-width': selected ? 3 : 2
-        },
-        ref: function (el) {
-          el.style.cursor = 'pointer';
-          el.addEventListener('click', function () {
-            if (binding) binding.set(label);
-            if (ctx && ctx.schedule) ctx.schedule();
-          });
-          return function () {};
         }
-      }, [h('title', {}, [t(label + (m.description ? ' · ' + m.description : ''))])]));
+      }, [h('title', {}, [t(label + (m.description ? ' · ' + m.description : ''))])])];
       if (markers.length <= 14) {
-        nodes.push(h('text', {
+        kids.push(h('text', {
           attrs: {
             x: proj.x(m.lng).toFixed(1), y: (proj.y(m.lat) + 20).toFixed(1),
             'text-anchor': 'middle', fill: 'var(--gui-muted)', 'font-size': 11
           }
         }, [t(label.length > 14 ? label.slice(0, 13) + '…' : label)]));
       }
+      nodes.push(h('g', {
+        attrs: { role: 'button', 'aria-label': label + (m.description ? ' · ' + m.description : '') },
+        style: { cursor: 'pointer' },
+        on: {
+          click: function () {
+            if (binding) binding.set(label);
+            if (ctx && ctx.schedule) ctx.schedule();
+          }
+        }
+      }, kids));
     });
+    var detail = selectedMarker ? h('div', { cls: 'gui-map-detail' }, [
+      h('div', { cls: 'gui-map-detail-head' }, [
+        h('span', { cls: 'gui-map-detail-title' }, [t(selectedLabel)]),
+        selectedMarker.category ? h('span', { cls: 'gui-map-detail-tag' }, [t(selectedMarker.category)]) : null
+      ]),
+      selectedMarker.description ? h('div', { cls: 'gui-map-detail-body' }, [t(selectedMarker.description)]) : null
+    ]) : null;
     return h('div', { cls: 'gui-map' }, [h('svg', {
       attrs: { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'xMidYMid meet', role: 'img' },
       style: { width: '100%', height: 'auto', display: 'block' }
-    }, nodes), route ? h('div', { cls: 'gui-map-caption' }, [t(markers.length + ' 个地点 · 已连线')]) : null]);
+    }, nodes), detail]);
   };
 
   /* 供 Map 使用的标记描述；单独出现在 children 里会被忽略 */

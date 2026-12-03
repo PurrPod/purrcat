@@ -32,7 +32,7 @@
   function frag(children) { return h('#frag', {}, children); }
 
   var VOID = { img: 1, br: 1, hr: 1, input: 1, circle: 1, ellipse: 1, rect: 1, line: 1, path: 1, polyline: 1, polygon: 1, use: 1 };
-  var SVG_TAGS = { svg: 1, g: 1, circle: 1, ellipse: 1, rect: 1, line: 1, path: 1, polyline: 1, polygon: 1, text: 1, tspan: 1, defs: 1, linearGradient: 1, radialGradient: 1, stop: 1, use: 1, mask: 1, clipPath: 1 };
+  var SVG_TAGS = { svg: 1, g: 1, circle: 1, ellipse: 1, rect: 1, line: 1, path: 1, polyline: 1, polygon: 1, text: 1, tspan: 1, title: 1, defs: 1, linearGradient: 1, radialGradient: 1, stop: 1, use: 1, mask: 1, clipPath: 1 };
 
   function createEl(tag) {
     if (typeof document !== 'undefined' && SVG_TAGS[tag]) return document.createElementNS('http://www.w3.org/2000/svg', tag);

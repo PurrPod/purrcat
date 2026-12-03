@@ -130,14 +130,21 @@
     var count = Math.max(12, Math.min(80, U.numArg(U.arg(args, 1), 40)));
     var pieces = [];
     for (var i = 0; i < count; i++) {
+      var round = Math.random() < 0.3;
+      var w = 5 + Math.random() * 5;
       pieces.push(h('span', {
         cls: 'gui-confetti-piece',
         style: {
           left: (Math.random() * 100).toFixed(2) + '%',
+          width: w.toFixed(1) + 'px',
+          height: (round ? w : 8 + Math.random() * 8).toFixed(1) + 'px',
+          borderRadius: round ? '50%' : '1px',
           background: 'var(--gui-chart-' + ((i % 6) + 1) + ')',
-          animationDelay: (Math.random() * 0.9).toFixed(2) + 's',
-          animationDuration: (1.8 + Math.random() * 1.6).toFixed(2) + 's',
-          transform: 'rotate(' + Math.floor(Math.random() * 360) + 'deg)'
+          animationDelay: (Math.random() * 1.2).toFixed(2) + 's',
+          animationDuration: (2.6 + Math.random() * 2).toFixed(2) + 's',
+          '--dx': ((Math.random() * 2 - 1) * 110).toFixed(0) + 'px',
+          '--spin': ((Math.random() < 0.5 ? -1 : 1) * (240 + Math.random() * 480)).toFixed(0) + 'deg',
+          '--flip': (180 + Math.random() * 540).toFixed(0) + 'deg'
         }
       }));
     }

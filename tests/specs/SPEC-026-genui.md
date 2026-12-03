@@ -68,7 +68,7 @@ MovingAvg Change Histogram Stats`
 - AC-3 输入组件通过 `$变量` 双向绑定，变化后整树重渲染并恢复焦点。
 - AC-4 `@Each`/`@Filter`/`@Sort` 等函数覆盖文档列出的全部函数。
 - AC-5 图表支持 bar/line/area/pie/donut/scatter，输出 SVG 且带图例与提示。
-- AC-6 地图按经纬度投影绘制标记、标签与路线，可点击写回绑定。
+- AC-6 地图按经纬度投影绘制标记、标签与路线，可点击写回绑定；选中标记时在图下展示其 `label`、`category` 与 `description` 提示卡。
 - AC-7 `Svg` 系列组件产出命名空间正确的 SVG 元素。
 - AC-8 聊天内 `genui`/`openui` 围栏渲染为卡片，`genui-inline`/`openui-inline` 渲染为内联小组件；MCP 工具只渲染带 UI 资源的 App，`structuredContent` 不生成卡片。
 - AC-9 历史重建时 GenUI 实例被销毁，不残留定时器。
