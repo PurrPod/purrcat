@@ -333,6 +333,9 @@ function buildSplashUrl() {
     @keyframes spin{to{transform:rotate(360deg)}}
     .title{font-size:15px;letter-spacing:.5px}
     .hint{font-size:12px;color:#A29683}
+    .quit{margin-top:6px;padding:7px 18px;border:1px solid #D8CBB6;border-radius:8px;background:transparent;
+      color:#8A7F6E;font-size:12px;cursor:pointer}
+    .quit:hover{background:#EFE7DA;color:#4A4136}
   </style></head><body>
     <div class="bar"></div>
     <button class="close" id="close" title="关闭">✕</button>
@@ -340,12 +343,15 @@ function buildSplashUrl() {
       <div class="spinner"></div>
       <div class="title">正在启动中…</div>
       <div class="hint">首次启动需要加载模型与依赖，请稍候</div>
+      <button class="quit" id="quit" type="button">退出应用</button>
     </div>
     <script>
-      document.getElementById('close').addEventListener('click', () => {
+      const quit = () => {
         if (window.purrcat && window.purrcat.winClose) window.purrcat.winClose();
         else window.close();
-      });
+      };
+      document.getElementById('close').addEventListener('click', quit);
+      document.getElementById('quit').addEventListener('click', quit);
     </script>
   </body></html>`;
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
@@ -448,14 +454,30 @@ async function pollBackendAndLoad(targetUrl) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     const backendDir = path.join(process.resourcesPath, 'backend');
     const errHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-      body{background:#1e1e2e;color:#cdd6f4;font-family:system-ui;padding:48px;line-height:1.7}
+      body{background:#1e1e2e;color:#cdd6f4;font-family:system-ui;padding:48px;line-height:1.7;margin:0}
       h1{font-size:20px;color:#f38ba8} code{background:#313244;padding:2px 8px;border-radius:4px;font-size:13px}
+      .close{position:fixed;top:10px;right:10px;width:32px;height:32px;border:0;border-radius:8px;
+        background:transparent;color:#cdd6f4;font-size:18px;line-height:1;cursor:pointer}
+      .close:hover{background:#313244}
+      .quit{margin-top:12px;padding:8px 20px;border:1px solid #45475a;border-radius:8px;
+        background:transparent;color:#cdd6f4;font-size:13px;cursor:pointer}
+      .quit:hover{background:#313244}
     </style></head><body>
+      <button class="close" id="close" title="关闭">✕</button>
       <h1>后端服务启动失败</h1>
       <p>PurrCat 的 Python 后端（端口 ${apiPort}）在 60 秒内未就绪，界面无法加载。</p>
       <p>排查方法：打开命令行，运行</p>
       <p><code>${path.join(backendDir, process.platform === 'win32' ? 'main.exe' : 'main')} --api --headless --api-port ${apiPort}</code></p>
       <p>查看输出的错误信息，并到 GitHub 提交 issue。</p>
+      <button class="quit" id="quit" type="button">退出应用</button>
+      <script>
+        const quit = () => {
+          if (window.purrcat && window.purrcat.winClose) window.purrcat.winClose();
+          else window.close();
+        };
+        document.getElementById('close').addEventListener('click', quit);
+        document.getElementById('quit').addEventListener('click', quit);
+      </script>
     </body></html>`;
     mainWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(errHtml));
   }
