@@ -41,7 +41,7 @@ class Model:
         self._client = LLMClient(api_key=self.api_key, base_url=self.base_url)
 
         log(
-            f"🔗 任务 {self.task_id} 锁定模型 {self.model_name}，绑定 API Key: {self.key_prefix}..."
+            f"[Info][Model] Task {self.task_id} uses {self.model_name} (key {self.key_prefix}...)"
         )
 
     def chat(self, messages: list, tools: list = None, cancel_event=None, **kwargs):
@@ -76,7 +76,8 @@ class Model:
                     (cached_tokens / total_prompt * 100) if total_prompt > 0 else 0
                 )
                 log(
-                    f"📊 [Cache Debug] Task: {self.task_id} | Total Prompt: {total_prompt} | Hit: {cached_tokens} ({hit_rate:.1f}%) | Miss: {missed_tokens}"
+                    f"[Debug][Cache] Task: {self.task_id} | prompt: {total_prompt} | "
+                    f"hit: {cached_tokens} ({hit_rate:.1f}%) | miss: {missed_tokens}"
                 )
 
         # --------------------------------------------------------------
@@ -117,7 +118,7 @@ class Model:
         """释放资源"""
         if hasattr(self, "api_key") and self.api_key:
             key_manager.release_key(self.api_key)
-            log(f"[-] 任务 {self.task_id} 已释放 API Key: {self.key_prefix}")
+            log(f"[Info][Model] Task {self.task_id} released API key {self.key_prefix}")
 
     def bind_task(self, task_id: str, task_name: str = None):
         """绑定任务 ID，用于日志追踪"""
@@ -166,7 +167,8 @@ class AgentModel(Model):
             self.semaphore = None
             self._client = None
             log(
-                "⚠️ Agent 模型尚未配置 API Key，请在「配置中心」完成配置后再使用（后端已正常启动）"
+                "[Warn][Model] Agent model has no API key; configure it in Settings "
+                "(backend started normally)"
             )
             return
 
@@ -178,7 +180,7 @@ class AgentModel(Model):
         self.semaphore = get_key_semaphore(self.api_key, max_concurrency)
         self._client = LLMClient(api_key=self.api_key, base_url=self.base_url)
         log(
-            f"🤖 全局 Agent 锁定模型 {self.model_name}，使用专属 API Key: {self.key_prefix}..."
+            f"[Info][Model] Global agent uses {self.model_name} (key {self.key_prefix}...)"
         )
 
     def _ensure_client(self):

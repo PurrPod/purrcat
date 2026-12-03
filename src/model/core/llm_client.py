@@ -47,8 +47,8 @@ class LLMClient:
 
         for attempt in range(MAX_RETRIES):
             if cancel_event is not None and cancel_event.is_set():
-                log(f"🛑 任务 {task_id} 检测到用户打断信号，放弃后续重试")
-                raise InterruptedError(f"cancelled: 任务 {task_id} 被用户打断")
+                log(f"[Warn][Model] Task {task_id} cancelled by user; stopping retries")
+                raise InterruptedError(f"cancelled: task {task_id} interrupted by user")
             try:
                 with semaphore:
                     time.sleep(0.2)
@@ -56,25 +56,26 @@ class LLMClient:
             except (RateLimitError, APIError) as e:
                 if is_retryable_error(e):
                     if attempt == MAX_RETRIES - 1:
-                        log(f"❌ 任务 {task_id} 触发限速或网络中断，已达最大重试次数")
+                        log(f"[Error][Model] Task {task_id} hit max retries after rate limit/network errors")
                         raise Exception(f"RetryLimitExceeded: {e}")
                     sleep_time = backoff_seconds(attempt)
                     log(
-                        f"⏳ 任务 {task_id} 遇到临时网络异常 ({type(e).__name__})，退避休眠 {sleep_time:.1f} 秒后重试..."
+                        f"[Warn][Model] Task {task_id} temporary error ({type(e).__name__}); "
+                        f"retrying in {sleep_time:.1f}s..."
                     )
                     # 可打断退避：等待期间收到用户打断信号立即放弃重试
                     if cancel_event is not None:
                         if cancel_event.wait(sleep_time):
-                            log(f"🛑 任务 {task_id} 在退避等待中被用户打断，放弃重试")
+                            log(f"[Warn][Model] Task {task_id} cancelled during backoff")
                             raise InterruptedError(
-                                f"cancelled: 任务 {task_id} 被用户打断"
+                                f"cancelled: task {task_id} interrupted by user"
                             )
                     else:
                         time.sleep(sleep_time)
                 else:
                     # 对于明确的参数错误 (400) 或权限错误 (401/403)，不应重试，直接抛出
-                    log(f"🚨 API 调用发生不可恢复异常:\n{traceback.format_exc()}")
+                    log(f"[Error][Model] Unrecoverable API error:\n{traceback.format_exc()}")
                     raise e
             except Exception as e:
-                log(f"🚨 系统或网络异常:\n{traceback.format_exc()}")
+                log(f"[Error][Model] System or network error:\n{traceback.format_exc()}")
                 raise e
