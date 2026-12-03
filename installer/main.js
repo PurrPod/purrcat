@@ -870,7 +870,7 @@ ipcMain.handle('installer:save-model', async (event, payload) => {
           tpm: 1000000,
           concurrency: 3,
           max_token: 500000,
-          vision: false,
+          vision: true,
         },
       },
       task: existing.task && typeof existing.task === 'object' ? existing.task : {},
