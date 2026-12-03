@@ -84,7 +84,7 @@ def _download_file(url: str, dest: str, expected: str) -> None:
 
     if _sha256(tmp) != expected:
         os.remove(tmp)
-        raise RuntimeError(f"SHA256 校验失败: {url}")
+        raise RuntimeError(f"SHA256 mismatch: {url}")
 
     os.replace(tmp, dest)
 
@@ -96,9 +96,9 @@ def _download_profile(source: str, profile: dict, log, target_dir: str) -> None:
         if _file_ok(dest, expected):
             continue
         if os.path.exists(dest):
-            log(f"    ! 已有文件校验不通过，重新下载: {rel}")
+            log(f"    ! Existing file failed checksum, re-downloading: {rel}")
         url = f"{base}/{MODEL_NAME}/resolve/main/{rel}"
-        log(f"    ↓ {rel}")
+        log(f"    Downloading: {rel}")
         _download_file(url, dest, expected)
 
 
@@ -121,8 +121,8 @@ def _download_model(
     target_dir = target_dir or EMBEDDING_DIR
 
     os.makedirs(target_dir, exist_ok=True)
-    log(f"    模型: {MODEL_NAME}")
-    log(f"    目录: {target_dir}")
+    log(f"    Model: {MODEL_NAME}")
+    log(f"    Dir: {target_dir}")
 
     errors = []
     for profile in MODEL_PROFILES:
@@ -134,13 +134,13 @@ def _download_model(
                 _download_profile(source, profile, log, target_dir)
                 write_model_tag(target_dir)
                 if _model_exists(target_dir):
-                    log(f"    ✓ 下载完成（来源: {source}）")
+                    log(f"    [OK] Download complete (source: {source})")
                     return
             except Exception as e:
                 errors.append(f"{source}: {e}")
-                log(f"    ! 该源失败，换下一个: {e}")
+                log(f"    ! Source failed, trying next: {e}")
 
-    raise RuntimeError("嵌入模型下载失败:\n" + "\n".join(errors))
+    raise RuntimeError("Embedding model download failed:\n" + "\n".join(errors))
 
 
 def cleanup_install_artifacts() -> None:
@@ -173,7 +173,7 @@ def install_embedding_model(endpoint: str | None = None, log=print) -> dict:
         try:
             _download_model(endpoint, log, target_dir=staging)
             if not is_model_dir_complete(staging):
-                raise RuntimeError("下载完成但模型目录不完整")
+                raise RuntimeError("Download finished but model directory is incomplete")
             # 先释放进程内编码器，Windows 上否则可能因文件句柄无法改名
             reset_embedder_cache()
             if os.path.isdir(EMBEDDING_DIR):
