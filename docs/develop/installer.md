@@ -44,12 +44,21 @@ npm run dist:installer      # scripts/build_installer.mjs
 1. 清理 `dist/`、`release/`、`release-installer/` 与旧 payload。
 2. `scripts/sync-vendor.mjs` → `npm run build:ui`，补齐 `ui/web-minimal/shared` 与宿主产物。
 3. `uv run pyinstaller main.spec --noconfirm --clean`。
-4. 断言 `_internal/ui/web-minimal/plugins/builtin` 恰好 10 个、`assets/host.js`、`shared/manifest.json`、`scripts/acp_relay.py` 存在——防止旧版 `ui/dist` 产物混入。
+4. 断言 `_internal/ui/web-minimal/plugins/builtin` 恰好 9 个、`assets/host.js`、`shared/manifest.json`、`scripts/acp_relay.py` 存在——防止旧版 `ui/dist` 产物混入。
 5. `electron-builder --win --dir` 产出 `release/win-unpacked`。
 6. 用 `7zip-bin` 自带的 `7za.exe` 把 `win-unpacked` 压成 `build/payload.7z`，同时写 `build/payload.json`（解压后总字节数、文件数、应用版本）。
 7. 以 `installer/electron-builder.yml` 打便携版单文件安装器，输出 `release-installer/PurrCat-Setup-<version>.exe`。
 
 > `npm run dist`（NSIS）仍是 electron-updater 的更新通道；便携安装器不参与自动更新。
+
+### GitHub 自动发版
+
+在 GitHub 上发布 Release（`release: published`），或手动触发 `PurrCat Release` workflow 时，`build-windows` job 会在 `windows-latest` 上自动执行 `npm run dist:installer`，并把 `release-installer/PurrCat-Setup-<version>.exe` 上传到对应 Release。
+
+- 构建前会用 tag（`v1.2.0` → `1.2.0`）同步根 `package.json`、`package-lock.json` 与 `installer/package.json` 的版本，无需手动改。
+- 依赖安装：`npm ci` + `uv sync --locked --group dev`（PyInstaller 在 dev 组）。
+- 手动触发时 build 与 publish 并行，上传前会轮询等待 Release 创建完成。
+- 单个 job 超时 60 分钟；PyInstaller 与 Electron 打包是主要耗时。
 
 ## 安装器（`installer/`）
 

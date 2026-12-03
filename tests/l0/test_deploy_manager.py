@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from src.utils import deploy_installers as installers
+from src.utils import deploy_probe
 
 
 def test_uv_install_command_per_platform():
@@ -41,6 +42,44 @@ def test_node_linux_candidates_are_non_interactive():
     for name, cmd in candidates:
         assert cmd[:3] == ["sudo", "-n", name]
         assert "nodejs" in cmd and "npm" in cmd
+
+
+def test_git_install_commands():
+    assert installers.git_winget_command("winget") == [
+        "winget",
+        "install",
+        "--id",
+        "Git.Git",
+        "-e",
+        "--accept-source-agreements",
+        "--accept-package-agreements",
+    ]
+    assert installers.git_brew_command("brew") == ["brew", "install", "git"]
+
+    candidates = installers.git_linux_candidates()
+    assert [name for name, _ in candidates] == ["apt-get", "dnf", "yum", "pacman"]
+    for name, cmd in candidates:
+        assert cmd[:3] == ["sudo", "-n", name]
+        assert "git" in cmd
+
+
+def test_check_git_reports_version(monkeypatch):
+    monkeypatch.setattr(deploy_probe, "which_enriched", lambda name: "C:/Git/git.exe")
+    monkeypatch.setattr(deploy_probe, "quick_version", lambda cmd: "git version 2.45.0")
+
+    assert deploy_probe.check_git() == {
+        "ready": True,
+        "detail": "git version 2.45.0",
+    }
+
+
+def test_check_git_missing(monkeypatch):
+    monkeypatch.setattr(deploy_probe, "which_enriched", lambda name: None)
+
+    result = deploy_probe.check_git()
+
+    assert result["ready"] is False
+    assert "git" in result["detail"]
 
 
 def test_docker_desktop_install_commands():

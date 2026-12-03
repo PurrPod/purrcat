@@ -1,7 +1,7 @@
 """
 部署中心：运行环境依赖的状态检测与一键安装
 配置中心「部署」标签页的后端支撑：
-  - check_all()    各依赖项（uv / node / sandbox / embedding）当前就绪状态
+  - check_all()    各依赖项（uv / node / git / sandbox / embedding）当前就绪状态
   - start_deploy() 后台线程执行单项安装，日志收集在内存
   - get_overview() 就绪状态 + 任务进度合并视图（前端轮询）
 安装完成后依赖注册表 PATH 变更（get_enriched_env 可立即感知），

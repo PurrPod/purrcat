@@ -64,6 +64,14 @@ def check_node() -> dict:
     return {"ready": True, "detail": version or path}
 
 
+def check_git() -> dict:
+    path = which_enriched("git")
+    if not path:
+        return {"ready": False, "detail": "未检测到 git 命令"}
+    version = quick_version([path, "--version"])
+    return {"ready": True, "detail": version or path}
+
+
 def check_sandbox() -> dict:
     from src.utils.sandbox_setup import (
         SANDBOX_IMAGE_TAG,
@@ -111,6 +119,7 @@ def check_embedding() -> dict:
 _CHECKERS = {
     "uv": check_uv,
     "node": check_node,
+    "git": check_git,
     "sandbox": check_sandbox,
     "embedding": check_embedding,
 }

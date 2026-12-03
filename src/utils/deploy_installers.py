@@ -59,6 +59,31 @@ def node_linux_candidates() -> list:
     ]
 
 
+def git_winget_command(winget: str) -> list:
+    return [
+        winget,
+        "install",
+        "--id",
+        "Git.Git",
+        "-e",
+        "--accept-source-agreements",
+        "--accept-package-agreements",
+    ]
+
+
+def git_brew_command(brew: str) -> list:
+    return [brew, "install", "git"]
+
+
+def git_linux_candidates() -> list:
+    return [
+        ("apt-get", ["sudo", "-n", "apt-get", "install", "-y", "git"]),
+        ("dnf", ["sudo", "-n", "dnf", "install", "-y", "git"]),
+        ("yum", ["sudo", "-n", "yum", "install", "-y", "git"]),
+        ("pacman", ["sudo", "-n", "pacman", "-S", "--noconfirm", "git"]),
+    ]
+
+
 def docker_desktop_winget_command(winget: str) -> list:
     return [
         winget,
@@ -154,6 +179,58 @@ def install_node(item: str) -> bool:
     append_log(
         item,
         f"[+] Node.js 安装成功: {quick_version([which_enriched('node'), '--version'])}",
+    )
+    return True
+
+
+def install_git(item: str) -> bool:
+    if _WIN:
+        winget = which_enriched("winget")
+        if not winget:
+            append_log(
+                item,
+                "[!] 未检测到 winget，请手动安装 Git: https://git-scm.com/downloads",
+            )
+            return False
+        append_log(item, "[*] 通过 winget 安装 Git ...")
+        code = _run_stream(item, git_winget_command(winget), timeout=1800)
+        if code != 0:
+            append_log(
+                item, "[!] winget 安装失败，可手动安装: https://git-scm.com/downloads"
+            )
+            return False
+    elif _MAC:
+        brew = which_enriched("brew")
+        if not brew:
+            append_log(
+                item,
+                "[!] 未检测到 Homebrew，请手动安装 Git: https://git-scm.com/downloads",
+            )
+            return False
+        append_log(item, "[*] 通过 Homebrew 安装 Git ...")
+        code = _run_stream(item, git_brew_command(brew), timeout=1800)
+        if code != 0:
+            append_log(item, "[!] brew install git 失败")
+            return False
+    else:
+        for mgr, cmd in git_linux_candidates():
+            if not which_enriched(mgr):
+                continue
+            append_log(item, f"[*] 通过 {mgr} 安装 Git（需要 sudo 免密授权）...")
+            if _run_stream(item, cmd, timeout=1800) == 0 and which_enriched("git"):
+                break
+            append_log(item, f"[!] {mgr} 安装失败，尝试下一种方式")
+        else:
+            append_log(item, "[!] 自动安装失败。请手动安装 Git：")
+            append_log(item, "    sudo apt-get install -y git   # Debian/Ubuntu")
+            append_log(item, "    或参考 https://git-scm.com/downloads")
+            return False
+    if not which_enriched("git"):
+        append_log(item, "[!] 安装完成但未找到 git 命令，请重启程序后重试")
+        return False
+    append_log(
+        item,
+        f"[+] Git 安装成功: {quick_version([which_enriched('git'), '--version'])}",
     )
     return True
 
@@ -331,6 +408,7 @@ def install_embedding(item: str) -> bool:
 INSTALLERS = {
     "uv": install_uv,
     "node": install_node,
+    "git": install_git,
     "sandbox": install_sandbox,
     "embedding": install_embedding,
 }

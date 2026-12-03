@@ -12,6 +12,7 @@
       'steps.install': '安装',
       'steps.components': '组件',
       'steps.complete': '完成',
+      'nav.back': '上一步',
       'language.title': '选择语言',
       'language.description': '选择安装过程与首次启动时使用的语言。',
       'language.continue': '继续',
@@ -29,7 +30,6 @@
       'options.optionsLabel': '安装选项',
       'options.desktopShortcut': '创建桌面快捷方式',
       'options.startMenu': '添加到开始菜单',
-      'options.changeLanguage': '切换语言',
       'options.install': '安装',
       'options.installing': '正在安装',
       'progress.title': '正在安装 PurrCat',
@@ -42,31 +42,26 @@
       'progress.register': '注册命令与快捷方式',
       'progress.done': '完成',
       'progress.starting': '正在启动',
-      'progress.backOptions': '安装选项',
       'progress.retry': '重试',
       'progress.continue': '下一步',
       'model.title': '连接模型',
-      'model.description': '填入 OpenAI 兼容接口的 API Key，也可以在安装后随时修改。',
-      'model.providerLabel': '服务商',
-      'model.customProvider': '自定义服务商',
+      'model.description': '填写模型名称、API Key 与接口地址；也可以稍后在设置中配置。',
+      'model.modelNameLabel': '模型名称',
+      'model.modelNamePlaceholder': 'deepseek-flash',
+      'model.modelNameHint': '默认 deepseek-flash，可填写服务商支持的其他模型名称。',
       'model.apiKeyLabel': 'API Key',
       'model.show': '显示',
       'model.hide': '隐藏',
       'model.apiKeyPlaceholder': 'sk-...',
-      'model.modelLabel': '模型',
-      'model.customModel': '自定义模型…',
-      'model.customModelPlaceholder': '输入模型名称',
-      'model.advanced': '高级设置',
       'model.baseUrlLabel': '接口地址',
-      'model.baseUrlPlaceholder': 'https://api.example.com/v1',
-      'model.baseUrlHint': '仅支持 OpenAI 兼容接口。',
+      'model.baseUrlPlaceholder': 'https://api.deepseek.com',
+      'model.baseUrlHint': 'OpenAI 兼容接口地址，默认 https://api.deepseek.com。',
       'model.test': '测试连接',
       'model.testing': '正在测试…',
       'model.testSuccess': '连接成功',
       'model.testFailed': '连接失败',
       'model.skip': '稍后配置',
       'model.next': '完成设置',
-      'model.customProviderHint': '填写服务商提供的 OpenAI 兼容接口地址。',
       'embedding.title': '下载嵌入模型',
       'embedding.description': '记忆检索需要本地的嵌入模型（约 113MB）。现在下载会保存到你选择的数据目录。',
       'embedding.downloading': '正在下载',
@@ -76,10 +71,11 @@
       'embedding.continue': '下一步',
       'embedding.retry': '重试',
       'deps.title': '检查运行环境',
-      'deps.description': '以下依赖为可选能力：Node.js 支撑插件后端，Docker 支撑沙盒执行，uv 用于 Python 工具链。',
+      'deps.description': '以下依赖为可选能力：Node.js 支撑插件后端，Git 支撑项目仓库与版本管理，Docker 支撑沙盒执行，uv 用于 Python 工具链。',
       'deps.checking': '正在检测…',
       'deps.uv': 'uv',
       'deps.node': 'Node.js',
+      'deps.git': 'Git',
       'deps.docker': 'Docker 与沙盒镜像',
       'deps.ready': '已就绪',
       'deps.notInstalled': '未安装',
@@ -164,6 +160,7 @@
       'steps.install': 'Install',
       'steps.components': 'Components',
       'steps.complete': 'Finish',
+      'nav.back': 'Back',
       'language.title': 'Choose a language',
       'language.description': 'Select the language used during setup and on first launch.',
       'language.continue': 'Continue',
@@ -181,7 +178,6 @@
       'options.optionsLabel': 'Install options',
       'options.desktopShortcut': 'Create a desktop shortcut',
       'options.startMenu': 'Add to Start menu',
-      'options.changeLanguage': 'Change language',
       'options.install': 'Install',
       'options.installing': 'Installing',
       'progress.title': 'Installing PurrCat',
@@ -194,31 +190,26 @@
       'progress.register': 'Registering command and shortcuts',
       'progress.done': 'Finished',
       'progress.starting': 'Starting',
-      'progress.backOptions': 'Install options',
       'progress.retry': 'Retry',
       'progress.continue': 'Next',
       'model.title': 'Connect a model',
-      'model.description': 'Add an API key for an OpenAI-compatible endpoint. You can change this later in Settings.',
-      'model.providerLabel': 'Provider',
-      'model.customProvider': 'Custom provider',
+      'model.description': 'Enter the model name, API key and endpoint. You can also configure this later in Settings.',
+      'model.modelNameLabel': 'Model name',
+      'model.modelNamePlaceholder': 'deepseek-flash',
+      'model.modelNameHint': 'Defaults to deepseek-flash. Use any model name your provider supports.',
       'model.apiKeyLabel': 'API key',
       'model.show': 'Show',
       'model.hide': 'Hide',
       'model.apiKeyPlaceholder': 'sk-...',
-      'model.modelLabel': 'Model',
-      'model.customModel': 'Custom model…',
-      'model.customModelPlaceholder': 'Enter a model name',
-      'model.advanced': 'Advanced settings',
       'model.baseUrlLabel': 'Base URL',
-      'model.baseUrlPlaceholder': 'https://api.example.com/v1',
-      'model.baseUrlHint': 'Only OpenAI-compatible endpoints are supported.',
+      'model.baseUrlPlaceholder': 'https://api.deepseek.com',
+      'model.baseUrlHint': 'OpenAI-compatible endpoint. Defaults to https://api.deepseek.com.',
       'model.test': 'Test connection',
       'model.testing': 'Testing…',
       'model.testSuccess': 'Connected successfully',
       'model.testFailed': 'Connection failed',
       'model.skip': 'Configure later',
       'model.next': 'Finish setup',
-      'model.customProviderHint': 'Enter the OpenAI-compatible endpoint provided by your service.',
       'embedding.title': 'Download the embedding model',
       'embedding.description': 'Memory search needs a local embedding model (about 113MB). It will be stored in the data directory you chose.',
       'embedding.downloading': 'Downloading',
@@ -228,10 +219,11 @@
       'embedding.continue': 'Next',
       'embedding.retry': 'Retry',
       'deps.title': 'Check the runtime',
-      'deps.description': 'These dependencies power optional features: Node.js for plugin backends, Docker for the sandbox, uv for the Python toolchain.',
+      'deps.description': 'These dependencies power optional features: Node.js for plugin backends, Git for project repositories, Docker for the sandbox, uv for the Python toolchain.',
       'deps.checking': 'Checking…',
       'deps.uv': 'uv',
       'deps.node': 'Node.js',
+      'deps.git': 'Git',
       'deps.docker': 'Docker and sandbox image',
       'deps.ready': 'Ready',
       'deps.notInstalled': 'Not installed',
@@ -308,55 +300,13 @@
     },
   };
 
-  const PROVIDERS = [
-    {
-      id: 'deepseek',
-      name: { zh: 'DeepSeek', en: 'DeepSeek' },
-      baseUrl: 'https://api.deepseek.com',
-      models: ['deepseek-v4-flash', 'deepseek-chat', 'deepseek-reasoner'],
-    },
-    {
-      id: 'zhipu',
-      name: { zh: '智谱 AI', en: 'Zhipu AI' },
-      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
-      models: ['glm-4.6', 'glm-4.5', 'glm-4-flash'],
-    },
-    {
-      id: 'moonshot',
-      name: { zh: '月之暗面', en: 'Moonshot AI' },
-      baseUrl: 'https://api.moonshot.cn/v1',
-      models: ['kimi-k2', 'moonshot-v1-8k'],
-    },
-    {
-      id: 'qwen',
-      name: { zh: '通义千问', en: 'Alibaba Qwen' },
-      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-      models: ['qwen3-max', 'qwen-plus', 'qwen-turbo'],
-    },
-    {
-      id: 'siliconflow',
-      name: { zh: '硅基流动', en: 'SiliconFlow' },
-      baseUrl: 'https://api.siliconflow.cn/v1',
-      models: ['deepseek-ai/DeepSeek-V3.2', 'Qwen/Qwen3-8B'],
-    },
-    {
-      id: 'openrouter',
-      name: { zh: 'OpenRouter', en: 'OpenRouter' },
-      baseUrl: 'https://openrouter.ai/api/v1',
-      models: ['deepseek/deepseek-chat', 'anthropic/claude-sonnet-4'],
-    },
-    {
-      id: 'custom',
-      name: { zh: '自定义服务商', en: 'Custom provider' },
-      baseUrl: '',
-      models: [],
-    },
-  ];
+  const DEFAULT_MODEL = 'deepseek-flash';
+  const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 
   const state = {
     lang: 'zh',
     step: 'language',
-    version: '0.1.0',
+    version: '1.2.0',
     options: {
       installPath: '',
       dataRoot: '',
@@ -378,11 +328,9 @@
     embedding: { running: false, done: false, skipped: false, error: '', log: [] },
     deps: { loading: false, failed: false, items: null, deploying: '', logs: [] },
     model: {
-      providerId: 'deepseek',
       apiKey: '',
-      baseUrl: PROVIDERS[0].baseUrl,
-      model: PROVIDERS[0].models[0],
-      customModel: false,
+      baseUrl: DEFAULT_BASE_URL,
+      model: DEFAULT_MODEL,
       showKey: false,
     },
     modelSaved: false,
@@ -450,24 +398,23 @@
     dom.embeddingLog = document.getElementById('embeddingLog');
     dom.embeddingError = document.getElementById('embeddingError');
     dom.embeddingSkip = document.getElementById('embeddingSkip');
+    dom.embeddingBack = document.getElementById('embeddingBack');
     dom.embeddingContinue = document.getElementById('embeddingContinue');
     dom.depList = document.getElementById('depList');
     dom.depLog = document.getElementById('depLog');
     dom.depsError = document.getElementById('depsError');
     dom.depsLater = document.getElementById('depsLater');
+    dom.depsBack = document.getElementById('depsBack');
     dom.depsContinue = document.getElementById('depsContinue');
-    dom.providerSelect = document.getElementById('providerSelect');
+    dom.modelNameInput = document.getElementById('modelNameInput');
     dom.apiKeyInput = document.getElementById('apiKeyInput');
     dom.toggleKeyBtn = document.getElementById('toggleKeyBtn');
-    dom.modelSelect = document.getElementById('modelSelect');
-    dom.modelSelectWrap = document.getElementById('modelSelectWrap');
-    dom.modelCustomInput = document.getElementById('modelCustomInput');
     dom.baseUrlInput = document.getElementById('baseUrlInput');
-    dom.advancedDisclosure = document.getElementById('advancedDisclosure');
     dom.testModelBtn = document.getElementById('testModelBtn');
     dom.testStatus = document.getElementById('testStatus');
     dom.modelError = document.getElementById('modelError');
     dom.modelNextBtn = document.getElementById('modelNextBtn');
+    dom.modelBack = document.getElementById('modelBack');
     dom.skipModelBtn = document.getElementById('skipModelBtn');
     dom.finishPath = document.getElementById('finishPath');
     dom.finishDataRoot = document.getElementById('finishDataRoot');
@@ -476,6 +423,7 @@
     dom.finishError = document.getElementById('finishError');
     dom.launchAfterInstall = document.getElementById('launchAfterInstall');
     dom.openFolderBtn = document.getElementById('openFolderBtn');
+    dom.finishBack = document.getElementById('finishBack');
     dom.finishBtn = document.getElementById('finishBtn');
   }
 
@@ -511,10 +459,11 @@
         title: t('options.pathTitle'),
       });
       if (!selected) return;
-      state.options.installPath = selected;
-      dom.installPath.value = selected;
+      const installPath = appendPurrCat(selected);
+      state.options.installPath = installPath;
+      dom.installPath.value = installPath;
       if (!state.dataRootTouched) {
-        state.options.dataRoot = `${selected}_data`;
+        state.options.dataRoot = `${installPath}_data`;
         dom.dataRoot.value = state.options.dataRoot;
       }
       await Promise.all([refreshPathInfo(), refreshDataRootInfo()]);
@@ -558,11 +507,17 @@
       showStep('model');
     });
     dom.embeddingContinue.addEventListener('click', () => showStep('model'));
+    dom.embeddingBack.addEventListener('click', () => showStep('progress'));
 
     dom.depsLater.addEventListener('click', () => showStep('finish'));
     dom.depsContinue.addEventListener('click', () => showStep('finish'));
+    dom.depsBack.addEventListener('click', () => showStep('model'));
 
-    dom.providerSelect.addEventListener('change', handleProviderChange);
+    dom.modelNameInput.addEventListener('input', () => {
+      state.model.model = dom.modelNameInput.value;
+      resetTestStatus();
+      syncModelControls();
+    });
     dom.apiKeyInput.addEventListener('input', () => {
       state.model.apiKey = dom.apiKeyInput.value;
       resetTestStatus();
@@ -573,12 +528,6 @@
       dom.apiKeyInput.type = state.model.showKey ? 'text' : 'password';
       dom.toggleKeyBtn.textContent = t(state.model.showKey ? 'model.hide' : 'model.show');
     });
-    dom.modelSelect.addEventListener('change', handleModelSelectChange);
-    dom.modelCustomInput.addEventListener('input', () => {
-      state.model.model = dom.modelCustomInput.value;
-      resetTestStatus();
-      syncModelControls();
-    });
     dom.baseUrlInput.addEventListener('input', () => {
       state.model.baseUrl = dom.baseUrlInput.value;
       resetTestStatus();
@@ -586,6 +535,7 @@
     });
     dom.testModelBtn.addEventListener('click', handleTestConnection);
     dom.modelNextBtn.addEventListener('click', handleModelNext);
+    dom.modelBack.addEventListener('click', () => showStep('embedding'));
     dom.skipModelBtn.addEventListener('click', () => {
       state.modelSaved = false;
       showStep('deps');
@@ -595,6 +545,10 @@
       // 仅记录选中状态，完成时读取
     });
     dom.openFolderBtn.addEventListener('click', () => api.openPath(state.options.installPath));
+    dom.finishBack.addEventListener('click', () => {
+      showStep('deps');
+      startDepsCheck();
+    });
     dom.finishBtn.addEventListener('click', handleFinish);
   }
 
@@ -749,6 +703,7 @@
     } else if (step === 'embedding') {
       updateEmbedding();
     } else if (step === 'deps') {
+      state.deps.logs = [];
       updateDeps();
     } else if (step === 'finish') {
       updateFinish();
@@ -761,6 +716,8 @@
     dom.stepItems.forEach((item, index) => {
       item.classList.toggle('active', index === activeIndex);
       item.classList.toggle('complete', index < activeIndex);
+      const num = item.querySelector('.step-num');
+      if (num) num.textContent = index < activeIndex ? '✓' : String(index + 1);
     });
   }
 
@@ -875,6 +832,14 @@
       : t('options.install');
   }
 
+  // 浏览选择目录后自动补上 PurrCat 子目录，避免装到用户选中的整个目录里
+  function appendPurrCat(selected) {
+    const base = String(selected).replace(/[\\/]+$/, '');
+    if (/[\\/]purrcat$/i.test(base)) return base;
+    const sep = base.includes('\\') ? '\\' : '/';
+    return `${base}${sep}PurrCat`;
+  }
+
   async function handleInstall() {
     if (state.installing) return;
     await Promise.all([refreshPathInfo(), refreshDataRootInfo()]);
@@ -952,87 +917,23 @@
     dom.progressBack.hidden = !failed;
     dom.progressRetry.hidden = !failed;
     dom.progressContinue.hidden = !done;
-    dom.progressBack.textContent = t('progress.backOptions');
+    dom.progressBack.textContent = t('nav.back');
     dom.progressRetry.textContent = t('progress.retry');
   }
 
   function prefillModel(existing) {
-    const provider = PROVIDERS.find(
-      (item) => normalizeUrl(item.baseUrl) === normalizeUrl(existing.baseUrl)
-    );
     state.model.apiKey = existing.apiKey || '';
-    state.model.baseUrl = existing.baseUrl || (provider ? provider.baseUrl : '');
-    state.model.model = existing.model || '';
-    state.model.providerId = provider ? provider.id : 'custom';
-    state.model.customModel = !provider || !provider.models.includes(state.model.model);
+    state.model.baseUrl = existing.baseUrl || DEFAULT_BASE_URL;
+    state.model.model = existing.model || DEFAULT_MODEL;
     dom.apiKeyInput.value = state.model.apiKey;
     dom.baseUrlInput.value = state.model.baseUrl;
-  }
-
-  function normalizeUrl(value) {
-    return (value || '').trim().replace(/\/+$/, '').toLowerCase();
-  }
-
-  function handleProviderChange() {
-    state.model.providerId = dom.providerSelect.value;
-    const provider = PROVIDERS.find((item) => item.id === state.model.providerId) || PROVIDERS[0];
-    state.model.customModel = provider.id === 'custom';
-    state.model.baseUrl = provider.baseUrl;
-    state.model.model = provider.id === 'custom' ? '' : provider.models[0] || '';
-    state.modelError = '';
-    resetTestStatus();
-    syncModelControls();
-  }
-
-  function handleModelSelectChange() {
-    const value = dom.modelSelect.value;
-    if (value === '__custom__') {
-      state.model.customModel = true;
-      state.model.model = '';
-    } else {
-      state.model.customModel = false;
-      state.model.model = value;
-    }
-    resetTestStatus();
-    syncModelControls();
-    if (value === '__custom__') dom.modelCustomInput.focus();
+    dom.modelNameInput.value = state.model.model;
   }
 
   function syncModelControls() {
-    dom.providerSelect.innerHTML = PROVIDERS.map(
-      (provider) => `<option value="${provider.id}">${escapeHtml(provider.name[state.lang] || provider.name.en)}</option>`
-    ).join('');
-    dom.providerSelect.value = state.model.providerId;
-
-    const provider = PROVIDERS.find((item) => item.id === state.model.providerId) || PROVIDERS[0];
-    const isCustomProvider = provider.id === 'custom';
-
-    if (isCustomProvider) {
-      dom.modelSelectWrap.hidden = true;
-      dom.modelCustomInput.hidden = false;
-      if (dom.modelCustomInput.value !== state.model.model) {
-        dom.modelCustomInput.value = state.model.model;
-      }
-    } else {
-      dom.modelSelectWrap.hidden = false;
-      const options = provider.models.slice();
-      if (state.model.customModel || !options.includes(state.model.model)) {
-        options.push('__custom__');
-      }
-      dom.modelSelect.innerHTML = options
-        .map((model) =>
-          model === '__custom__'
-            ? `<option value="__custom__">${escapeHtml(t('model.customModel'))}</option>`
-            : `<option value="${escapeHtml(model)}">${escapeHtml(model)}</option>`
-        )
-        .join('');
-      dom.modelSelect.value = state.model.customModel ? '__custom__' : state.model.model;
-      dom.modelCustomInput.hidden = !state.model.customModel;
-      if (state.model.customModel && dom.modelCustomInput.value !== state.model.model) {
-        dom.modelCustomInput.value = state.model.model;
-      }
+    if (dom.modelNameInput.value !== state.model.model) {
+      dom.modelNameInput.value = state.model.model;
     }
-
     if (dom.apiKeyInput.value !== state.model.apiKey) {
       dom.apiKeyInput.value = state.model.apiKey;
     }
@@ -1055,8 +956,7 @@
     return !!(
       state.model.apiKey.trim() &&
       state.model.model.trim() &&
-      state.model.baseUrl.trim() &&
-      state.model.providerId
+      state.model.baseUrl.trim()
     );
   }
 
@@ -1271,6 +1171,7 @@
     const items = state.deps.items || {};
     const uv = items.uv || {};
     const node = items.node || {};
+    const git = items.git || {};
     const sandbox = items.sandbox || {};
     let dockerDetail = t('deps.notInstalled');
     let dockerStatus = t('deps.notInstalled');
@@ -1302,6 +1203,13 @@
         ready: !!node.ready,
         detail: node.detail || '',
         status: node.ready ? t('deps.ready') : t('deps.notInstalled'),
+      },
+      {
+        id: 'git',
+        label: t('deps.git'),
+        ready: !!git.ready,
+        detail: git.detail || '',
+        status: git.ready ? t('deps.ready') : t('deps.notInstalled'),
       },
       {
         id: 'sandbox',
@@ -1451,7 +1359,7 @@
 
     return {
       getDefaults: async () => ({
-        version: '0.1.0',
+        version: '1.2.0',
         defaultPath: 'C:\\Users\\Preview\\purrcat',
         defaultDataRoot: 'C:\\Users\\Preview\\purrcat_data',
         dataRootConfigured: false,
@@ -1486,7 +1394,7 @@
           const timer = setTimeout(() => {
             installEvents({ type: 'progress', stage, percent });
             if (stage === 'done') {
-              installEvents({ type: 'done', path: 'C:\\Users\\Preview\\purrcat', version: '0.1.0' });
+              installEvents({ type: 'done', path: 'C:\\Users\\Preview\\purrcat', version: '1.2.0' });
             }
           }, 500 + index * 700);
           timers.push(timer);
@@ -1500,6 +1408,7 @@
           items: {
             uv: { ready: false, detail: '未检测到 uv 命令' },
             node: { ready: true, detail: 'v20.11.0' },
+            git: { ready: false, detail: '未检测到 git 命令' },
             sandbox: {
               ready: false,
               docker_installed: true,

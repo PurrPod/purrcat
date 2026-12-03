@@ -3,7 +3,7 @@
 import threading
 import time
 
-DEPLOY_ITEMS = ("uv", "node", "sandbox", "embedding")
+DEPLOY_ITEMS = ("uv", "node", "git", "sandbox", "embedding")
 
 # 每项日志滚动保留的最大行数
 MAX_LOG_LINES = 200

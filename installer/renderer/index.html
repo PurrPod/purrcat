@@ -36,30 +36,28 @@
 
     <nav class="steps" id="stepIndicator" hidden>
       <ol>
-        <li data-step-index="0"><span data-i18n="steps.language"></span></li>
-        <li data-step-index="1"><span data-i18n="steps.install"></span></li>
-        <li data-step-index="2"><span data-i18n="steps.components"></span></li>
-        <li data-step-index="3"><span data-i18n="steps.complete"></span></li>
+        <li data-step-index="0"><span class="step-num">1</span><span class="step-label" data-i18n="steps.language"></span></li>
+        <li data-step-index="1"><span class="step-num">2</span><span class="step-label" data-i18n="steps.install"></span></li>
+        <li data-step-index="2"><span class="step-num">3</span><span class="step-label" data-i18n="steps.components"></span></li>
+        <li data-step-index="3"><span class="step-num">4</span><span class="step-label" data-i18n="steps.complete"></span></li>
       </ol>
     </nav>
 
     <main class="installer-content">
       <section class="page welcome-page" data-page="language">
-        <div class="welcome-brand">
-          <div class="welcome-brand__identity">
-            <img class="brand-mark brand-mark--hero" src="../assets/icon.png" alt="PurrCat">
-            <h1 class="brand-name">PurrCat</h1>
-            <p class="brand-version" id="brandVersion">Version 0.1.0</p>
-          </div>
-        </div>
         <div class="page-shell">
-          <div class="page-scroll">
-            <div class="page-container page-container--center welcome-content">
-              <div class="page-heading">
+          <div class="page-scroll welcome-scroll">
+            <div class="welcome-hero">
+              <img class="brand-mark brand-mark--hero" src="../assets/icon.png" alt="PurrCat">
+              <h1 class="brand-name">PurrCat</h1>
+              <p class="brand-version" id="brandVersion">Version 1.2.0</p>
+            </div>
+            <div class="welcome-body">
+              <div class="page-heading page-heading--center">
                 <h2 data-i18n="language.title"></h2>
                 <p class="page-description" data-i18n="language.description"></p>
               </div>
-              <div class="choice-list" role="radiogroup" aria-label="Language">
+              <div class="choice-list choice-list--cards" role="radiogroup" aria-label="Language">
                 <label class="choice-row">
                   <input type="radio" name="language" value="zh">
                   <span class="radio-mark"></span>
@@ -73,8 +71,8 @@
               </div>
             </div>
           </div>
-          <div class="page-footer">
-            <button class="btn btn-primary" id="languageContinue" type="button">
+          <div class="page-footer page-footer--center">
+            <button class="btn btn-primary btn-wide" id="languageContinue" type="button">
               <span class="btn-label" data-i18n="language.continue"></span>
               <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
             </button>
@@ -139,7 +137,10 @@
             </div>
           </div>
           <div class="page-footer page-footer--split">
-            <button class="btn btn-text" id="optionsBack" type="button" data-i18n="options.changeLanguage"></button>
+            <button class="btn btn-text btn-back" id="optionsBack" type="button">
+              <svg class="btn-arrow btn-arrow--back" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+              <span data-i18n="nav.back"></span>
+            </button>
             <button class="btn btn-primary" id="installBtn" type="button">
               <span class="btn-label" data-i18n="options.install"></span>
               <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
@@ -175,7 +176,7 @@
             </div>
           </div>
           <div class="page-footer page-footer--end">
-            <button class="btn btn-fill" id="progressBack" type="button" hidden data-i18n="progress.backOptions"></button>
+            <button class="btn btn-fill btn-back" id="progressBack" type="button" hidden data-i18n="nav.back"></button>
             <button class="btn btn-primary" id="progressRetry" type="button" hidden data-i18n="progress.retry"></button>
             <button class="btn btn-primary" id="progressContinue" type="button" hidden>
               <span class="btn-label" data-i18n="progress.continue"></span>
@@ -189,7 +190,7 @@
         <div class="page-shell">
           <div class="page-scroll">
             <div class="page-container page-container--center">
-              <div class="page-heading">
+              <div class="page-heading page-heading--center">
                 <h2 data-i18n="embedding.title"></h2>
                 <p class="page-description" data-i18n="embedding.description"></p>
               </div>
@@ -207,11 +208,17 @@
             </div>
           </div>
           <div class="page-footer page-footer--split">
-            <button class="btn btn-text" id="embeddingSkip" type="button" data-i18n="embedding.skip"></button>
-            <button class="btn btn-primary" id="embeddingContinue" type="button" hidden>
-              <span class="btn-label" data-i18n="embedding.continue"></span>
-              <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            <button class="btn btn-text btn-back" id="embeddingBack" type="button">
+              <svg class="btn-arrow btn-arrow--back" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+              <span data-i18n="nav.back"></span>
             </button>
+            <div class="footer-actions">
+              <button class="btn btn-text" id="embeddingSkip" type="button" data-i18n="embedding.skip"></button>
+              <button class="btn btn-primary" id="embeddingContinue" type="button" hidden>
+                <span class="btn-label" data-i18n="embedding.continue"></span>
+                <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -224,50 +231,24 @@
                 <h2 data-i18n="model.title"></h2>
                 <p class="page-description" data-i18n="model.description"></p>
               </div>
-              <div class="form form--horizontal">
-                <div class="field field--horizontal">
-                  <label class="field-label" for="providerSelect" data-i18n="model.providerLabel"></label>
-                  <div class="field-control">
-                    <div class="select-wrap">
-                      <select id="providerSelect" class="select"></select>
-                      <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
-                    </div>
-                  </div>
+              <div class="form">
+                <div class="field">
+                  <label class="field-label" for="modelNameInput" data-i18n="model.modelNameLabel"></label>
+                  <input id="modelNameInput" class="text-input" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="model.modelNamePlaceholder">
+                  <p class="field-hint" data-i18n="model.modelNameHint"></p>
                 </div>
-                <div class="field field--horizontal">
+                <div class="field">
                   <label class="field-label" for="apiKeyInput" data-i18n="model.apiKeyLabel"></label>
-                  <div class="field-control">
-                    <div class="control-row">
-                      <input id="apiKeyInput" class="text-input" type="password" autocomplete="off" spellcheck="false">
-                      <button class="btn btn-text btn-sm key-toggle" id="toggleKeyBtn" type="button" data-i18n="model.show"></button>
-                    </div>
+                  <div class="control-row">
+                    <input id="apiKeyInput" class="text-input" type="password" autocomplete="off" spellcheck="false" data-i18n-placeholder="model.apiKeyPlaceholder">
+                    <button class="btn btn-text btn-sm key-toggle" id="toggleKeyBtn" type="button" data-i18n="model.show"></button>
                   </div>
                 </div>
-                <div class="field field--horizontal">
-                  <label class="field-label" for="modelSelect" data-i18n="model.modelLabel"></label>
-                  <div class="field-control">
-                    <div class="select-wrap" id="modelSelectWrap">
-                      <select id="modelSelect" class="select"></select>
-                      <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
-                    </div>
-                    <input id="modelCustomInput" class="text-input" type="text" spellcheck="false" autocomplete="off" hidden data-i18n-placeholder="model.customModelPlaceholder">
-                  </div>
+                <div class="field">
+                  <label class="field-label" for="baseUrlInput" data-i18n="model.baseUrlLabel"></label>
+                  <input id="baseUrlInput" class="text-input" type="text" spellcheck="false" autocomplete="off">
+                  <p class="field-hint" data-i18n="model.baseUrlHint"></p>
                 </div>
-                <details class="disclosure" id="advancedDisclosure">
-                  <summary>
-                    <svg class="disclosure-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
-                    <span data-i18n="model.advanced"></span>
-                  </summary>
-                  <div class="disclosure-body">
-                    <div class="field field--horizontal">
-                      <label class="field-label" for="baseUrlInput" data-i18n="model.baseUrlLabel"></label>
-                      <div class="field-control">
-                        <input id="baseUrlInput" class="text-input" type="text" spellcheck="false" autocomplete="off">
-                        <p class="field-hint" data-i18n="model.baseUrlHint"></p>
-                      </div>
-                    </div>
-                  </div>
-                </details>
               </div>
               <div class="model-test">
                 <button class="btn btn-fill btn-sm" id="testModelBtn" type="button">
@@ -280,12 +261,18 @@
             </div>
           </div>
           <div class="page-footer page-footer--split">
-            <button class="btn btn-text" id="skipModelBtn" type="button" data-i18n="model.skip"></button>
-            <button class="btn btn-primary" id="modelNextBtn" type="button" disabled>
-              <span class="btn-label" data-i18n="model.next"></span>
-              <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-              <span class="spinner" hidden></span>
+            <button class="btn btn-text btn-back" id="modelBack" type="button">
+              <svg class="btn-arrow btn-arrow--back" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+              <span data-i18n="nav.back"></span>
             </button>
+            <div class="footer-actions">
+              <button class="btn btn-text" id="skipModelBtn" type="button" data-i18n="model.skip"></button>
+              <button class="btn btn-primary" id="modelNextBtn" type="button" disabled>
+                <span class="btn-label" data-i18n="model.next"></span>
+                <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                <span class="spinner" hidden></span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -305,11 +292,17 @@
             </div>
           </div>
           <div class="page-footer page-footer--split">
-            <button class="btn btn-text" id="depsLater" type="button" data-i18n="deps.later"></button>
-            <button class="btn btn-primary" id="depsContinue" type="button">
-              <span class="btn-label" data-i18n="deps.continue"></span>
-              <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            <button class="btn btn-text btn-back" id="depsBack" type="button">
+              <svg class="btn-arrow btn-arrow--back" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+              <span data-i18n="nav.back"></span>
             </button>
+            <div class="footer-actions">
+              <button class="btn btn-text" id="depsLater" type="button" data-i18n="deps.later"></button>
+              <button class="btn btn-primary" id="depsContinue" type="button">
+                <span class="btn-label" data-i18n="deps.continue"></span>
+                <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -317,14 +310,14 @@
       <section class="page" data-page="finish" hidden>
         <div class="page-shell">
           <div class="page-scroll">
-            <div class="page-container">
+            <div class="page-container finish-content">
               <div class="finish-brand">
                 <img class="brand-mark brand-mark--finish" src="../assets/icon.png" alt="PurrCat">
                 <span class="finish-check">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 7"></path></svg>
                 </span>
               </div>
-              <div class="page-heading finish-heading">
+              <div class="page-heading finish-heading page-heading--center">
                 <h2 data-i18n="finish.title"></h2>
                 <p class="page-description" id="finishDescription"></p>
               </div>
@@ -347,18 +340,24 @@
             </div>
           </div>
           <div class="page-footer page-footer--split">
-            <label class="check-row">
-              <input type="checkbox" id="launchAfterInstall" checked>
-              <span class="check-box">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 7"></path></svg>
-              </span>
-              <span data-i18n="finish.launch"></span>
-            </label>
-            <button class="btn btn-primary" id="finishBtn" type="button">
-              <span class="btn-label" data-i18n="finish.complete"></span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 7"></path></svg>
-              <span class="spinner" hidden></span>
+            <button class="btn btn-text btn-back" id="finishBack" type="button">
+              <svg class="btn-arrow btn-arrow--back" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+              <span data-i18n="nav.back"></span>
             </button>
+            <div class="footer-actions">
+              <label class="check-row">
+                <input type="checkbox" id="launchAfterInstall" checked>
+                <span class="check-box">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 7"></path></svg>
+                </span>
+                <span data-i18n="finish.launch"></span>
+              </label>
+              <button class="btn btn-primary" id="finishBtn" type="button">
+                <span class="btn-label" data-i18n="finish.complete"></span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 7"></path></svg>
+                <span class="spinner" hidden></span>
+              </button>
+            </div>
           </div>
         </div>
       </section>

@@ -7,6 +7,10 @@ import argparse
 
 from src.api_port import DEFAULT_API_PORT, resolve_api_port
 
+# 默认只监听回环地址，避免 Windows 防火墙首次启动弹窗；需要让 Docker 沙盒访问
+# 宿主 API 时显式设置 PURRCAT_API_HOST=0.0.0.0 再启动。
+DEFAULT_API_HOST = os.environ.get("PURRCAT_API_HOST", "127.0.0.1").strip() or "127.0.0.1"
+
 
 def _preflight_explicit_api_port() -> None:
     """Reject an explicitly unusable port before importing heavy agent modules."""
@@ -325,7 +329,7 @@ async def shutdown_core():
     await asyncio.to_thread(shutdown_agent)
 
 
-async def run_api(host: str = "0.0.0.0", port: int = DEFAULT_API_PORT):
+async def run_api(host: str = DEFAULT_API_HOST, port: int = DEFAULT_API_PORT):
     import logging
 
     import uvicorn
@@ -354,7 +358,7 @@ async def main_async(enable_api: bool, api_port: int, cli_session: str = None, c
 
     tasks = []
     if enable_api:
-        print(f"[*] API server: http://0.0.0.0:{api_port}")
+        print(f"[*] API server: http://{DEFAULT_API_HOST}:{api_port}")
         api_task = asyncio.create_task(run_api(port=api_port))
         tasks.append(api_task)
 

@@ -451,6 +451,10 @@ function createShortcuts(installDir, options = {}) {
   );
   const wantDesktop = options.desktopShortcut !== false;
   const wantStartMenu = options.startMenu !== false;
+  // 安装目录内始终保留卸载入口：用户不勾开始菜单时也能在安装文件夹里找到卸载
+  if (!createShortcut(path.join(installDir, '卸载 PurrCat.lnk'), exe, '--uninstall', icon)) {
+    warnings.push('uninstallShortcut');
+  }
   if (wantDesktop) {
     try {
       const desktopLink = path.join(desktopDir, 'PurrCat.lnk');
@@ -475,8 +479,36 @@ function createShortcuts(installDir, options = {}) {
   return warnings;
 }
 
+async function directorySizeKb(target) {
+  let bytes = 0;
+  const stack = [target];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries = [];
+    try {
+      entries = await fsp.readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      continue;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(full);
+      } else if (entry.isFile()) {
+        try {
+          bytes += (await fsp.stat(full)).size;
+        } catch (error) {
+          // 单个文件读不到不影响整体估算
+        }
+      }
+    }
+  }
+  return Math.max(1, Math.ceil(bytes / 1024));
+}
+
 async function writeUninstallRegistry(installDir, version) {
   const exe = path.join(installDir, APP_EXE);
+  const estimatedKb = await directorySizeKb(installDir);
   const script = [
     `$key = ${psQuote(UNINSTALL_REG_KEY)}`,
     `New-Item -Path $key -Force | Out-Null`,
@@ -489,7 +521,7 @@ async function writeUninstallRegistry(installDir, version) {
     `Set-ItemProperty -Path $key -Name QuietUninstallString -Value ${psQuote(`"${exe}" --uninstall --yes`)}`,
     `New-ItemProperty -Path $key -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null`,
     `New-ItemProperty -Path $key -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null`,
-    `New-ItemProperty -Path $key -Name EstimatedSize -Value 1500000 -PropertyType DWord -Force | Out-Null`,
+    `New-ItemProperty -Path $key -Name EstimatedSize -Value ${estimatedKb} -PropertyType DWord -Force | Out-Null`,
   ].join('\n');
   const result = await runPowerShell(script);
   return result.ok;
