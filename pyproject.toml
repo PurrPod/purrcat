@@ -6,8 +6,8 @@ requires-python = ">=3.10"
 
 dependencies = [
     # 基础包
-    "numpy>=1.26.0", "pydantic>=2.5.0",
-    
+    "numpy>=1.26.0", "pydantic>=2.5.0", "jinja2>=3.1.0",
+
     # 核心与大模型
     "PyYAML>=6.0.1", "nest-asyncio>=1.6.0",
     "openai>=1.75.0", "json-repair>=0.30.0",
