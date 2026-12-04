@@ -8,11 +8,11 @@ import socket
 
 from src.utils._fs import write_json_atomic
 
-DEFAULT_API_PORT = 8000
+DEFAULT_API_PORT = 27182
 DEFAULT_SCAN_ATTEMPTS = 50
 
 # 🌟 运行时端口状态：由真正 bind 成功的后端进程写、外部消费者读。
-# 端口 fallback 后（8000 被占 → 8001），settings.json 里的 acp_port 仍是旧的期望值，
+# 端口 fallback 后（27182 被占 → 27183），settings.json 里的 acp_port 仍是旧的期望值，
 # ACP relay / 配置面板若各自读配置就会指向错误端口；统一读这里保证只有一个事实来源。
 RUNTIME_STATE_FILENAME = "runtime.json"
 

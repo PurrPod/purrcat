@@ -394,7 +394,10 @@ def main():
         "--api-port",
         type=int,
         default=None,
-        help="API server port (overrides PURRCAT_API_PORT; defaults to 8000 with automatic fallback)",
+        help=(
+            "API server port (overrides PURRCAT_API_PORT; "
+            "defaults to 27182 with automatic fallback)"
+        ),
     )
     args = parser.parse_args()
 

@@ -544,7 +544,7 @@ ipcMain.handle('dialog:open', async (_e, opts) => {
 // 阻止在内置浏览器中加载主窗口自身的 URL（动态 API 端口），
 // 否则与主窗口共享同一 origin，localStorage/storage 事件形成循环风暴
 // 🌟 hostname 归一化：应用自身可能以 localhost / 127.0.0.1 / ::1 任一写法出现（后端按 127.0.0.1 启动，
-//    用户或 Agent 常敲 localhost），必须按「回环地址 + 应用端口」判定，否则 localhost:8000 这类会漏过。
+//    用户或 Agent 常敲 localhost），必须按「回环地址 + 应用端口」判定，否则 localhost:27182 这类会漏过。
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 function isSelfUrl(url) {
   if (!url || typeof url !== 'string') return false;
@@ -2065,7 +2065,7 @@ app.whenReady().then(async () => {
     });
     // 🌟 会话级屏蔽应用自身 host：chrome-devtools-mcp 经 CDP 发起的导航不经过
     //    browser:navigate IPC，isSelfUrl 拦不住；这里在 persist:browser 的 webRequest 层兜底，
-    //    避免 Agent 把应用自身页面（如 localhost:8000）当普通网页打开，
+    //    避免 Agent 把应用自身页面（如 localhost:27182）当普通网页打开，
     //    两个同 origin 页面的 storage/WS 事件循环互相干扰。
     browserSession.webRequest.onBeforeRequest(
       { urls: ['http://*/*', 'https://*/*'] },

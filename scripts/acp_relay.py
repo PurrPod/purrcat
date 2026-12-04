@@ -21,7 +21,7 @@ PurrCat ACP 转接（relay）：编辑器 stdio JSON-RPC ⇆ 后端 ACP 网关�
 2. ~/.purrcat/runtime.json 的 api_port（后端启动时写入的本次运行真实端口，
    端口自动 fallback 后只有它是准的）
 3. ~/.purrcat/settings.json 的 acp_port（用户期望端口，不是事实）
-4. 默认 http://127.0.0.1:8000；token 固定读 ~/.purrcat/acp_token（后端自动生成）
+4. 默认 http://127.0.0.1:27182；token 固定读 ~/.purrcat/acp_token（后端自动生成）
 
 编辑器接入（Zed settings.json）：
     "agent_servers": {
@@ -56,7 +56,7 @@ _RPC_TIMEOUT = 15
 # 必须用长超时，否则 Agent 忙时 Zed 开新 chat 会误报连接错误
 _RPC_TIMEOUT_SLOW = 3600
 # 所有来源都无效时的兜底端口（与后端默认端口一致）
-DEFAULT_BACKEND_PORT = 8000
+DEFAULT_BACKEND_PORT = 27182
 
 
 # session/load 挂起兜底：SSE 未在此时限内给出 replay_end 就直接放行响应（秒）
@@ -97,7 +97,7 @@ def pick_backend_port(
 ) -> int:
     """端口发现优先级：环境变量（显式）> runtime.json > settings.acp_port > 默认。
 
-    只按来源顺序取第一个合法值，数字大小不参与比较；全部无效时回落到 8000。
+    只按来源顺序取第一个合法值，数字大小不参与比较；全部无效时回落到 27182。
     """
     for candidate in (env_port, runtime_port, settings_port):
         port = _valid_port(candidate)

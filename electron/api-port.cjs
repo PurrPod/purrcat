@@ -2,7 +2,7 @@
 
 const net = require('net');
 
-const DEFAULT_API_PORT = 8000;
+const DEFAULT_API_PORT = 27182;
 const DEFAULT_SCAN_ATTEMPTS = 50;
 
 function parsePort(value) {

@@ -97,7 +97,7 @@ def mcp_config_dict() -> dict:
                     "-y",
                     "chrome-devtools-mcp@latest",
                     "--browser-url=http://127.0.0.1:9222",
-                    "--blocked-url-pattern=http://localhost:8000/*",
+                    "--blocked-url-pattern=http://localhost:27182/*",
                     "--blocked-url-pattern=http://localhost:3000/*",
                 ],
             }

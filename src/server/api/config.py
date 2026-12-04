@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Body, Query
 # 👇 引入全局的 agent_manager
 from src.agent.manager import manager as agent_manager
 
-from src.api_port import read_runtime_port
+from src.api_port import DEFAULT_API_PORT, read_runtime_port
 from src.utils.app_update import check_update, get_app_version
 
 from src.server.api import common, config_services, config_validation
@@ -358,7 +358,7 @@ def api_get_acp_status():
         "relay_deployed": deployed,
         "relay_source_found": source_found,
         "relay_matches_source": matches,
-        "port": configured_port or 8000,
+        "port": configured_port or DEFAULT_API_PORT,
         "actual_port": actual_port,
         "port_mismatch": bool(
             configured_port and actual_port and configured_port != actual_port

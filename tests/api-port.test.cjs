@@ -11,8 +11,8 @@ const {
   probePort,
 } = require('../electron/api-port.cjs');
 
-test('uses 8000 as the default starting port', () => {
-  assert.equal(DEFAULT_API_PORT, 8000);
+test('uses 27182 as the default starting port', () => {
+  assert.equal(DEFAULT_API_PORT, 27182);
   assert.equal(parsePort(undefined), null);
   assert.equal(parsePort('  '), null);
 });

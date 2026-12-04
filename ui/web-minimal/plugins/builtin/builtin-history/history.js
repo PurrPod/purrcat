@@ -416,6 +416,7 @@
         input.focus();
       },
       onOpenUrl: function (url) {
+        if (openChatUrl(url)) return;
         if (window.purrcat && window.purrcat.openExternal) window.purrcat.openExternal(url);
         else window.open(url, '_blank', 'noopener');
       }
@@ -750,7 +751,7 @@
       var h = /href\s*=\s*(?:"|')([^"']*)(?:"|')/.exec(attrs);
       var hv = h ? h[1] : '';
       var noHref = attrs.replace(/\s+href\s*=\s*(?:"|')(?:[^"']*)(?:"|')/i, '');
-      if (/^(https?:|mailto:|tel:|#)/i.test(hv)) {
+      if (/^(https?:|mailto:|tel:|#|\/api\/)/i.test(hv)) {
         if (/\btarget\s*=/i.test(attrs)) return m;
         return '<a' + attrs + ' target="_blank" rel="noopener noreferrer">';
       }
@@ -2341,6 +2342,45 @@
     e.preventDefault();
     var p = a.getAttribute('data-fpath') || '';
     if (p) callAction('preview.openFile', { path: p }).catch(function () {});
+  });
+  // 链接统一路由：外链 → 内置浏览器；本地文件 → 文件预览；后端端点（/api/*）→ 内置浏览器。
+  // 返回 true 表示已接管（调用方应阻止浏览器默认导航）。
+  function openChatUrl(raw) {
+    var href = String(raw == null ? '' : raw).trim();
+    if (!href || href.charAt(0) === '#') return false;
+    if (/^(?:javascript|data):/i.test(href)) return true;
+    try {
+      var parsed = new URL(href, location.href);
+      var webScheme = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      href = webScheme && parsed.origin === location.origin
+        ? parsed.pathname + parsed.search + parsed.hash
+        : parsed.href;
+    } catch (e) { return false; }
+    if (/^https?:\/\//i.test(href)) {
+      callAction('browser.openUrl', { url: href }).catch(function () {});
+      return true;
+    }
+    if (/^(mailto:|tel:)/i.test(href)) {
+      callAction('browser.openExternal', { url: href }).catch(function () {});
+      return true;
+    }
+    var fp = localFilePath(href);
+    if (fp) {
+      callAction('preview.openFile', { path: fp }).catch(function () {});
+      return true;
+    }
+    if (href.charAt(0) === '/') {
+      callAction('browser.openUrl', { url: new URL(href, location.href).href }).catch(function () {});
+      return true;
+    }
+    return false;
+  }
+  // 消息区所有链接统一接管：GenUI Markdown 等绕过 safeLinks 的 <a> 不再让聊天 iframe 跳走。
+  document.addEventListener('click', function (ev) {
+    if (ev.defaultPrevented) return;
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a) return;
+    if (openChatUrl(a.getAttribute('href') || '')) ev.preventDefault();
   });
 
 

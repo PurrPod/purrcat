@@ -36,7 +36,7 @@ def _load_relay_module():
 
 class ApiPortTests(unittest.TestCase):
     def test_default_and_empty_values(self) -> None:
-        self.assertEqual(DEFAULT_API_PORT, 8000)
+        self.assertEqual(DEFAULT_API_PORT, 27182)
         self.assertIsNone(parse_port(None))
         self.assertIsNone(parse_port("  "))
 

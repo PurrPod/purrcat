@@ -125,6 +125,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 - **Installed size display**: the uninstall registry entry now reports the real install-folder size instead of a hardcoded 1,500,000 KB, so Windows Settings no longer shows ~1.49 GB for a ~590 MB install.
 - **Uninstaller discoverability**: the installer now always writes `卸载 PurrCat.lnk` next to `PurrCat.exe`, so the uninstaller is visible in the install folder even when the Start menu shortcut is disabled.
+- **Chat links**: link clicks in messages (including GenUI Markdown) are now handled by the host instead of navigating the chat iframe; external URLs and `/api/*` previews open in the built-in browser, `/agent_vm/*` files open in the file preview panel, and `javascript:` / `data:` anchors are blocked.
+- **API port**: the desktop backend now starts scanning at `27182` (falling back to `27183`, `27184`, …) instead of `8000`, avoiding collisions with common local services.
 - **Plugin manager deletes**: formal-library delete requests now send `{name}` directly instead of wrapping it in `data`, which made every skill / MCP / sensor / graph uninstall fail validation. The legacy `default` graph is no longer treated as builtin, so it shows a delete action and can be removed; only the seeded `skill_eval` graph stays protected.
 - **GenUI Chinese object keys**: the DSL tokenizer now accepts CJK identifiers, so `{名称: ...}` parses without quotes; quoted keys remain equivalent.
 - **GenUI segmented control wrapping**: `SegmentedControl` labels no longer wrap inside a pill; narrow containers scroll horizontally or wrap the whole control, and `Row` can opt into wrapping.
@@ -268,6 +270,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **卸载入口可见性**：安装器现在始终在 `PurrCat.exe` 同目录写入 `卸载 PurrCat.lnk`，即使未勾选开始菜单快捷方式，也能在安装文件夹里直接找到卸载程序。
 - **插件管理删除**：正式库删除请求现在直接发送 `{name}`，不再包在 `data` 里，避免所有 skill / MCP / sensor / graph 卸载校验失败。旧 `default` graph 不再被视为内置，因此会显示删除操作并可移除；只有随包 `skill_eval` graph 保持保护。
 - **GenUI 中文对象键**：DSL 词法器现在接受 CJK 标识符，`{名称: ...}` 无需引号即可解析；带引号的键仍然等价。
+- **聊天链接**：消息内链接（含 GenUI Markdown）统一由宿主接管，不再让聊天 iframe 跳转；外链与 `/api/*` 预览走内置浏览器，`/agent_vm/*` 文件走文件预览，`javascript:` / `data:` 链接直接拦截。
+- **API 端口**：桌面后端默认从 `27182` 开始扫描（回退 `27183`、`27184`…），避开 8000 段的常见本地服务冲突。
 - **GenUI 分段控件换行**：`SegmentedControl` 标签不再在胶囊内换行；窄容器横向滚动或整体换行，`Row` 可选择换行。
 - **GenUI 地图标记提示**：点击标记（圆点或标签）现在会选中它，并在图下详情卡中展示其 `description`，而不再只写回绑定变量；多余的 `N 个地点 · 已连线` 底注已移除。
 - **GenUI 徽章尺寸**：`Badge` 现在按文本自适应宽度（`fit-content`），不再在 `Col` 中拉伸成整行宽条，分类标签更紧凑并与周围文字对齐；`Flashcard` 内的徽章跟随其居中布局。

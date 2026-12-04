@@ -24,7 +24,7 @@
 
 ## 通用约定
 
-- **基地址**：默认 `http://127.0.0.1:8000`（端口可用环境变量 `PURRCAT_API_PORT` 或 `main.py --api-port` 指定）。
+- **基地址**：默认 `http://127.0.0.1:27182`（端口可用环境变量 `PURRCAT_API_PORT` 或 `main.py --api-port` 指定）。
 - **数据格式**：除文件上传（`multipart/form-data`）与静态托管外，请求与响应均为 `application/json`。
 - **鉴权**：仅 ACP 网关（`/acp/*`）需要，通过请求头 `X-PurrCat-Token` 携带 `~/.purrcat/acp_token` 内容；其余接口无鉴权（本地优先）。
 - **错误**：HTTP 状态码 + `{ "detail": "<reason>" }`（FastAPI 默认错误体）。

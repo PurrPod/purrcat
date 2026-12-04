@@ -29,9 +29,9 @@
 
 - **插件代码**运行在宿主 iframe 内，与后端同源：直接 `fetch('/api/...')`，不要写 `localhost`、端口或 `host.docker.internal`。
 - **Agent 的 Bash** 在 Docker 沙盒里，`localhost` 是容器自己，访问不到宿主。宿主后端默认只监听 `127.0.0.1`；若需要从沙盒访问，请让用户以 `PURRCAT_API_HOST=0.0.0.0` 重启宿主，沙盒容器已通过 `extra_hosts` 配好 `host.docker.internal`（指向宿主网关）：
-  - `http://host.docker.internal:8000/api/...`
-  - `http://host.docker.internal:8000/openapi.json`
-- 端口默认 8000；若 8000 被占用，宿主会回退到 8001、8002…。以宿主数据目录的 `runtime.json`（默认 `~/.purrcat/runtime.json`，字段 `api_port`）为准；用宿主文件工具读取，或让用户确认。
+  - `http://host.docker.internal:27182/api/...`
+  - `http://host.docker.internal:27182/openapi.json`
+- 端口默认 27182；若 27182 被占用，宿主会回退到 27183、27184…。以宿主数据目录的 `runtime.json`（默认 `~/.purrcat/runtime.json`，字段 `api_port`）为准；用宿主文件工具读取，或让用户确认。
 - `host.docker.internal` 只用于沙盒里的 curl / 测试脚本，不要写进插件代码。
 
 ## API 分类

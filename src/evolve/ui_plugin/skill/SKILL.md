@@ -135,7 +135,7 @@ window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get'
 `conversation.*`。要判断完成，必须记录发出时间，轮询产物 `mtime` 或 `state.get` 中的字段，并加超时兜底。
 
 网络位置：插件代码运行在宿主 iframe，直接用相对 `/api/*`；在沙盒里用 Bash 测试时用
-`http://host.docker.internal:<port>`，`localhost` 是容器自己。端口默认 8000，回退时读宿主数据目录的
+`http://host.docker.internal:<port>`，`localhost` 是容器自己。端口默认 27182，回退时读宿主数据目录的
 `runtime.json`（默认 `~/.purrcat/runtime.json`）的 `api_port`。
 
 ## 前端硬约束

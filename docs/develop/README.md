@@ -67,7 +67,7 @@ npm run watch:ui     # 增量重建，长时间改宿主时用
 npm run typecheck    # tsc --noEmit，strict 全开
 npm run dist         # electron-builder 打包桌面安装包
 npm run installer:dev# 以开发模式启动独立安装器
-uv run python main.py --api --headless --api-port 8000   # 只起后端
+uv run python main.py --api --headless --api-port 27182   # 只起后端
 ```
 
 提交前按需执行：

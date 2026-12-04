@@ -762,8 +762,8 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
   "relay_deployed": true,
   "relay_source_found": true,
   "relay_matches_source": true,
-  "port": 8000,
-  "actual_port": 8001,
+  "port": 27182,
+  "actual_port": 27183,
   "port_mismatch": true,
   "uv_found": true
 }
@@ -771,7 +771,7 @@ curl -X PUT 'http://127.0.0.1:8000/api/config/memory' \
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `port` | int | 用户期望端口（`settings.json` 的 `acp_port`，未设置时 8000） |
+| `port` | int | 用户期望端口（`settings.json` 的 `acp_port`，未设置时 27182） |
 | `actual_port` | int \| null | 本次运行实际端口；后端未在跑或状态文件非法时为 `null` |
 | `port_mismatch` | bool | 期望端口与实际端口不一致（`actual_port` 为 `null` 时为 `false`） |
 

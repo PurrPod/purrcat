@@ -47,7 +47,7 @@ purrcat desktop update # Update the source and refresh dependencies
 
 ### API port
 
-The desktop API uses port `8000` by default. When you run `npm run dev`, it automatically tries another available port if that one is occupied.
+The desktop API uses port `27182` by default. When you run `npm run dev`, it automatically tries another available port if that one is occupied.
 
 To pin a fixed port, set the `PURRCAT_API_PORT` environment variable or pass `--api-port` to `main.py`. If an explicitly specified port is unavailable, it returns an error instead of switching silently.
 
