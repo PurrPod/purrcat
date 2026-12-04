@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0]
+
+**English**
+
+### Added
+
+- **Embedding source probing**: when no source is configured explicitly, the download probes `hf-mirror.com` and `huggingface.co` first and tries the faster one first; unreachable sources stay at the end instead of being dropped.
+- **Sandbox image source probing**: the sandbox pull now reads each registry's manifest and downloads the first bytes of a layer before ranking `ghcr.io` and Docker Hub, so a source that serves manifests but stalls on blobs is treated as unavailable; the NJU GHCR mirror was dropped after it kept serving manifests while timing out on layer blobs; a custom registry from Settings > Deploy stays first without probing.
+- **Image reads**: `FileSystem(read)` now routes png/jpg/jpeg/gif/webp through the vision path — inline injection when the active model supports vision (copies kept under the session `attachment/` directory) and vision-advisor analysis otherwise; chat history keeps the clickable file-name step for image reads.
+- **Streaming file reads**: plain-text reads stream only the requested line window instead of loading the whole file; files above 10 MB skip the total-line count and report `has_more`; binary/rich-text files are sniffed from an 8 KB header and capped at 50 MB before MarkItDown conversion.
+- **Path-filtered search**: `FileSystem(search)` accepts a `glob` filter such as `**/*.py`; traversal now prunes only known build/cache directories instead of every dot-directory, so `.github/` and `.gitignore` are searchable; the 50-hit truncation notice now reports truncation without inflating the match count; long matched lines are clipped around the hit, files fall back from UTF-8 to GB18030, skipped binary files and symlink directories are reported by count, and each regex call has a timeout to stop catastrophic backtracking.
+- **Glob traversal**: `action=glob` prunes the same ignored directories (including `.next`, `coverage`, `out`, `bin`, `obj`), reports when the 100-file result is truncated, normalizes a leading `./`, and shares the `**` matching semantics with search (`*` alone matches the file name at any depth); supports `{a,b}` brace expansion, literal `[` via `[[]`, rejects directory-style trailing slashes with a `list` hint, and reports skipped symlink directories by count.
+
+**中文**
+
+### 新增
+
+- **嵌入下载源探测**：未显式配置下载源时，先探测 `hf-mirror.com` 与 `huggingface.co` 并优先使用延迟更低的源；探测失败的源排在末尾继续尝试，而不是直接丢弃。
+- **沙盒镜像源探测**：拉取沙盒镜像前先读取各 registry 的镜像清单并下载一小段 layer，确认清单与层数据都可取后再按延迟排序，只返回清单但层数据超时的源视为不可用；南大 GHCR 镜像因清单正常但层数据持续超时已移除；探测失败的源排在末尾兜底。设置页配置的自定义镜像源保持第一且不探测。
+- **read 图片**：`FileSystem(read)` 支持 png/jpg/jpeg/gif/webp；当前模型支持视觉时直接注入对话（图片副本存入会话 `attachment/`），否则交给视觉顾问分析；聊天历史仍显示可点击的文件名步骤。
+- **read 流式读取**：纯文本只流式读取请求的行窗口，不再整文件载入内存；超过 10MB 的文件不统计总行数，改为返回 `has_more`；二进制/富文本先嗅探 8KB 文件头，超过 50MB 时不再尝试 MarkItDown 转换。
+- **search 路径过滤**：`FileSystem(search)` 新增 `glob` 参数（如 `**/*.py`）；遍历只跳过已知构建/缓存目录，不再一刀切跳过所有点目录，`.github/`、`.gitignore` 可被搜索；50 条截断提示不再计入匹配数；超长命中行只返回命中位置附近的片段；文件读取从 UTF-8 回退到 GB18030；跳过的二进制文件与符号链接目录会按数量提示；单次正则匹配带超时，避免灾难性回溯卡死。
+- **glob 遍历**：`action="glob"` 使用相同的目录剪枝（新增 `.next`、`coverage`、`out`、`bin`、`obj`），超过 100 条时明确提示截断，支持开头的 `./` 归一化，并与 search 共用 `**` 语义（不含 `/` 时按任意层级的文件名匹配）；支持 `{a,b}` 展开，字面 `[` 用 `[[]`；目录式尾斜杠会提示改用 list，跳过的符号链接目录会按数量提示。
+
 ## [1.2.0]
 
 A release centered on GenUI and the agent runtime: interactive charts with hover tooltips and wheel zoom, inline widgets, a reorganized skill manual, plus unified worker dispatch, skill/MCP injection modes, compaction archives and documented API fields.
@@ -53,12 +77,6 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **File manager panel**: a builtin file panel with a VS Code-style activity bar switching between a colorful grid "file manager" and a collapsible explorer tree, lazy-loading with chunked rendering, tabbed independent preview/editing (text, code, Markdown and HTML can be saved), and drag-to-chat file references; the explorer starts empty with an "open folder" action, and local file links from chat only open the preview without touching the tree.
 - **Office preview**: `GET /api/filesystem/office-pdf` converts `doc/docx/xls/xlsx/ppt/pptx` with a locally installed LibreOffice or, on Windows, the installed Word/Excel/PowerPoint via COM (never bundled) and serves the PDF to Chromium's viewer; when no engine is found the panel falls back to MarkItDown Markdown.
 - **Composer draft**: the chat input mirrors its unsent text into `localStorage`, so refreshing the page or switching between sessions keeps the draft; it is cleared only after a successful send.
-- **Embedding source probing**: when no source is configured explicitly, the download probes `hf-mirror.com` and `huggingface.co` first and tries the faster one first; unreachable sources stay at the end instead of being dropped.
-- **Sandbox image source probing**: the sandbox pull now reads each registry's manifest and downloads the first bytes of a layer before ranking `ghcr.io` and Docker Hub, so a source that serves manifests but stalls on blobs is treated as unavailable; the NJU GHCR mirror was dropped after it kept serving manifests while timing out on layer blobs; a custom registry from Settings > Deploy stays first without probing.
-- **Image reads**: `FileSystem(read)` now routes png/jpg/jpeg/gif/webp through the vision path — inline injection when the active model supports vision (copies kept under the session `attachment/` directory) and vision-advisor analysis otherwise; chat history keeps the clickable file-name step for image reads.
-- **Streaming file reads**: plain-text reads stream only the requested line window instead of loading the whole file; files above 10 MB skip the total-line count and report `has_more`; binary/rich-text files are sniffed from an 8 KB header and capped at 50 MB before MarkItDown conversion.
-- **Path-filtered search**: `FileSystem(search)` accepts a `glob` filter such as `**/*.py`; traversal now prunes only known build/cache directories instead of every dot-directory, so `.github/` and `.gitignore` are searchable; the 50-hit truncation notice now reports truncation without inflating the match count; long matched lines are clipped around the hit, files fall back from UTF-8 to GB18030, and each regex call has a timeout to stop catastrophic backtracking.
-- **Glob traversal**: `action=glob` prunes the same ignored directories (including `.next`, `coverage`, `out`, `bin`, `obj`), reports when the 100-file result is truncated, normalizes a leading `./`, and shares the `**` matching semantics with search (`*` alone matches the file name at any depth).
 
 ### Changed
 
@@ -204,12 +222,6 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **文件管理面板**：内置文件面板带 VS Code 风格活动栏，可在彩色网格“文件管理”与可折叠目录树之间切换，支持懒加载分块渲染、标签式独立预览/编辑（文本、代码、Markdown、HTML 可保存）以及拖拽到聊天生成文件引用；目录树默认空，提供“打开文件夹”；聊天中的本地文件链接只打开预览，不影响目录树。
 - **Office 预览**：`GET /api/filesystem/office-pdf` 使用本机 LibreOffice，或在 Windows 上通过 COM 调用已安装的 Word/Excel/PowerPoint（并不随包附带）把 `doc/docx/xls/xlsx/ppt/pptx` 转成 PDF 交给 Chromium 查看器；找不到引擎时面板回退到 MarkItDown Markdown。
 - **输入框草稿**：聊天输入会把未发送文本镜像到 `localStorage`，刷新页面或切换会话后草稿仍在；仅在发送成功后清空。
-- **嵌入下载源探测**：未显式配置下载源时，先探测 `hf-mirror.com` 与 `huggingface.co` 并优先使用延迟更低的源；探测失败的源排在末尾继续尝试，而不是直接丢弃。
-- **沙盒镜像源探测**：拉取沙盒镜像前先读取各 registry 的镜像清单并下载一小段 layer，确认清单与层数据都可取后再按延迟排序，只返回清单但层数据超时的源视为不可用；南大 GHCR 镜像因清单正常但层数据持续超时已移除；探测失败的源排在末尾兜底。设置页配置的自定义镜像源保持第一且不探测。
-- **read 图片**：`FileSystem(read)` 支持 png/jpg/jpeg/gif/webp；当前模型支持视觉时直接注入对话（图片副本存入会话 `attachment/`），否则交给视觉顾问分析；聊天历史仍显示可点击的文件名步骤。
-- **read 流式读取**：纯文本只流式读取请求的行窗口，不再整文件载入内存；超过 10MB 的文件不统计总行数，改为返回 `has_more`；二进制/富文本先嗅探 8KB 文件头，超过 50MB 时不再尝试 MarkItDown 转换。
-- **search 路径过滤**：`FileSystem(search)` 新增 `glob` 参数（如 `**/*.py`）；遍历只跳过已知构建/缓存目录，不再一刀切跳过所有点目录，`.github/`、`.gitignore` 可被搜索；50 条截断提示不再计入匹配数；超长命中行只返回命中位置附近的片段；文件读取从 UTF-8 回退到 GB18030；单次正则匹配带超时，避免灾难性回溯卡死。
-- **glob 遍历**：`action="glob"` 使用相同的目录剪枝（新增 `.next`、`coverage`、`out`、`bin`、`obj`），超过 100 条时明确提示截断，支持开头的 `./` 归一化，并与 search 共用 `**` 语义（不含 `/` 时按任意层级的文件名匹配）。
 
 ### 变更
 

@@ -181,11 +181,12 @@ def should_skip_file(name: str) -> bool:
     return name in IGNORE_FILES or name.endswith(IGNORE_EXTS)
 
 
-def iter_files(root: str, skip_files: bool = True):
+def iter_files(root: str, skip_files: bool = True, stats: dict | None = None):
     """遍历目录下的文件，进入子目录前先剪枝。
 
     使用显式栈而不是 os.walk：被忽略的目录不会被打开和枚举，
     在 node_modules / .venv 这类大目录上能省掉大量 I/O。
+    stats 用于累计被跳过的符号链接目录数量。
     """
     if os.path.isfile(root):
         yield root, os.path.basename(root)
@@ -198,6 +199,13 @@ def iter_files(root: str, skip_files: bool = True):
             with os.scandir(current) as entries:
                 for entry in entries:
                     try:
+                        # 符号链接目录不跟进，但要让调用方知道跳过了多少
+                        if entry.is_symlink() and entry.is_dir():
+                            if not should_skip_dir(entry.name) and stats is not None:
+                                stats["skipped_symlinks"] = (
+                                    stats.get("skipped_symlinks", 0) + 1
+                                )
+                            continue
                         if entry.is_dir(follow_symlinks=False):
                             if not should_skip_dir(entry.name):
                                 stack.append(entry.path)
@@ -211,26 +219,63 @@ def iter_files(root: str, skip_files: bool = True):
             continue
 
 
-def match_glob(rel_path: str, pattern: str) -> bool:
-    """按 / 分段匹配相对路径，** 表示零个或多个路径段。
+MAX_BRACE_EXPANSIONS = 64
 
-    不含 / 的 pattern 按文件名匹配任意层级，例如 *.py 能匹配 src/a.py。
-    """
-    path = rel_path.replace("\\", "/")
-    pat = pattern.replace("\\", "/")
-    while path.startswith("./"):
-        path = path[2:]
-    while pat.startswith("./"):
-        pat = pat[2:]
-    path = path.strip("/")
-    pat = pat.strip("/")
-    if not pat:
+
+def _expand_braces(pattern: str) -> list:
+    """展开 {a,b} 形式的候选项，最多 64 个；无逗号的 {...} 保持字面量。"""
+    start = pattern.find("{")
+    if start == -1:
+        return [pattern]
+
+    depth = 0
+    end = -1
+    has_comma = False
+    for i in range(start, len(pattern)):
+        ch = pattern[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                end = i
+                break
+        elif ch == "," and depth == 1:
+            has_comma = True
+    if end == -1 or not has_comma:
+        return [pattern]
+
+    segments = []
+    depth = 1
+    last = start + 1
+    for i in range(start + 1, end):
+        ch = pattern[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        elif ch == "," and depth == 1:
+            segments.append(pattern[last:i])
+            last = i + 1
+    segments.append(pattern[last:end])
+
+    prefix = pattern[:start]
+    suffix = pattern[end + 1 :]
+    results = []
+    for segment in segments:
+        for expanded in _expand_braces(prefix + segment + suffix):
+            if expanded not in results:
+                results.append(expanded)
+            if len(results) >= MAX_BRACE_EXPANSIONS:
+                return results
+    return results
+
+
+def _match_one(path: str, pattern: str) -> bool:
+    if not pattern:
         return False
-    if "/" not in pat:
-        return fnmatch.fnmatchcase(path.rsplit("/", 1)[-1], pat)
-
     path_parts = path.split("/") if path else []
-    pat_parts = pat.split("/")
+    pat_parts = pattern.split("/")
 
     @lru_cache(maxsize=None)
     def _match(i: int, j: int) -> bool:
@@ -244,3 +289,27 @@ def match_glob(rel_path: str, pattern: str) -> bool:
         return fnmatch.fnmatchcase(path_parts[i], pat_parts[j]) and _match(i + 1, j + 1)
 
     return _match(0, 0)
+
+
+def match_glob(rel_path: str, pattern: str) -> bool:
+    """按 / 分段匹配相对路径，** 表示零个或多个路径段。
+
+    不含 / 的 pattern 按文件名匹配任意层级，例如 *.py 能匹配 src/a.py。
+    {a,b} 会展开成多个候选 pattern；字面 [ 需写成 [[] 形式（与 ripgrep glob 一致）。
+    """
+    path = rel_path.replace("\\", "/")
+    pat = pattern.replace("\\", "/")
+    while path.startswith("./"):
+        path = path[2:]
+    while pat.startswith("./"):
+        pat = pat[2:]
+    path = path.strip("/")
+    pat = pat.strip("/")
+    if not pat:
+        return False
+    if "/" not in pat:
+        return any(
+            fnmatch.fnmatchcase(path.rsplit("/", 1)[-1], candidate)
+            for candidate in _expand_braces(pat)
+        )
+    return any(_match_one(path, candidate) for candidate in _expand_braces(pat))

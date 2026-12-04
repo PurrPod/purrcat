@@ -438,7 +438,7 @@ def _match_snippet(line: str, match) -> str:
 
 
 def _search_file_matches(path: str, compiled, limit: int) -> tuple:
-    """搜索单个文件，返回 (命中列表, 是否超时)。
+    """搜索单个文件，返回 (命中列表, 是否超时, 是否为二进制)。
 
     编码按 UTF-8、GB18030 依次尝试；某轮解码失败时丢弃该轮已收集的行，
     避免把半截乱码结果混进最终输出。
@@ -446,9 +446,9 @@ def _search_file_matches(path: str, compiled, limit: int) -> tuple:
     try:
         encodings = _search_encodings(path)
     except OSError:
-        return [], False
+        return [], False, False
     if not encodings:
-        return [], False
+        return [], False, True
 
     for encoding in encodings:
         file_matches = []
@@ -458,17 +458,17 @@ def _search_file_matches(path: str, compiled, limit: int) -> tuple:
                     try:
                         match = compiled.search(line, timeout=SEARCH_REGEX_TIMEOUT)
                     except TimeoutError:
-                        return file_matches, True
+                        return file_matches, True, False
                     if match:
                         file_matches.append((i + 1, _match_snippet(line, match)))
                         if len(file_matches) >= limit:
-                            return file_matches, False
-            return file_matches, False
+                            return file_matches, False, False
+            return file_matches, False, False
         except UnicodeDecodeError:
             continue
         except (PermissionError, OSError):
-            return [], False
-    return [], False
+            return [], False, False
+    return [], False, False
 
 
 def search_file(path_from: str, pattern: str, glob: str | None = None) -> dict:
@@ -488,9 +488,11 @@ def search_file(path_from: str, pattern: str, glob: str | None = None) -> dict:
     matches = []
     truncated = False
     timed_out = False
+    skipped_binary = 0
+    stats = {"skipped_symlinks": 0}
     MAX_MATCHES = 50
 
-    for file_path, rel_path in _shared.iter_files(search_dir):
+    for file_path, rel_path in _shared.iter_files(search_dir, stats=stats):
         rel_path = rel_path.replace("\\", "/")
         if glob and not _shared.match_glob(rel_path, glob):
             continue
@@ -498,9 +500,12 @@ def search_file(path_from: str, pattern: str, glob: str | None = None) -> dict:
             continue
 
         remaining = MAX_MATCHES - len(matches)
-        file_matches, file_timed_out = _search_file_matches(
+        file_matches, file_timed_out, file_binary = _search_file_matches(
             file_path, compiled, remaining + 1
         )
+        if file_binary:
+            skipped_binary += 1
+            continue
         matches.extend(
             f"{rel_path}:{line_no}:{snippet}"
             for line_no, snippet in file_matches[:remaining]
@@ -522,6 +527,13 @@ def search_file(path_from: str, pattern: str, glob: str | None = None) -> dict:
         results += (
             "\n... [正则匹配超时，结果可能不完整。建议缩小 path，或使用更精确的 glob]"
         )
+    if skipped_binary:
+        if os.path.isfile(search_dir) and skipped_binary == 1:
+            results += "\n... [该文件为二进制，已跳过搜索]"
+        else:
+            results += f"\n... [已跳过 {skipped_binary} 个二进制文件]"
+    if stats["skipped_symlinks"]:
+        results += f"\n... [已跳过 {stats['skipped_symlinks']} 个符号链接目录]"
 
     return {
         "search_dir": search_dir,
@@ -530,6 +542,8 @@ def search_file(path_from: str, pattern: str, glob: str | None = None) -> dict:
         "match_count": len(matches),
         "truncated": truncated,
         "timed_out": timed_out,
+        "skipped_binary": skipped_binary,
+        "skipped_symlinks": stats["skipped_symlinks"],
         "results": results,
     }
 
@@ -541,9 +555,14 @@ def glob_file(path_from: str, pattern: str) -> dict:
         raise FileSystemError(f"Glob 搜索路径无效: {search_dir}")
     if not os.path.isdir(search_dir) and not os.path.isfile(search_dir):
         raise FileSystemError(f"Glob 搜索路径无效: {search_dir}")
+    if pattern.rstrip().endswith(("/", "\\")):
+        raise FileSystemError("glob 只匹配文件，目录请使用 list")
 
     matched_paths = []
-    for file_path, rel_path in _shared.iter_files(search_dir, skip_files=False):
+    stats = {"skipped_symlinks": 0}
+    for file_path, rel_path in _shared.iter_files(
+        search_dir, skip_files=False, stats=stats
+    ):
         rel_path = rel_path.replace("\\", "/")
         if not _shared.match_glob(rel_path, pattern):
             continue
@@ -562,18 +581,22 @@ def glob_file(path_from: str, pattern: str) -> dict:
     matched_paths.sort(key=safe_getmtime, reverse=True)
     truncated = len(matched_paths) > 100
     results = [rel_path for _, rel_path in matched_paths[:100]]
-    message = ""
+    notes = []
     if truncated:
-        message = (
+        notes.append(
             f"共找到 {len(matched_paths)} 个文件，仅显示前 100 个。"
             "建议缩小 path 或使用更精确的 pattern。"
         )
+    if stats["skipped_symlinks"]:
+        notes.append(f"已跳过 {stats['skipped_symlinks']} 个符号链接目录")
+    message = " ".join(notes)
 
     return {
         "search_dir": search_dir,
         "pattern": pattern,
         "total_matches": len(matched_paths),
         "truncated": truncated,
+        "skipped_symlinks": stats["skipped_symlinks"],
         "message": message,
         "files_sorted_by_mtime": results,
     }

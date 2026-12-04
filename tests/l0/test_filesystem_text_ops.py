@@ -241,6 +241,19 @@ def test_match_glob_supports_double_star_and_basename():
     assert not _shared.match_glob("tests/a.py", "src/**/*.py")
 
 
+def test_match_glob_expands_braces_and_literal_brackets():
+    """glob 支持 {a,b} 展开，字面 [ 用 [[] 表示。"""
+    assert _shared.match_glob("src/a.py", "{src,utils}/*.py")
+    assert _shared.match_glob("utils/a.py", "{src,utils}/*.py")
+    assert not _shared.match_glob("other/a.py", "{src,utils}/*.py")
+    assert _shared.match_glob("a/b/c.ts", "**/*.{py,ts}")
+    assert _shared.match_glob("lib/deep/c.py", "{src,{lib,utils}}/**/*.py")
+    assert _shared.match_glob("brackets[1]/a.txt", "brackets[[]1]/*.txt")
+    assert not _shared.match_glob("brackets1/a.txt", "brackets[[]1]/*.txt")
+    # 无逗号的花括号保持字面量
+    assert _shared.match_glob("literal{x}/a.py", "literal{x}/*.py")
+
+
 def test_search_glob_filters_and_prunes_ignored_dirs(tmp_path, monkeypatch):
     """search 的 glob 只过滤路径，遍历会跳过 node_modules 但保留 .github。"""
     (tmp_path / "src").mkdir()
@@ -373,3 +386,77 @@ def test_search_times_out_on_catastrophic_regex(tmp_path, monkeypatch):
 
     assert result["timed_out"] is True
     assert elapsed < 2
+
+
+def test_search_reports_explicit_binary_file(tmp_path, monkeypatch):
+    """显式搜索二进制文件时明确提示跳过，而不是误报未找到。"""
+    target = tmp_path / "exactbin.dat"
+    target.write_bytes(b"needle\x00data")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+
+    result = text_ops.search_file(str(target), "needle")
+
+    assert result["match_count"] == 0
+    assert result["skipped_binary"] == 1
+    assert "该文件为二进制，已跳过搜索" in result["results"]
+
+
+def test_glob_rejects_directory_pattern(tmp_path, monkeypatch):
+    """尾斜杠表示目录意图时明确拒绝，不要静默当成文件模式。"""
+    (tmp_path / "src").mkdir()
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(tmp_path))
+
+    with pytest.raises(FileSystemError, match="目录请使用 list"):
+        text_ops.glob_file(str(tmp_path), "src/*/")
+
+
+def test_iter_files_counts_skipped_symlink_dirs(tmp_path, monkeypatch):
+    """符号链接目录不跟进，但会计入 skipped_symlinks。"""
+
+    class FakeEntry:
+        name = "loop"
+        path = str(tmp_path / "loop")
+
+        def is_symlink(self):
+            return True
+
+        def is_dir(self, follow_symlinks=True):
+            return True
+
+        def is_file(self, follow_symlinks=True):
+            return False
+
+    class FakeScandir:
+        def __init__(self, entries):
+            self.entries = entries
+
+        def __enter__(self):
+            return self.entries
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(_shared.os, "scandir", lambda _path: FakeScandir([FakeEntry()]))
+    stats = {"skipped_symlinks": 0}
+
+    assert list(_shared.iter_files(str(tmp_path), stats=stats)) == []
+    assert stats["skipped_symlinks"] == 1
+
+
+def test_glob_reports_skipped_symlink_dirs(tmp_path, monkeypatch):
+    """glob 结果中说明跳过了几个符号链接目录。"""
+    (tmp_path / "a.py").write_text("", encoding="utf-8")
+    original = _shared.iter_files
+
+    def fake_iter_files(root, skip_files=True, stats=None):
+        if stats is not None:
+            stats["skipped_symlinks"] = 1
+        yield from original(root, skip_files=skip_files)
+
+    monkeypatch.setattr(_shared, "iter_files", fake_iter_files)
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(tmp_path))
+
+    result = text_ops.glob_file(str(tmp_path), "**/*.py")
+
+    assert result["skipped_symlinks"] == 1
+    assert "已跳过 1 个符号链接目录" in result["message"]

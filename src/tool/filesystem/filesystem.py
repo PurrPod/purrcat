@@ -198,6 +198,10 @@ def FileSystem(action: str, path: str = None, destination: str = None, **kwargs)
                 summary += "（已截断）"
             if result.get("timed_out"):
                 summary += "（正则超时）"
+            if result.get("skipped_binary"):
+                summary += f"（跳过 {result['skipped_binary']} 个二进制文件）"
+            if result.get("skipped_symlinks"):
+                summary += f"（跳过 {result['skipped_symlinks']} 个符号链接目录）"
             return text_response(search_txt, summary)
 
         if action == "glob":
@@ -213,6 +217,8 @@ def FileSystem(action: str, path: str = None, destination: str = None, **kwargs)
             summary = f"找到 {result['total_matches']} 个文件"
             if result.get("truncated"):
                 summary += "（已截断）"
+            if result.get("skipped_symlinks"):
+                summary += f"（跳过 {result['skipped_symlinks']} 个符号链接目录）"
             return text_response(glob_txt, summary)
 
         if action == "list":

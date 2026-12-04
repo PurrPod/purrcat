@@ -9,6 +9,7 @@ FILESYSTEM_TOOL_SCHEMA = {
             "强大的代码操作能力：读取(read)、编辑(edit)、复写(write)、文本搜索(search)与文件模式匹配(glob)。\n"
             "read 支持图片：png/jpg/jpeg/gif/webp 在当前模型支持视觉时直接注入对话，否则交由视觉顾问分析。\n"
             "支持防冲突校验。任何编辑或删除错误均可通过 action='undo' 将文件安全回滚至上一状态。\n"
+            "search/glob 会跳过二进制文件与符号链接目录，并在结果中说明跳过数量；glob 只匹配文件，pattern 以 / 结尾会提示改用 list。\n"
             "特殊能力：Read 操作内置了 MarkItDown，你可以直接使用 read 操作读取 .pdf, .docx, .xlsx, .pptx 等富文本和表格文件，它们会被自动解析为 Markdown 文本返回！"
         ),
         "parameters": {
@@ -65,7 +66,7 @@ FILESYSTEM_TOOL_SCHEMA = {
                 },
                 "pattern": {
                     "type": "string",
-                    "description": "仅 search/glob 使用。search 传入正则（区分大小写，可用 (?i) 忽略大小写；[] 是字符类，{} 不做 brace expansion）；glob 传入通配符，** 表示任意层级，不含 / 时匹配任意层级的文件名（区分大小写，[] 是字符类，不支持 {} 展开）。",
+                    "description": "仅 search/glob 使用。search 传入正则（区分大小写，可用 (?i) 忽略大小写；[] 是字符类，{} 是量词语法而非 brace expansion）；glob 传入通配符，** 表示任意层级，不含 / 时匹配任意层级的文件名（区分大小写；支持 {a,b} 展开；[] 是字符类，字面 [ 写成 [[]；反斜杠不是转义符）。",
                 },
                 "glob": {
                     "type": "string",
