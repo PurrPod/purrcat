@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 import pytest
 
@@ -113,7 +114,10 @@ def test_replace_occurrences_rejects_missing_and_ambiguous():
     with pytest.raises(FileSystemError, match="未找到"):
         _shared.replace_occurrences("abc", "x", "y", replace_all=False)
 
-    with pytest.raises(FileSystemError, match="出现了 2 次"):
+    with pytest.raises(FileSystemError, match="第 1 行.*第 3 行"):
+        _shared.replace_occurrences("a\nx\na", "a", "b", replace_all=False)
+
+    with pytest.raises(FileSystemError, match="第 1 行.*共 2 次"):
         _shared.replace_occurrences("a a", "a", "b", replace_all=False)
 
 
@@ -127,3 +131,245 @@ def test_replace_occurrences_replace_all_and_single():
         "x b y",
         1,
     )
+
+
+def test_read_file_streams_window_and_reports_total_lines(tmp_path, monkeypatch):
+    """read 只保留窗口内容，但总行数仍准确。"""
+    target = tmp_path / "big.log"
+    target.write_text("".join(f"line{i}\n" for i in range(1, 10001)), encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+
+    result = text_ops.read_file(str(target), offset=4999, limit=2)
+
+    assert result["total_lines"] == 10000
+    assert "5000 | line5000" in result["content"]
+    assert "5001 | line5001" in result["content"]
+    assert "line4999" not in result["content"]
+
+
+def test_read_file_rejects_binary_over_conversion_limit(tmp_path, monkeypatch):
+    """二进制文件超过转换上限时直接报错，不进入 MarkItDown。"""
+    target = tmp_path / "big.bin"
+    target.write_bytes(b"\x00" * 16)
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+    monkeypatch.setattr(text_ops, "MAX_CONVERT_BYTES", 8)
+
+    with pytest.raises(FileSystemError, match="超过转换上限"):
+        text_ops.read_file(str(target))
+
+
+def test_large_text_skips_total_lines_and_stops_at_window(tmp_path, monkeypatch):
+    """大文件不统计总行数，只读到窗口结束并返回 has_more。"""
+    target = tmp_path / "huge.log"
+    target.write_text("a\nb\nc\n", encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+    monkeypatch.setattr(text_ops, "MAX_COUNT_LINES_BYTES", 4)
+
+    first = text_ops.read_file(str(target), offset=0, limit=2)
+
+    assert first["total_lines"] is None
+    assert first["has_more"] is True
+    assert "1 | a" in first["content"]
+    assert "2 | b" in first["content"]
+    assert "c" not in first["content"]
+    assert "未统计总行数" in first["message"]
+
+    last = text_ops.read_file(str(target), offset=2, limit=2)
+
+    assert last["total_lines"] is None
+    assert last["has_more"] is False
+    assert "3 | c" in last["content"]
+
+
+def test_read_image_inline_uses_session_attachment(monkeypatch, tmp_path):
+    """支持视觉时，read 图片走 vision 直注并带上会话 ID。"""
+    from src.tool.filesystem import filesystem
+
+    target = tmp_path / "shot.png"
+    target.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 16)
+    monkeypatch.setattr(filesystem, "require_read", lambda _path: str(target))
+    calls = {}
+
+    def fake_inline(paths, session_id=None):
+        calls["paths"] = paths
+        calls["session_id"] = session_id
+        return {
+            "content": [{"type": "text", "text": "[图片 1.png]", "image_ref": "x"}],
+            "metadata": {"type": "text"},
+        }
+
+    monkeypatch.setattr("src.tool.task.vision.vision_inline", fake_inline)
+
+    result = filesystem._read_image(
+        str(target), {"_vision_mode": True, "_session_id": "s1"}
+    )
+
+    assert calls == {"paths": [str(target)], "session_id": "s1"}
+    assert result["content"][0]["image_ref"] == "x"
+
+
+def test_read_image_without_vision_uses_advisor(monkeypatch, tmp_path):
+    """不支持视觉时，read 图片交给视觉顾问分析。"""
+    from src.tool.filesystem import filesystem
+
+    target = tmp_path / "shot.png"
+    target.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 16)
+    monkeypatch.setattr(filesystem, "require_read", lambda _path: str(target))
+
+    def fake_vision(paths, prompt):
+        assert paths == [str(target)]
+        assert prompt == filesystem.DEFAULT_IMAGE_PROMPT
+        return {"analysis_result": "这是一张界面截图"}
+
+    monkeypatch.setattr("src.tool.task.vision.vision", fake_vision)
+
+    result = filesystem._read_image(str(target), {"_vision_mode": False})
+
+    assert "这是一张界面截图" in result["content"]
+
+
+def test_match_glob_supports_double_star_and_basename():
+    """glob：** 跨层级，不含 / 时按文件名匹配任意层级。"""
+    assert _shared.match_glob("src/a.py", "**/*.py")
+    assert _shared.match_glob("src/deep/a.py", "src/**/*.py")
+    assert _shared.match_glob("src/a.py", "src/**/*.py")
+    assert _shared.match_glob("a.py", "*.py")
+    assert _shared.match_glob("src/a.py", "*.py")
+    assert _shared.match_glob("src/a.py", "./src/*.py")
+    assert _shared.match_glob("./src/a.py", "./src/**/*.py")
+    assert not _shared.match_glob("src/a.ts", "*.py")
+    assert not _shared.match_glob("tests/a.py", "src/**/*.py")
+
+
+def test_search_glob_filters_and_prunes_ignored_dirs(tmp_path, monkeypatch):
+    """search 的 glob 只过滤路径，遍历会跳过 node_modules 但保留 .github。"""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("needle\n", encoding="utf-8")
+    (tmp_path / "src" / "a.ts").write_text("needle\n", encoding="utf-8")
+    (tmp_path / ".github").mkdir()
+    (tmp_path / ".github" / "ci.yml").write_text("needle\n", encoding="utf-8")
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "x.js").write_text("needle\n", encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(tmp_path))
+
+    filtered = text_ops.search_file(str(tmp_path), "needle", glob="**/*.py")
+    assert filtered["match_count"] == 1
+    assert "src/a.py" in filtered["results"]
+    assert "a.ts" not in filtered["results"]
+
+    all_hits = text_ops.search_file(str(tmp_path), "needle")
+    assert all_hits["match_count"] == 3
+    assert ".github/ci.yml" in all_hits["results"]
+    assert "node_modules" not in all_hits["results"]
+
+
+def test_search_includes_dotfiles_but_skips_binary_exts(tmp_path, monkeypatch):
+    """点文件可搜索，二进制扩展名仍跳过。"""
+    (tmp_path / ".gitignore").write_text("needle\n", encoding="utf-8")
+    (tmp_path / "image.png").write_bytes(b"needle")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(tmp_path))
+
+    result = text_ops.search_file(str(tmp_path), "needle")
+
+    assert ".gitignore" in result["results"]
+    assert "image.png" not in result["results"]
+
+
+def test_search_truncation_message_and_count(tmp_path, monkeypatch):
+    """截断提示不再计入 match_count，并提示缩小范围。"""
+    target = tmp_path / "many.txt"
+    target.write_text("".join(f"needle {i}\n" for i in range(60)), encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+
+    result = text_ops.search_file(str(target), "needle")
+
+    assert result["match_count"] == 50
+    assert result["truncated"] is True
+    assert "已达到 50 条上限" in result["results"]
+    assert "51" not in result["results"]
+
+
+def test_glob_prunes_ignored_dirs_and_matches_double_star(tmp_path, monkeypatch):
+    """glob 会剪枝 node_modules，保留 .github，并按 ** 语义匹配。"""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "deep").mkdir()
+    (tmp_path / "src" / "a.py").write_text("", encoding="utf-8")
+    (tmp_path / "src" / "deep" / "b.py").write_text("", encoding="utf-8")
+    (tmp_path / "src" / "a.ts").write_text("", encoding="utf-8")
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "x.py").write_text("", encoding="utf-8")
+    for ignored in (".next", "coverage", "out", "bin", "obj"):
+        (tmp_path / ignored).mkdir()
+        (tmp_path / ignored / "probe.py").write_text("", encoding="utf-8")
+    (tmp_path / ".github").mkdir()
+    (tmp_path / ".github" / "ci.py").write_text("", encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(tmp_path))
+
+    nested = text_ops.glob_file(str(tmp_path), "**/*.py")
+    assert set(nested["files_sorted_by_mtime"]) == {
+        "src/a.py",
+        "src/deep/b.py",
+        ".github/ci.py",
+    }
+    assert nested["truncated"] is False
+
+    direct = text_ops.glob_file(str(tmp_path), "src/*.py")
+    assert direct["files_sorted_by_mtime"] == ["src/a.py"]
+
+    dotted = text_ops.glob_file(str(tmp_path), "./src/*.py")
+    assert dotted["files_sorted_by_mtime"] == ["src/a.py"]
+
+
+def test_glob_reports_truncation(tmp_path, monkeypatch):
+    """glob 超过 100 条时给出截断提示。"""
+    for i in range(105):
+        (tmp_path / f"f{i:03}.txt").write_text("", encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(tmp_path))
+
+    result = text_ops.glob_file(str(tmp_path), "*.txt")
+
+    assert result["total_matches"] == 105
+    assert len(result["files_sorted_by_mtime"]) == 100
+    assert result["truncated"] is True
+    assert "仅显示前 100 个" in result["message"]
+
+
+def test_search_falls_back_to_gbk(tmp_path, monkeypatch):
+    """UTF-8 解码失败时回退到 GB18030，兼容 GBK 文件。"""
+    target = tmp_path / "gbk.txt"
+    target.write_bytes("这是GBK编码的中文 TODO行\n".encode("gbk"))
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+
+    result = text_ops.search_file(str(target), "TODO")
+
+    assert result["match_count"] == 1
+    assert "TODO" in result["results"]
+
+
+def test_search_clips_long_matched_line(tmp_path, monkeypatch):
+    """超长命中行只返回命中位置附近的片段，避免撑爆输出。"""
+    target = tmp_path / "longline.txt"
+    target.write_text("A" * 500_000 + "NEEDLE" + "B" * 500_000 + "\n", encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+
+    result = text_ops.search_file(str(target), "NEEDLE")
+
+    assert result["match_count"] == 1
+    assert "NEEDLE" in result["results"]
+    assert len(result["results"]) < 2000
+    assert "..." in result["results"]
+
+
+def test_search_times_out_on_catastrophic_regex(tmp_path, monkeypatch):
+    """灾难性回溯会被单次匹配超时截断，而不是卡死整个搜索。"""
+    target = tmp_path / "redos.txt"
+    target.write_text("A" * 50_000 + "\n", encoding="utf-8")
+    monkeypatch.setattr(text_ops, "require_read", lambda _path: str(target))
+    monkeypatch.setattr(text_ops, "SEARCH_REGEX_TIMEOUT", 0.01)
+
+    started = time.monotonic()
+    result = text_ops.search_file(str(target), "(A+)+X")
+    elapsed = time.monotonic() - started
+
+    assert result["timed_out"] is True
+    assert elapsed < 2

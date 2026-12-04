@@ -55,6 +55,10 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **Composer draft**: the chat input mirrors its unsent text into `localStorage`, so refreshing the page or switching between sessions keeps the draft; it is cleared only after a successful send.
 - **Embedding source probing**: when no source is configured explicitly, the download probes `hf-mirror.com` and `huggingface.co` first and tries the faster one first; unreachable sources stay at the end instead of being dropped.
 - **Sandbox image source probing**: the sandbox pull now reads each registry's manifest and downloads the first bytes of a layer before ranking `ghcr.io` and Docker Hub, so a source that serves manifests but stalls on blobs is treated as unavailable; the NJU GHCR mirror was dropped after it kept serving manifests while timing out on layer blobs; a custom registry from Settings > Deploy stays first without probing.
+- **Image reads**: `FileSystem(read)` now routes png/jpg/jpeg/gif/webp through the vision path — inline injection when the active model supports vision (copies kept under the session `attachment/` directory) and vision-advisor analysis otherwise; chat history keeps the clickable file-name step for image reads.
+- **Streaming file reads**: plain-text reads stream only the requested line window instead of loading the whole file; files above 10 MB skip the total-line count and report `has_more`; binary/rich-text files are sniffed from an 8 KB header and capped at 50 MB before MarkItDown conversion.
+- **Path-filtered search**: `FileSystem(search)` accepts a `glob` filter such as `**/*.py`; traversal now prunes only known build/cache directories instead of every dot-directory, so `.github/` and `.gitignore` are searchable; the 50-hit truncation notice now reports truncation without inflating the match count; long matched lines are clipped around the hit, files fall back from UTF-8 to GB18030, and each regex call has a timeout to stop catastrophic backtracking.
+- **Glob traversal**: `action=glob` prunes the same ignored directories (including `.next`, `coverage`, `out`, `bin`, `obj`), reports when the 100-file result is truncated, normalizes a leading `./`, and shares the `**` matching semantics with search (`*` alone matches the file name at any depth).
 
 ### Changed
 
@@ -125,6 +129,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### Fixed
 
+- **Edit diagnostics**: a missing `old_string` no longer claims another agent changed the file; ambiguous matches now report the matching line numbers.
 - **Chat links**: link clicks in messages (including GenUI Markdown) are now handled by the host instead of navigating the chat iframe; external URLs and `/api/*` previews open in the built-in browser, `/agent_vm/*` files open in the file preview panel, and `javascript:` / `data:` anchors are blocked.
 - **API port**: the desktop backend now starts scanning at `27182` (falling back to `27183`, `27184`, …) instead of `8000`, avoiding collisions with common local services.
 - **Installed size display**: the uninstall registry entry now reports the real install-folder size instead of a hardcoded 1,500,000 KB, so Windows Settings no longer shows ~1.49 GB for a ~590 MB install.
@@ -201,6 +206,10 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **输入框草稿**：聊天输入会把未发送文本镜像到 `localStorage`，刷新页面或切换会话后草稿仍在；仅在发送成功后清空。
 - **嵌入下载源探测**：未显式配置下载源时，先探测 `hf-mirror.com` 与 `huggingface.co` 并优先使用延迟更低的源；探测失败的源排在末尾继续尝试，而不是直接丢弃。
 - **沙盒镜像源探测**：拉取沙盒镜像前先读取各 registry 的镜像清单并下载一小段 layer，确认清单与层数据都可取后再按延迟排序，只返回清单但层数据超时的源视为不可用；南大 GHCR 镜像因清单正常但层数据持续超时已移除；探测失败的源排在末尾兜底。设置页配置的自定义镜像源保持第一且不探测。
+- **read 图片**：`FileSystem(read)` 支持 png/jpg/jpeg/gif/webp；当前模型支持视觉时直接注入对话（图片副本存入会话 `attachment/`），否则交给视觉顾问分析；聊天历史仍显示可点击的文件名步骤。
+- **read 流式读取**：纯文本只流式读取请求的行窗口，不再整文件载入内存；超过 10MB 的文件不统计总行数，改为返回 `has_more`；二进制/富文本先嗅探 8KB 文件头，超过 50MB 时不再尝试 MarkItDown 转换。
+- **search 路径过滤**：`FileSystem(search)` 新增 `glob` 参数（如 `**/*.py`）；遍历只跳过已知构建/缓存目录，不再一刀切跳过所有点目录，`.github/`、`.gitignore` 可被搜索；50 条截断提示不再计入匹配数；超长命中行只返回命中位置附近的片段；文件读取从 UTF-8 回退到 GB18030；单次正则匹配带超时，避免灾难性回溯卡死。
+- **glob 遍历**：`action="glob"` 使用相同的目录剪枝（新增 `.next`、`coverage`、`out`、`bin`、`obj`），超过 100 条时明确提示截断，支持开头的 `./` 归一化，并与 search 共用 `**` 语义（不含 `/` 时按任意层级的文件名匹配）。
 
 ### 变更
 
@@ -270,6 +279,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### 修复
 
+- **Edit 报错**：`old_string` 未找到时不再猜测“其他 Agent 改了文件”；多处命中时会列出具体行号。
 - **聊天链接**：消息内链接（含 GenUI Markdown）统一由宿主接管，不再让聊天 iframe 跳转；外链与 `/api/*` 预览走内置浏览器，`/agent_vm/*` 文件走文件预览，`javascript:` / `data:` 链接直接拦截。
 - **API 端口**：桌面后端默认从 `27182` 开始扫描（回退 `27183`、`27184`…），避开 8000 段的常见本地服务冲突。
 - **安装体积显示**：卸载登记项的 `EstimatedSize` 改为安装目录的真实大小，不再写死 1,500,000 KB，Windows 设置不会再给约 590 MB 的安装显示 1.49 GB。
