@@ -186,10 +186,19 @@ def FileSystem(action: str, path: str = None, destination: str = None, **kwargs)
         if action == "search":
             if not kwargs.get("pattern"):
                 return error_response("缺少 pattern", "参数缺失")
-            result = search_file(path, kwargs.get("pattern"))
-            search_txt = f"在路径 {result['search_dir']} 中搜索正则 `{result['pattern']}`\n匹配结果 ({result['match_count']}处):\n{result['results']}"
+            result = search_file(path, kwargs.get("pattern"), kwargs.get("glob"))
+            glob_hint = f"（glob: `{result['glob']}`）" if result.get("glob") else ""
+            search_txt = (
+                f"在路径 {result['search_dir']} 中搜索正则 `{result['pattern']}`"
+                f"{glob_hint}\n匹配结果 ({result['match_count']}处):\n{result['results']}"
+            )
             search_txt = truncate_to_tokens(search_txt, get_output_token_limit())
-            return text_response(search_txt, f"找到 {result['match_count']} 处匹配")
+            summary = f"找到 {result['match_count']} 处匹配"
+            if result.get("truncated"):
+                summary += "（已截断）"
+            if result.get("timed_out"):
+                summary += "（正则超时）"
+            return text_response(search_txt, summary)
 
         if action == "glob":
             if not kwargs.get("pattern"):
@@ -199,7 +208,12 @@ def FileSystem(action: str, path: str = None, destination: str = None, **kwargs)
                 f"在目录 {result['search_dir']} 中匹配模式 `{result['pattern']}`\n找到文件 ({result['total_matches']}个):\n"
                 + "\n".join(result["files_sorted_by_mtime"])
             )
-            return text_response(glob_txt, f"找到 {result['total_matches']} 个文件")
+            if result.get("message"):
+                glob_txt += "\n" + result["message"]
+            summary = f"找到 {result['total_matches']} 个文件"
+            if result.get("truncated"):
+                summary += "（已截断）"
+            return text_response(glob_txt, summary)
 
         if action == "list":
             try:

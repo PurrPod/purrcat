@@ -1,8 +1,9 @@
 import os
-import re
+import codecs
 import hashlib
 import json
-from pathlib import PurePath
+
+import regex
 from filelock import FileLock, Timeout
 from src.tool.filesystem import _shared
 from src.tool.filesystem.checker import run_code_check, count_code_check_issues
@@ -406,8 +407,72 @@ def write_file(path_from: str, content: str) -> dict:
     }
 
 
-def search_file(path_from: str, pattern: str) -> dict:
-    """Grep 工具：安全的正则全局搜索，支持目录或单个文件"""
+def _search_encodings(path: str) -> tuple:
+    """按 BOM/内容嗅探可尝试的编码；二进制文件返回空。"""
+    with open(path, "rb") as f:
+        head = f.read(TEXT_SNIFF_BYTES)
+    if head.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        return ("utf-32",)
+    if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return ("utf-16",)
+    if head.startswith(codecs.BOM_UTF8):
+        return ("utf-8-sig",)
+    if b"\x00" in head:
+        return ()
+    return ("utf-8", "gb18030")
+
+
+def _match_snippet(line: str, match) -> str:
+    """命中行过长时只截取命中位置附近的片段。"""
+    text = line.rstrip("\r\n")
+    if len(text) <= SEARCH_SNIPPET_CONTEXT * 2 + 100:
+        return text.strip()
+    start = max(0, match.start() - SEARCH_SNIPPET_CONTEXT)
+    end = min(len(text), match.end() + SEARCH_SNIPPET_CONTEXT)
+    snippet = text[start:end].strip()
+    if start > 0:
+        snippet = "..." + snippet
+    if end < len(text):
+        snippet += "..."
+    return snippet
+
+
+def _search_file_matches(path: str, compiled, limit: int) -> tuple:
+    """搜索单个文件，返回 (命中列表, 是否超时)。
+
+    编码按 UTF-8、GB18030 依次尝试；某轮解码失败时丢弃该轮已收集的行，
+    避免把半截乱码结果混进最终输出。
+    """
+    try:
+        encodings = _search_encodings(path)
+    except OSError:
+        return [], False
+    if not encodings:
+        return [], False
+
+    for encoding in encodings:
+        file_matches = []
+        try:
+            with open(path, "r", encoding=encoding) as f:
+                for i, line in enumerate(f):
+                    try:
+                        match = compiled.search(line, timeout=SEARCH_REGEX_TIMEOUT)
+                    except TimeoutError:
+                        return file_matches, True
+                    if match:
+                        file_matches.append((i + 1, _match_snippet(line, match)))
+                        if len(file_matches) >= limit:
+                            return file_matches, False
+            return file_matches, False
+        except UnicodeDecodeError:
+            continue
+        except (PermissionError, OSError):
+            return [], False
+    return [], False
+
+
+def search_file(path_from: str, pattern: str, glob: str | None = None) -> dict:
+    """Grep 工具：安全的正则全局搜索，支持目录或单个文件，可按 glob 过滤路径"""
     search_dir = require_read(path_from)
     if not os.path.exists(search_dir):
         raise FileSystemError(f"Grep 搜索路径无效: {search_dir}")
@@ -415,93 +480,100 @@ def search_file(path_from: str, pattern: str) -> dict:
         raise FileSystemError(f"Grep 搜索路径无效: {search_dir}")
 
     try:
-        regex = re.compile(pattern)
-    except re.error as e:
+        compiled = regex.compile(pattern)
+    except regex.error as e:
         raise FileSystemError(f"正则表达式无效: {e}")
 
+    glob = (glob or "").strip() or None
     matches = []
+    truncated = False
+    timed_out = False
     MAX_MATCHES = 50
 
-    def iter_files():
-        if os.path.isfile(search_dir):
-            yield search_dir, os.path.basename(search_dir)
-            return
-        for root, dirs, files in os.walk(search_dir):
-            dirs[:] = [
-                d
-                for d in dirs
-                if not _shared.should_skip_dir(d) and is_readable(os.path.join(root, d))
-            ]
-            for file in files:
-                if _shared.should_skip_file(file):
-                    continue
-                file_path = os.path.join(root, file)
-                yield file_path, os.path.relpath(file_path, search_dir)
-
-    for file_path, rel_path in iter_files():
+    for file_path, rel_path in _shared.iter_files(search_dir):
+        rel_path = rel_path.replace("\\", "/")
+        if glob and not _shared.match_glob(rel_path, glob):
+            continue
         if not is_readable(file_path):
             continue
 
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                for i, line in enumerate(f):
-                    if regex.search(line):
-                        matches.append(f"{rel_path}:{i + 1}:{line.strip()}")
-                        if len(matches) >= MAX_MATCHES:
-                            break
-        except (UnicodeDecodeError, PermissionError, OSError):
-            continue
-
-        if len(matches) >= MAX_MATCHES:
-            matches.append(
-                "... [搜索结果过多，已截断前50条。请使用更精确的 pattern，或指定更深层的目录进行精准搜索]"
-            )
+        remaining = MAX_MATCHES - len(matches)
+        file_matches, file_timed_out = _search_file_matches(
+            file_path, compiled, remaining + 1
+        )
+        matches.extend(
+            f"{rel_path}:{line_no}:{snippet}"
+            for line_no, snippet in file_matches[:remaining]
+        )
+        if len(file_matches) > remaining:
+            truncated = True
             break
+        if file_timed_out:
+            timed_out = True
+            break
+
+    results = "\n".join(matches) if matches else "未找到匹配项"
+    if truncated:
+        results += (
+            "\n... [已达到 50 条上限，结果已截断。"
+            "建议缩小 path，或提供更精确的 glob 以获取更多结果]"
+        )
+    if timed_out:
+        results += (
+            "\n... [正则匹配超时，结果可能不完整。建议缩小 path，或使用更精确的 glob]"
+        )
 
     return {
         "search_dir": search_dir,
         "pattern": pattern,
+        "glob": glob,
         "match_count": len(matches),
-        "results": "\n".join(matches) if matches else "未找到匹配项",
+        "truncated": truncated,
+        "timed_out": timed_out,
+        "results": results,
     }
 
 
 def glob_file(path_from: str, pattern: str) -> dict:
-    """Glob 工具：模式匹配并按时间排序 (免疫系统级破坏的增强版)"""
+    """Glob 工具：按模式匹配并按时间排序"""
     search_dir = require_read(path_from)
+    if not os.path.exists(search_dir):
+        raise FileSystemError(f"Glob 搜索路径无效: {search_dir}")
+    if not os.path.isdir(search_dir) and not os.path.isfile(search_dir):
+        raise FileSystemError(f"Glob 搜索路径无效: {search_dir}")
+
     matched_paths = []
-
-    def walk_onerror(os_error):
-        pass
-
-    for root, dirs, files in os.walk(search_dir, onerror=walk_onerror):
-        dirs[:] = [d for d in dirs if is_readable(os.path.join(root, d))]
-
-        for file in files:
-            file_path = os.path.join(root, file)
-            rel_path = os.path.relpath(file_path, search_dir)
-            if PurePath(rel_path).match(pattern):
-                try:
-                    if is_readable(file_path) and os.path.isfile(file_path):
-                        matched_paths.append(file_path)
-                except OSError:
-                    continue
-
-    def safe_getmtime(p):
+    for file_path, rel_path in _shared.iter_files(search_dir, skip_files=False):
+        rel_path = rel_path.replace("\\", "/")
+        if not _shared.match_glob(rel_path, pattern):
+            continue
         try:
-            return os.path.getmtime(p)
+            if is_readable(file_path) and os.path.isfile(file_path):
+                matched_paths.append((file_path, rel_path))
+        except OSError:
+            continue
+
+    def safe_getmtime(item):
+        try:
+            return os.path.getmtime(item[0])
         except OSError:
             return 0
 
     matched_paths.sort(key=safe_getmtime, reverse=True)
-
-    results = [
-        os.path.relpath(x, search_dir).replace("\\", "/") for x in matched_paths[:100]
-    ]
+    truncated = len(matched_paths) > 100
+    results = [rel_path for _, rel_path in matched_paths[:100]]
+    message = ""
+    if truncated:
+        message = (
+            f"共找到 {len(matched_paths)} 个文件，仅显示前 100 个。"
+            "建议缩小 path 或使用更精确的 pattern。"
+        )
 
     return {
         "search_dir": search_dir,
         "pattern": pattern,
         "total_matches": len(matched_paths),
+        "truncated": truncated,
+        "message": message,
         "files_sorted_by_mtime": results,
     }

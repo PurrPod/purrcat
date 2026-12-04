@@ -7,6 +7,7 @@ FILESYSTEM_TOOL_SCHEMA = {
             "目录浏览：list 类似 ls，仅列出单层内容（类型、大小、修改时间），不递归；查看子目录请再次调用并指定其路径。\n"
             "文件级管理：移动/重命名(move)、复制(copy)与安全删除(delete)。\n"
             "强大的代码操作能力：读取(read)、编辑(edit)、复写(write)、文本搜索(search)与文件模式匹配(glob)。\n"
+            "read 支持图片：png/jpg/jpeg/gif/webp 在当前模型支持视觉时直接注入对话，否则交由视觉顾问分析。\n"
             "支持防冲突校验。任何编辑或删除错误均可通过 action='undo' 将文件安全回滚至上一状态。\n"
             "特殊能力：Read 操作内置了 MarkItDown，你可以直接使用 read 操作读取 .pdf, .docx, .xlsx, .pptx 等富文本和表格文件，它们会被自动解析为 Markdown 文本返回！"
         ),
@@ -39,11 +40,11 @@ FILESYSTEM_TOOL_SCHEMA = {
                 },
                 "offset": {
                     "type": "integer",
-                    "description": "仅 read 使用。起始读取的行号，用于超大文件的分页。默认 0。",
+                    "description": "仅 read 文本时使用。起始读取的行号，用于超大文件的分页。默认 0。",
                 },
                 "limit": {
                     "type": "integer",
-                    "description": "仅 read 使用。最大读取行数，默认 2000 行。",
+                    "description": "仅 read 文本时使用。最大读取行数，默认 2000 行。",
                 },
                 "old_string": {
                     "type": "string",
@@ -64,7 +65,11 @@ FILESYSTEM_TOOL_SCHEMA = {
                 },
                 "pattern": {
                     "type": "string",
-                    "description": "仅 search/glob 使用。search 传入正则，glob 传入通配符。",
+                    "description": "仅 search/glob 使用。search 传入正则（区分大小写，可用 (?i) 忽略大小写；[] 是字符类，{} 不做 brace expansion）；glob 传入通配符，** 表示任意层级，不含 / 时匹配任意层级的文件名（区分大小写，[] 是字符类，不支持 {} 展开）。",
+                },
+                "glob": {
+                    "type": "string",
+                    "description": "仅 search 使用。按相对路径过滤文件，如 **/*.py 或 src/**/*.ts；不含 / 时按文件名匹配任意层级，区分大小写。不传则搜索所有可读文本文件（自动尝试 UTF-8/GB18030）。",
                 },
             },
             "required": ["action"],

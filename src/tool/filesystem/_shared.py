@@ -7,21 +7,39 @@ filesystem / history 三处各写一份。
 from __future__ import annotations
 
 import difflib
+import fnmatch
 import os
 import tempfile
+from functools import lru_cache
 
 from .exceptions import FileSystemError
 
-# search 遍历时跳过的目录与二进制扩展名
+# search/glob 遍历时跳过的目录（只忽略明确无用的目录，点文件仍可搜索）
 IGNORE_DIRS = {
+    ".git",
+    ".svn",
+    ".hg",
     "node_modules",
     "__pycache__",
     "venv",
+    ".venv",
     "env",
     "dist",
     "build",
     "target",
+    ".next",
+    "coverage",
+    "out",
+    "bin",
+    "obj",
+    ".idea",
+    ".vscode",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
 }
+
+IGNORE_FILES = {".DS_Store", "Thumbs.db"}
 
 IGNORE_EXTS = (
     ".jpg",
@@ -156,8 +174,73 @@ def replace_occurrences(
 
 
 def should_skip_dir(name: str) -> bool:
-    return name.startswith(".") or name in IGNORE_DIRS
+    return name in IGNORE_DIRS
 
 
 def should_skip_file(name: str) -> bool:
-    return name.startswith(".") or name.endswith(IGNORE_EXTS)
+    return name in IGNORE_FILES or name.endswith(IGNORE_EXTS)
+
+
+def iter_files(root: str, skip_files: bool = True):
+    """遍历目录下的文件，进入子目录前先剪枝。
+
+    使用显式栈而不是 os.walk：被忽略的目录不会被打开和枚举，
+    在 node_modules / .venv 这类大目录上能省掉大量 I/O。
+    """
+    if os.path.isfile(root):
+        yield root, os.path.basename(root)
+        return
+
+    stack = [root]
+    while stack:
+        current = stack.pop()
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if not should_skip_dir(entry.name):
+                                stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=True):
+                            if skip_files and should_skip_file(entry.name):
+                                continue
+                            yield entry.path, os.path.relpath(entry.path, root)
+                    except OSError:
+                        continue
+        except (PermissionError, OSError):
+            continue
+
+
+def match_glob(rel_path: str, pattern: str) -> bool:
+    """按 / 分段匹配相对路径，** 表示零个或多个路径段。
+
+    不含 / 的 pattern 按文件名匹配任意层级，例如 *.py 能匹配 src/a.py。
+    """
+    path = rel_path.replace("\\", "/")
+    pat = pattern.replace("\\", "/")
+    while path.startswith("./"):
+        path = path[2:]
+    while pat.startswith("./"):
+        pat = pat[2:]
+    path = path.strip("/")
+    pat = pat.strip("/")
+    if not pat:
+        return False
+    if "/" not in pat:
+        return fnmatch.fnmatchcase(path.rsplit("/", 1)[-1], pat)
+
+    path_parts = path.split("/") if path else []
+    pat_parts = pat.split("/")
+
+    @lru_cache(maxsize=None)
+    def _match(i: int, j: int) -> bool:
+        if j == len(pat_parts):
+            return i == len(path_parts)
+        if pat_parts[j] == "**":
+            # ** 可以消费零个或多个路径段
+            return _match(i, j + 1) or (i < len(path_parts) and _match(i + 1, j))
+        if i >= len(path_parts):
+            return False
+        return fnmatch.fnmatchcase(path_parts[i], pat_parts[j]) and _match(i + 1, j + 1)
+
+    return _match(0, 0)
