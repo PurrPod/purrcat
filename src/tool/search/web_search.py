@@ -1,14 +1,16 @@
-"""Web 搜索模块 - 直接抓取 Bing 结果页（与 Fetch 完全解耦）
+"""Web 搜索模块 - Exa 免费远程 MCP 为主，Bing 结果页兜底（与 Fetch 完全解耦）
 
-之所以不再依赖 ddgs：DuckDuckGo 在国内基本不可达，且 ddgs 会额外引入
-lxml + primp（约 19MB）。Bing 结果页用 curl_cffi 的 chrome 指纹就能稳定拿到。
+主路径调用 Exa 的免费 MCP（https://mcp.exa.ai/mcp）的 web_search_exa 工具：
+无需 API Key，返回带标题、URL、发布时间、作者与 highlights 的文本结果。
+限流、网络不可达或没有有效结果时，回退到原有 Bing 抓取。
 
-结果质量取决于 Bing 的出口地区：从国内 IP 直连返回"国内版"索引，多实体中文
+Bing 结果质量取决于出口地区：从国内 IP 直连返回"国内版"索引，多实体中文
 query 只按首个词召回（「langgraph 和 crewai 区别」只返回 LangGraph）；走境外
-出口则返回国际索引。因此先直连，覆盖率不足时再经本机代理重试。
+出口则返回国际索引。因此两条路径都先直连，失败后再经本机代理重试。
 """
 
 import base64
+import json
 import os
 import re
 import socket
@@ -24,6 +26,13 @@ DEFAULT_HEADERS = {
 
 SEARCH_ENDPOINT = "https://cn.bing.com/search"
 HOME_URL = "https://cn.bing.com/"
+
+# Exa 免费 MCP：无需 Key，通过 JSON-RPC 调 web_search_exa
+EXA_MCP_URL = "https://mcp.exa.ai/mcp"
+EXA_TIMEOUT_SECS = 20
+EXA_SNIPPET_LIMIT = 500
+EXA_ERROR_LIMIT = 300
+MAX_RESULTS = 20
 
 # libcurl 会自己读 HTTP(S)_PROXY/ALL_PROXY，直连必须显式传空值覆盖
 DIRECT = {"http": "", "https": ""}
@@ -97,6 +106,161 @@ def _detect_proxy() -> str:
 
 def _proxies(proxy: str) -> dict:
     return dict(DIRECT) if not proxy else {"http": proxy, "https": proxy}
+
+
+def _bounded(text: str, limit: int) -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[: limit - 3] + "..."
+
+
+def _build_exa_request(query: str, max_results: int = 5) -> dict:
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "web_search_exa",
+            "arguments": {"query": query, "numResults": max_results},
+        },
+    }
+
+
+def _parse_exa_sse(body: str) -> str:
+    """从 SSE（也接受整体 JSON）中取出第一段 MCP 结果文本。"""
+    payloads = [line[6:] for line in body.splitlines() if line.startswith("data: ")]
+    if not payloads:
+        payloads = [body.strip()]
+
+    for payload in payloads:
+        try:
+            data = json.loads(payload)
+        except (TypeError, ValueError):
+            continue
+
+        rpc_error = data.get("error")
+        if rpc_error:
+            message = (
+                rpc_error.get("message") if isinstance(rpc_error, dict) else rpc_error
+            )
+            raise RuntimeError(
+                _bounded(f"Exa MCP 协议错误: {message}", EXA_ERROR_LIMIT)
+            )
+
+        result = data.get("result") or {}
+        parts = [
+            str(item.get("text") or "")
+            for item in result.get("content") or []
+            if isinstance(item, dict) and item.get("type") == "text"
+        ]
+        text = "\n".join(part for part in parts if part.strip()).strip()
+        if result.get("isError"):
+            raise RuntimeError(
+                _bounded(text or "Exa MCP 工具调用失败", EXA_ERROR_LIMIT)
+            )
+        if text:
+            return text
+
+    raise RuntimeError("Exa MCP 未返回内容")
+
+
+def _parse_exa_text(text: str, max_results: int = 5) -> list:
+    """把 Exa 的文本结果拆成 title/url/snippet，过滤非法与重复 URL。"""
+    raw = []
+    current = None
+    highlights = []
+    collecting = False
+
+    def flush():
+        nonlocal current, highlights, collecting
+        if current is not None:
+            current["snippet"] = _bounded(" ".join(highlights), EXA_SNIPPET_LIMIT)
+            raw.append(current)
+        current, highlights, collecting = None, [], False
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Title: "):
+            flush()
+            current = {
+                "title": stripped[len("Title: ") :].strip(),
+                "url": "",
+                "snippet": "",
+            }
+        elif current is None:
+            continue
+        elif stripped.startswith("URL: "):
+            current["url"] = stripped[len("URL: ") :].strip()
+        elif stripped.startswith(("Published Date: ", "Published: ", "Author: ")):
+            continue
+        elif stripped.startswith("Highlights:"):
+            collecting = True
+        elif collecting and stripped:
+            highlights.append(stripped.lstrip("-* ").strip())
+    flush()
+
+    results = []
+    seen = set()
+    for item in raw:
+        url = item["url"]
+        if not item["title"] or not url.startswith(("http://", "https://")):
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        results.append(item)
+        if len(results) >= max_results:
+            break
+    return results
+
+
+def _exa_search(query: str, max_results: int = 5) -> tuple:
+    body = _build_exa_request(query, max_results)
+    headers = {
+        "accept": "application/json, text/event-stream",
+        "content-type": "application/json",
+    }
+    proxy = _detect_proxy()
+    last_error = ""
+
+    # 先直连，失败后经本机代理重试（Exa 在境外）
+    for candidate in ("", proxy) if proxy else ("",):
+        try:
+            from curl_cffi import requests
+
+            response = requests.post(
+                EXA_MCP_URL,
+                json=body,
+                headers=headers,
+                timeout=EXA_TIMEOUT_SECS,
+                impersonate="chrome",
+                proxies=_proxies(candidate),
+            )
+        except Exception as e:
+            last_error = _bounded(f"Exa MCP 请求失败: {e}", EXA_ERROR_LIMIT)
+            continue
+
+        print(
+            f"[Debug][Search] Exa MCP HTTP status: {response.status_code}"
+            f" (exit={candidate or 'direct'})"
+        )
+        if response.status_code != 200:
+            last_error = f"Exa MCP HTTP {response.status_code}"
+            continue
+
+        try:
+            results = _parse_exa_text(_parse_exa_sse(response.text), max_results)
+        except Exception as e:
+            last_error = _bounded(str(e), EXA_ERROR_LIMIT)
+            continue
+
+        if results:
+            print(f"[Debug][Search] Parsed {len(results)} valid Exa results")
+            return results, None
+        last_error = "Exa MCP 未返回有效结果"
+
+    return [], last_error or "Exa MCP 请求失败"
 
 
 def _get_session(proxy: str):
@@ -242,14 +406,20 @@ def _bing_search(query: str, max_results: int = 5) -> list:
 
 
 def web_search(query: str, max_results: int = 5) -> tuple:
-    """纯粹的互联网内容检索"""
+    """纯粹的互联网内容检索：Exa 免费 MCP 为主，Bing 兜底。"""
     try:
+        max_results = max(1, min(int(max_results or 5), MAX_RESULTS))
+
+        results, exa_error = _exa_search(query, max_results)
+        if results:
+            return results, None
+
+        print(f"[Debug][Search] Exa MCP unavailable, falling back to Bing: {exa_error}")
         results = _bing_search(query, max_results)
+        if results:
+            return results, None
 
-        if not results:
-            return [], "搜索未找到相关结果 (Bing 被拦截或无结果)"
-
-        return results, None
+        return [], f"搜索未找到相关结果（Exa: {exa_error}；Bing 被拦截或无结果）"
 
     except Exception as e:
         return [], f"搜索过程异常: {str(e)}"

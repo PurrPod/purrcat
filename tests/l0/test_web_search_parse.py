@@ -1,19 +1,125 @@
-"""Web 搜索：Bing 结果页解析（不触网）。"""
+"""Web 搜索：Exa 主路径解析与 Bing 兜底（不触网）。"""
 
 from __future__ import annotations
 
 import base64
 
+import pytest
+
 import src.tool.search.web_search as ws
 from src.tool.search.web_search import (
     _bing_search,
+    _build_exa_request,
     _build_search_url,
     _decode_bing_url,
     _parse_bing_html,
+    _parse_exa_sse,
+    _parse_exa_text,
     _query_terms,
     _relevance,
     web_search,
 )
+
+
+def test_exa_request_uses_web_search_exa_tool():
+    body = _build_exa_request("langgraph 和 crewai 区别", 3)
+
+    assert body["method"] == "tools/call"
+    assert body["params"]["name"] == "web_search_exa"
+    assert body["params"]["arguments"] == {
+        "query": "langgraph 和 crewai 区别",
+        "numResults": 3,
+    }
+
+
+def test_parse_exa_sse_returns_text_payload():
+    body = (
+        "event: message\n"
+        'data: {"result":{"content":[{"type":"text",'
+        '"text":"Title: A\\nURL: https://example.com/a"}]}}\n\n'
+    )
+
+    assert _parse_exa_sse(body) == "Title: A\nURL: https://example.com/a"
+
+
+def test_parse_exa_sse_raises_on_tool_error():
+    body = (
+        'data: {"result":{"content":[{"type":"text",'
+        '"text":"Free MCP rate limit reached"}],"isError":true}}\n'
+    )
+
+    with pytest.raises(RuntimeError, match="rate limit"):
+        _parse_exa_sse(body)
+
+
+EXA_TEXT = """Title: LangGraph 与 CrewAI 对比
+URL: https://example.com/compare
+Published Date: 2026-08-30T00:00:00.000Z
+Author: Alice
+Highlights:
+  LangGraph 更偏向状态图编排。
+
+Title: 重复链接
+URL: https://example.com/compare
+
+Title: 本地路径
+URL: file:///tmp/private
+
+Title: CrewAI 入门
+URL: https://example.com/crewai
+"""
+
+
+def test_parse_exa_text_builds_results_with_highlights():
+    results = _parse_exa_text(EXA_TEXT, max_results=5)
+
+    assert [item["url"] for item in results] == [
+        "https://example.com/compare",
+        "https://example.com/crewai",
+    ]
+    assert results[0]["title"] == "LangGraph 与 CrewAI 对比"
+    assert results[0]["snippet"] == "LangGraph 更偏向状态图编排。"
+
+
+def test_parse_exa_text_respects_max_results():
+    assert len(_parse_exa_text(EXA_TEXT, max_results=1)) == 1
+
+
+def test_web_search_prefers_exa(monkeypatch):
+    monkeypatch.setattr(
+        ws,
+        "_exa_search",
+        lambda q, n: (
+            [{"title": "Exa", "url": "https://exa.com", "snippet": ""}],
+            None,
+        ),
+    )
+    monkeypatch.setattr(
+        ws,
+        "_bing_search",
+        lambda q, n: pytest.fail("Bing must not run when Exa succeeds"),
+    )
+
+    results, error = web_search("query", 5)
+
+    assert error is None
+    assert results[0]["title"] == "Exa"
+
+
+def test_web_search_falls_back_to_bing(monkeypatch):
+    monkeypatch.setattr(
+        ws, "_exa_search", lambda q, n: ([], "Free MCP rate limit reached")
+    )
+    monkeypatch.setattr(
+        ws,
+        "_bing_search",
+        lambda q, n: [{"title": "Bing", "url": "https://bing.com", "snippet": ""}],
+    )
+
+    results, error = web_search("query", 5)
+
+    assert error is None
+    assert results[0]["title"] == "Bing"
 
 
 def _wrap(real_url: str) -> str:
@@ -210,9 +316,12 @@ def test_bing_search_returns_best_attempt_when_every_route_degrades(monkeypatch)
 
 
 def test_web_search_returns_error_when_nothing_is_parsed(monkeypatch):
+    monkeypatch.setattr(
+        ws, "_exa_search", lambda q, n: ([], "Free MCP rate limit reached")
+    )
     monkeypatch.setattr(ws, "_bing_search", lambda q, n: [])
 
     results, error = web_search("PurrCat Agent 框架", 5)
 
     assert results == []
-    assert error
+    assert "Exa" in error

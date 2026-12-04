@@ -58,6 +58,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 - **Console logs**: backend `print` output is now concise English with `[Info]` / `[Debug]` / `[Warn]` / `[Error]` tags, with no emoji or Chinese characters; verbose internal traces are marked `[Debug]`.
 - **Release automation**: publishing a GitHub Release or running the `PurrCat Release` workflow now builds the Windows portable installer on `windows-latest` with `npm run dist:installer` and uploads `PurrCat-Setup-<version>.exe` to the release; package versions are synced from the tag automatically.
+- **Web search provider**: `Search(route="web")` now queries the free Exa MCP endpoint (`mcp.exa.ai/mcp`, `web_search_exa`) first and falls back to the Bing scraper only when Exa is rate-limited, unreachable or returns no valid result; results keep the `title` / `url` / `snippet` contract, with Exa highlights used as snippets. Both paths try a direct connection first, then the detected local proxy.
 - **Installer UX**: setup is now a single centered column with actions grouped in the footer; picking an install folder appends `PurrCat`; the model step takes model name (`deepseek-flash`), API key and base URL (`https://api.deepseek.com`) with a "configure later" path; dependency checks add Git with one-click install; the window shows version 1.2.0.
 - **Local API binding**: the backend listens on `127.0.0.1` by default (set `PURRCAT_API_HOST=0.0.0.0` to let the Docker sandbox reach it), so first launch triggers at most one Windows firewall prompt.
 - **Plugin manager offline / deletes**: removed the built-in 「插件市场」 panel; formal-library deletes now send the correct `{name}` payload, and the `default` graph is no longer treated as builtin.
@@ -201,6 +202,7 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **自动发版**：在 GitHub 发布 Release 或手动运行 `PurrCat Release` workflow 时，会在 `windows-latest` 上执行 `npm run dist:installer` 打包 Windows 便携安装器，并把 `PurrCat-Setup-<version>.exe` 上传到对应 Release；版本号自动从 tag 同步。
 - **安装器体验**：改为居中的单列布局与底部分组按钮；浏览选择安装目录后自动补上 `PurrCat`；模型页改为模型名称（默认 `deepseek-flash`）、API Key、接口地址（默认 `https://api.deepseek.com`）三项输入，并支持稍后配置；依赖检查新增 Git 与一键安装；版本显示 1.2.0。
 - **本地 API 监听**：后端默认只监听 `127.0.0.1`（需要 Docker 沙盒访问时设置 `PURRCAT_API_HOST=0.0.0.0`），首次启动最多只弹一次 Windows 防火墙提示。
+- **网页搜索提供方**：`Search(route="web")` 改为优先请求 Exa 免费 MCP（`mcp.exa.ai/mcp` 的 `web_search_exa`），仅在 Exa 限流、不可达或无有效结果时回退到 Bing 抓取；结果仍保持 `title` / `url` / `snippet` 结构，Exa 的 highlights 作为摘要。两条路径都先直连，失败后经探测到的本地代理重试。
 - **插件管理离线 / 删除**：移除内置「插件市场」面板；正式库删除现在发送正确的 `{name}` 载荷，`default` graph 不再被视为内置。
 - **合并热重载**：Skill 合并后立即重建内存索引与向量；所有类型的合并响应都会说明无需重启后端（AgentLoop 对新会话生效，UI 插件需刷新页面）。
 - **默认 Agent 循环**：系统提示改为注入 `@MEMO5`（最近 5 条短期 memo 加最近 5 条长期事件），而不再只有 5 条短期记录；`on_loop_start` 携带任务启动提示；Memo 检查提示要求及时清理项目记忆；重试时不再注入自动“未满足结束循环条件，已自动打回”消息。
