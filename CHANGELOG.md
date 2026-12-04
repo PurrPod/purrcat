@@ -53,12 +53,14 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **File manager panel**: a builtin file panel with a VS Code-style activity bar switching between a colorful grid "file manager" and a collapsible explorer tree, lazy-loading with chunked rendering, tabbed independent preview/editing (text, code, Markdown and HTML can be saved), and drag-to-chat file references; the explorer starts empty with an "open folder" action, and local file links from chat only open the preview without touching the tree.
 - **Office preview**: `GET /api/filesystem/office-pdf` converts `doc/docx/xls/xlsx/ppt/pptx` with a locally installed LibreOffice or, on Windows, the installed Word/Excel/PowerPoint via COM (never bundled) and serves the PDF to Chromium's viewer; when no engine is found the panel falls back to MarkItDown Markdown.
 - **Composer draft**: the chat input mirrors its unsent text into `localStorage`, so refreshing the page or switching between sessions keeps the draft; it is cleared only after a successful send.
+- **Embedding source probing**: when no source is configured explicitly, the download probes `hf-mirror.com` and `huggingface.co` first and tries the faster one first; unreachable sources stay at the end instead of being dropped.
+- **Sandbox image source probing**: the sandbox pull now reads each registry's manifest and downloads the first bytes of a layer before ranking `ghcr.io` and Docker Hub, so a source that serves manifests but stalls on blobs is treated as unavailable; the NJU GHCR mirror was dropped after it kept serving manifests while timing out on layer blobs; a custom registry from Settings > Deploy stays first without probing.
 
 ### Changed
 
+- **Web search provider**: `Search(route="web")` now queries the free Exa MCP endpoint (`mcp.exa.ai/mcp`, `web_search_exa`) first and falls back to the Bing scraper only when Exa is rate-limited, unreachable or returns no valid result; results keep the `title` / `url` / `snippet` contract, with Exa highlights used as snippets. Both paths try a direct connection first, then the detected local proxy.
 - **Console logs**: backend `print` output is now concise English with `[Info]` / `[Debug]` / `[Warn]` / `[Error]` tags, with no emoji or Chinese characters; verbose internal traces are marked `[Debug]`.
 - **Release automation**: publishing a GitHub Release or running the `PurrCat Release` workflow now builds the Windows portable installer on `windows-latest` with `npm run dist:installer` and uploads `PurrCat-Setup-<version>.exe` to the release; package versions are synced from the tag automatically.
-- **Web search provider**: `Search(route="web")` now queries the free Exa MCP endpoint (`mcp.exa.ai/mcp`, `web_search_exa`) first and falls back to the Bing scraper only when Exa is rate-limited, unreachable or returns no valid result; results keep the `title` / `url` / `snippet` contract, with Exa highlights used as snippets. Both paths try a direct connection first, then the detected local proxy.
 - **Installer UX**: setup is now a single centered column with actions grouped in the footer; picking an install folder appends `PurrCat`; the model step takes model name (`deepseek-flash`), API key and base URL (`https://api.deepseek.com`) with a "configure later" path; dependency checks add Git with one-click install; the window shows version 1.2.0.
 - **Local API binding**: the backend listens on `127.0.0.1` by default (set `PURRCAT_API_HOST=0.0.0.0` to let the Docker sandbox reach it), so first launch triggers at most one Windows firewall prompt.
 - **Plugin manager offline / deletes**: removed the built-in 「插件市场」 panel; formal-library deletes now send the correct `{name}` payload, and the `default` graph is no longer treated as builtin.
@@ -123,10 +125,10 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### Fixed
 
-- **Installed size display**: the uninstall registry entry now reports the real install-folder size instead of a hardcoded 1,500,000 KB, so Windows Settings no longer shows ~1.49 GB for a ~590 MB install.
-- **Uninstaller discoverability**: the installer now always writes `卸载 PurrCat.lnk` next to `PurrCat.exe`, so the uninstaller is visible in the install folder even when the Start menu shortcut is disabled.
 - **Chat links**: link clicks in messages (including GenUI Markdown) are now handled by the host instead of navigating the chat iframe; external URLs and `/api/*` previews open in the built-in browser, `/agent_vm/*` files open in the file preview panel, and `javascript:` / `data:` anchors are blocked.
 - **API port**: the desktop backend now starts scanning at `27182` (falling back to `27183`, `27184`, …) instead of `8000`, avoiding collisions with common local services.
+- **Installed size display**: the uninstall registry entry now reports the real install-folder size instead of a hardcoded 1,500,000 KB, so Windows Settings no longer shows ~1.49 GB for a ~590 MB install.
+- **Uninstaller discoverability**: the installer now always writes `卸载 PurrCat.lnk` next to `PurrCat.exe`, so the uninstaller is visible in the install folder even when the Start menu shortcut is disabled.
 - **Plugin manager deletes**: formal-library delete requests now send `{name}` directly instead of wrapping it in `data`, which made every skill / MCP / sensor / graph uninstall fail validation. The legacy `default` graph is no longer treated as builtin, so it shows a delete action and can be removed; only the seeded `skill_eval` graph stays protected.
 - **GenUI Chinese object keys**: the DSL tokenizer now accepts CJK identifiers, so `{名称: ...}` parses without quotes; quoted keys remain equivalent.
 - **GenUI segmented control wrapping**: `SegmentedControl` labels no longer wrap inside a pill; narrow containers scroll horizontally or wrap the whole control, and `Row` can opt into wrapping.
@@ -197,14 +199,16 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **文件管理面板**：内置文件面板带 VS Code 风格活动栏，可在彩色网格“文件管理”与可折叠目录树之间切换，支持懒加载分块渲染、标签式独立预览/编辑（文本、代码、Markdown、HTML 可保存）以及拖拽到聊天生成文件引用；目录树默认空，提供“打开文件夹”；聊天中的本地文件链接只打开预览，不影响目录树。
 - **Office 预览**：`GET /api/filesystem/office-pdf` 使用本机 LibreOffice，或在 Windows 上通过 COM 调用已安装的 Word/Excel/PowerPoint（并不随包附带）把 `doc/docx/xls/xlsx/ppt/pptx` 转成 PDF 交给 Chromium 查看器；找不到引擎时面板回退到 MarkItDown Markdown。
 - **输入框草稿**：聊天输入会把未发送文本镜像到 `localStorage`，刷新页面或切换会话后草稿仍在；仅在发送成功后清空。
+- **嵌入下载源探测**：未显式配置下载源时，先探测 `hf-mirror.com` 与 `huggingface.co` 并优先使用延迟更低的源；探测失败的源排在末尾继续尝试，而不是直接丢弃。
+- **沙盒镜像源探测**：拉取沙盒镜像前先读取各 registry 的镜像清单并下载一小段 layer，确认清单与层数据都可取后再按延迟排序，只返回清单但层数据超时的源视为不可用；南大 GHCR 镜像因清单正常但层数据持续超时已移除；探测失败的源排在末尾兜底。设置页配置的自定义镜像源保持第一且不探测。
 
 ### 变更
 
+- **网页搜索提供方**：`Search(route="web")` 改为优先请求 Exa 免费 MCP（`mcp.exa.ai/mcp` 的 `web_search_exa`），仅在 Exa 限流、不可达或无有效结果时回退到 Bing 抓取；结果仍保持 `title` / `url` / `snippet` 结构，Exa 的 highlights 作为摘要。两条路径都先直连，失败后经探测到的本地代理重试。
 - **控制台日志**：后端 `print` 输出统一为简洁英文，带 `[Info]` / `[Debug]` / `[Warn]` / `[Error]` 标签，不再包含 emoji 与中文；内部诊断信息统一标记为 `[Debug]`。
 - **自动发版**：在 GitHub 发布 Release 或手动运行 `PurrCat Release` workflow 时，会在 `windows-latest` 上执行 `npm run dist:installer` 打包 Windows 便携安装器，并把 `PurrCat-Setup-<version>.exe` 上传到对应 Release；版本号自动从 tag 同步。
 - **安装器体验**：改为居中的单列布局与底部分组按钮；浏览选择安装目录后自动补上 `PurrCat`；模型页改为模型名称（默认 `deepseek-flash`）、API Key、接口地址（默认 `https://api.deepseek.com`）三项输入，并支持稍后配置；依赖检查新增 Git 与一键安装；版本显示 1.2.0。
 - **本地 API 监听**：后端默认只监听 `127.0.0.1`（需要 Docker 沙盒访问时设置 `PURRCAT_API_HOST=0.0.0.0`），首次启动最多只弹一次 Windows 防火墙提示。
-- **网页搜索提供方**：`Search(route="web")` 改为优先请求 Exa 免费 MCP（`mcp.exa.ai/mcp` 的 `web_search_exa`），仅在 Exa 限流、不可达或无有效结果时回退到 Bing 抓取；结果仍保持 `title` / `url` / `snippet` 结构，Exa 的 highlights 作为摘要。两条路径都先直连，失败后经探测到的本地代理重试。
 - **插件管理离线 / 删除**：移除内置「插件市场」面板；正式库删除现在发送正确的 `{name}` 载荷，`default` graph 不再被视为内置。
 - **合并热重载**：Skill 合并后立即重建内存索引与向量；所有类型的合并响应都会说明无需重启后端（AgentLoop 对新会话生效，UI 插件需刷新页面）。
 - **默认 Agent 循环**：系统提示改为注入 `@MEMO5`（最近 5 条短期 memo 加最近 5 条长期事件），而不再只有 5 条短期记录；`on_loop_start` 携带任务启动提示；Memo 检查提示要求及时清理项目记忆；重试时不再注入自动“未满足结束循环条件，已自动打回”消息。
@@ -266,12 +270,12 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 
 ### 修复
 
+- **聊天链接**：消息内链接（含 GenUI Markdown）统一由宿主接管，不再让聊天 iframe 跳转；外链与 `/api/*` 预览走内置浏览器，`/agent_vm/*` 文件走文件预览，`javascript:` / `data:` 链接直接拦截。
+- **API 端口**：桌面后端默认从 `27182` 开始扫描（回退 `27183`、`27184`…），避开 8000 段的常见本地服务冲突。
 - **安装体积显示**：卸载登记项的 `EstimatedSize` 改为安装目录的真实大小，不再写死 1,500,000 KB，Windows 设置不会再给约 590 MB 的安装显示 1.49 GB。
 - **卸载入口可见性**：安装器现在始终在 `PurrCat.exe` 同目录写入 `卸载 PurrCat.lnk`，即使未勾选开始菜单快捷方式，也能在安装文件夹里直接找到卸载程序。
 - **插件管理删除**：正式库删除请求现在直接发送 `{name}`，不再包在 `data` 里，避免所有 skill / MCP / sensor / graph 卸载校验失败。旧 `default` graph 不再被视为内置，因此会显示删除操作并可移除；只有随包 `skill_eval` graph 保持保护。
 - **GenUI 中文对象键**：DSL 词法器现在接受 CJK 标识符，`{名称: ...}` 无需引号即可解析；带引号的键仍然等价。
-- **聊天链接**：消息内链接（含 GenUI Markdown）统一由宿主接管，不再让聊天 iframe 跳转；外链与 `/api/*` 预览走内置浏览器，`/agent_vm/*` 文件走文件预览，`javascript:` / `data:` 链接直接拦截。
-- **API 端口**：桌面后端默认从 `27182` 开始扫描（回退 `27183`、`27184`…），避开 8000 段的常见本地服务冲突。
 - **GenUI 分段控件换行**：`SegmentedControl` 标签不再在胶囊内换行；窄容器横向滚动或整体换行，`Row` 可选择换行。
 - **GenUI 地图标记提示**：点击标记（圆点或标签）现在会选中它，并在图下详情卡中展示其 `description`，而不再只写回绑定变量；多余的 `N 个地点 · 已连线` 底注已移除。
 - **GenUI 徽章尺寸**：`Badge` 现在按文本自适应宽度（`fit-content`），不再在 `Col` 中拉伸成整行宽条，分类标签更紧凑并与周围文字对齐；`Flashcard` 内的徽章跟随其居中布局。

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import time
 
 MODEL_NAME = "Xenova/multilingual-e5-small"
 # 模型身份标记：目录里存在且内容一致，才认为是可以直接复用的权重
@@ -93,6 +94,53 @@ def resolve_sources(endpoint: str | None, env_value: str | None = None) -> list:
     if endpoint:
         return [endpoint]
     return ([env_value] if env_value else []) + list(DEFAULT_SOURCES)
+
+
+def probe_source(source: str, timeout: float = 3.0) -> float | None:
+    """探测源是否可达，返回响应耗时（秒）；不可达或超时返回 None。"""
+    from curl_cffi import requests
+
+    url = f"{source.rstrip('/')}/{MODEL_NAME}/resolve/main/tokenizer.json"
+    started = time.monotonic()
+    try:
+        resp = requests.get(
+            url,
+            impersonate="chrome",
+            timeout=timeout,
+            stream=True,
+            headers={"Range": "bytes=0-0"},
+        )
+        try:
+            if resp.status_code >= 400:
+                return None
+            return time.monotonic() - started
+        finally:
+            resp.close()
+    except Exception:
+        return None
+
+
+def rank_sources(sources, probe=probe_source) -> list:
+    """按探测耗时排序；探测失败的源保留在末尾，仍参与后续下载尝试。"""
+    reachable = []
+    unreachable = []
+    for source in sources:
+        latency = probe(source)
+        if latency is None:
+            unreachable.append(source)
+        else:
+            reachable.append((latency, source))
+    reachable.sort(key=lambda item: item[0])
+    return [source for _, source in reachable] + unreachable
+
+
+def select_sources(
+    endpoint: str | None, env_value: str | None = None, probe=probe_source
+) -> list:
+    """选择下载源：显式配置的源直接使用，默认源按网络探测结果排序。"""
+    if endpoint or env_value:
+        return resolve_sources(endpoint, env_value)
+    return rank_sources(DEFAULT_SOURCES, probe)
 
 
 def sha256_file(path: str) -> str:

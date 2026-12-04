@@ -1118,7 +1118,7 @@ curl 'http://127.0.0.1:8000/api/config/sandbox-registry'
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| `sandbox_registry` | body | string | 否 | registry 前缀，如 `ghcr.m.daocloud.io`；留空 = 自动依次尝试官方与公共源 |
+| `sandbox_registry` | body | string | 否 | registry 主机前缀，如 `ghcr.m.daocloud.io`；实际拉取 `{前缀}/purrpod/purrcat-sandbox:light`。留空 = 自动依次尝试官方与公共源 |
 
 **响应**
 

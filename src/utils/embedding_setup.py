@@ -32,7 +32,7 @@ from src.utils.embedding_manifest import (
     file_matches,
     is_model_dir_complete,
     model_dir_state,
-    resolve_sources,
+    select_sources,
     sha256_file,
     write_model_tag,
 )
@@ -113,16 +113,17 @@ def _download_model(
 ) -> None:
     """同步下载嵌入模型到目标目录（默认 EMBEDDING_DIR）。
 
-    endpoint=None 时按「自托管镜像 → hf-mirror → huggingface.co」依次尝试；
-    传入 endpoint 则只尝试该源。供配置中心「部署」页（deploy_manager）与
-    安装脚本（ensure_embedding_model）复用。
+    endpoint=None 且未配置自托管镜像时，先探测默认源（hf-mirror、huggingface）
+    的连通性并按延迟排序；显式配置的源保持原顺序直接使用。供配置中心
+    「部署」页（deploy_manager）与安装脚本（ensure_embedding_model）复用。
     """
-    sources = resolve_sources(endpoint, os.environ.get(ENV_MODEL_BASE))
+    sources = select_sources(endpoint, os.environ.get(ENV_MODEL_BASE))
     target_dir = target_dir or EMBEDDING_DIR
 
     os.makedirs(target_dir, exist_ok=True)
     log(f"    Model: {MODEL_NAME}")
     log(f"    Dir: {target_dir}")
+    log(f"    Sources: {' -> '.join(sources)}")
 
     errors = []
     for profile in MODEL_PROFILES:
