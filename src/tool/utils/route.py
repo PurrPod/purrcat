@@ -161,9 +161,9 @@ def dispatch_tool(
     try:
         tool_name_lower = tool_name.lower()
 
-        # vision 直注模式下，告知 Task 工具调用方支持视觉
-        # （action=vision 时直接返回图片本体，不再走视觉顾问模型）
-        if vision_mode and tool_name_lower == "task":
+        # vision 直注模式下，告知 Task / FileSystem 调用方支持视觉
+        # （Task 的 vision 与 FileSystem 的 read 图片直接返回图片本体）
+        if vision_mode and tool_name_lower in ("task", "filesystem"):
             arguments["_vision_mode"] = True
 
         target_func = resolve_tool(tool_name)

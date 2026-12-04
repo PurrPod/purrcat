@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 from src.agent.tool_calls import (
     PARAM_DAMAGED_MESSAGE,
@@ -17,6 +18,18 @@ from src.utils.attachments import (
 )
 from src.utils.config import get_main_model_config, get_model_max_token
 from src.utils.context_budget import format_context_budget
+
+_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+
+def _is_image_read(tool_name: str, arguments: dict) -> bool:
+    """判断本次调用是否是 FileSystem 读取位图（仅这类读取需要请求体积信息）。"""
+    if tool_name != "FileSystem":
+        return False
+    if str(arguments.get("action", "")).lower() != "read":
+        return False
+    path = str(arguments.get("path") or "")
+    return os.path.splitext(path)[1].lower() in _IMAGE_EXTS
 
 
 def vision_request_limit(agent) -> int:
@@ -65,7 +78,9 @@ class ToolBatchExecutor:
             return False
 
         vision = getattr(agent.model, "vision", False)
-        needs_vision_request_meta = target_tool_name == "Task" and vision
+        needs_vision_request_meta = vision and (
+            target_tool_name == "Task" or _is_image_read(target_tool_name, arguments)
+        )
         arguments = with_system_arguments(
             target_tool_name,
             arguments,

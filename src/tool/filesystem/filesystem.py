@@ -1,5 +1,7 @@
 """FileSystem 工具主入口 - 统一调度所有文件操作"""
 
+import mimetypes
+import os
 import traceback
 
 from src.tool.filesystem import _shared
@@ -16,7 +18,7 @@ from src.tool.filesystem.text_ops import (
     search_file,
     glob_file,
 )
-from src.tool.filesystem.utils import require_write
+from src.tool.filesystem.utils import require_read, require_write
 from src.tool.utils.format import error_response, text_response
 from src.tool.utils.token_limit import (
     count_tokens,
@@ -26,6 +28,55 @@ from src.tool.utils.token_limit import (
 
 # read 前置拦截相对工具路由上限预留的 token 缓冲（吸收路由层包装文本的开销）
 READ_TOKEN_BUFFER = 100
+
+# vision 直注仅支持 API 实际接受的位图格式；其它图片交给视觉顾问
+_INLINE_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+DEFAULT_IMAGE_PROMPT = (
+    "请描述这张图片的主要内容；如果是界面截图，指出布局、文字、控件或错乱问题，"
+    "并给出具体位置。"
+)
+
+
+def _is_image_path(path: str) -> bool:
+    mime_type, _ = mimetypes.guess_type(str(path))
+    return bool(mime_type and mime_type.startswith("image/"))
+
+
+def _read_image(path: str, kwargs: dict):
+    """读取图片：调用方支持视觉时直注，否则交给视觉顾问分析。"""
+    from src.tool.task.vision import vision, vision_inline
+
+    resolved = require_read(path)
+    if not os.path.exists(resolved):
+        raise HostPathNotFoundError(resolved)
+
+    ext = os.path.splitext(resolved)[1].lower()
+    inline = bool(kwargs.get("_vision_mode")) and ext in _INLINE_IMAGE_EXTS
+
+    if inline:
+        session_id = kwargs.get("_session_id")
+        used_bytes = int(kwargs.get("_request_bytes") or 0)
+        limit_bytes = int(kwargs.get("_request_limit_bytes") or 0)
+        try:
+            file_bytes = os.path.getsize(resolved)
+        except OSError:
+            file_bytes = 0
+        # 直注会让图片体积膨胀约 1.4 倍；接近请求上限时退回顾问，避免整轮失败
+        if (
+            session_id
+            and limit_bytes > 0
+            and used_bytes + file_bytes * 1.4 > limit_bytes
+        ):
+            inline = False
+
+    if inline:
+        return vision_inline([resolved], session_id=kwargs.get("_session_id"))
+
+    result = vision(paths=[resolved], prompt=DEFAULT_IMAGE_PROMPT)
+    return text_response(
+        result["analysis_result"],
+        f"视觉顾问已分析 {os.path.basename(resolved)}",
+    )
 
 
 def FileSystem(action: str, path: str = None, destination: str = None, **kwargs) -> str:
@@ -56,6 +107,8 @@ def FileSystem(action: str, path: str = None, destination: str = None, **kwargs)
             return error_response(f"{action} 操作必须提供 path 参数", "参数缺失")
 
         if action == "read":
+            if _is_image_path(path):
+                return _read_image(path, kwargs)
             result = read_file(path, kwargs.get("offset", 0), kwargs.get("limit", 2000))
             # 改造：直接把组装好的带行号的字符串作为 content
             read_text = f"文件路径: {result['path']}\n总行数: {result['total_lines']}\n\n{result['content']}"

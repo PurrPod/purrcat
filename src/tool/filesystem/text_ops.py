@@ -15,6 +15,16 @@ from src.tool.filesystem.history import track_edit, save_backup_meta
 from src.utils.config import PURRCAT_DIR, BUFFER_DIR, AGENT_VM_DIR
 
 MAX_LINES_TO_READ = 2000
+# 判断文本时只嗅探文件头，避免为识别格式而读入整文件
+TEXT_SNIFF_BYTES = 8192
+# search 单次正则匹配超时（秒），防止灾难性回溯卡死
+SEARCH_REGEX_TIMEOUT = 0.5
+# 命中行过长时，只保留命中位置前后各 N 个字符
+SEARCH_SNIPPET_CONTEXT = 200
+# MarkItDown 转换上限：超过该大小的二进制/富文本不再尝试全量转换
+MAX_CONVERT_BYTES = 50 * 1024 * 1024
+# 超过该大小的文本不再统计总行数，读到窗口结束即停止
+MAX_COUNT_LINES_BYTES = 10 * 1024 * 1024
 
 LOCK_DIR = os.path.join(PURRCAT_DIR, ".agent_locks")
 os.makedirs(LOCK_DIR, exist_ok=True)
@@ -53,6 +63,9 @@ def _get_cache(target_path: str, current_mtime: float):
 
     file_cache = registry.get(target_path)
     if not file_cache:
+        return None, False
+    # 只缓存 MarkItDown 的转换结果；纯文本走流式窗口读取，不再整文件缓存
+    if not file_cache.get("is_converted", False):
         return None, False
 
     if file_cache.get("mtime") != current_mtime:
@@ -105,8 +118,101 @@ def _set_cache(target_path: str, lines: list, current_mtime: float, is_converted
         pass
 
 
+def _looks_like_text(path: str) -> bool:
+    """按文件头判断是否为 UTF-8 文本（含 NUL 字节视为二进制）。"""
+    with open(path, "rb") as f:
+        sample = f.read(TEXT_SNIFF_BYTES)
+    if b"\x00" in sample:
+        return False
+    try:
+        sample.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _read_text_window(path: str, offset: int, limit: int) -> tuple[list, int, int]:
+    """流式读取行窗口：内存只保留窗口内容，同时统计总行数。"""
+    start = max(0, offset)
+    max_lines = max(0, limit)
+    window = []
+    total_lines = 0
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            if total_lines >= start and len(window) < max_lines:
+                window.append(line)
+            total_lines += 1
+    if start > total_lines:
+        start = total_lines
+    return window, start, total_lines
+
+
+def _read_text_window_partial(
+    path: str, offset: int, limit: int
+) -> tuple[list, int, bool]:
+    """大文件只读到窗口结束：不统计总行数，返回 (窗口, 起始行, 是否还有更多)。"""
+    start = max(0, offset)
+    max_lines = max(0, limit)
+    window = []
+    lines_seen = 0
+    has_more = False
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            if lines_seen < start:
+                lines_seen += 1
+                continue
+            if len(window) < max_lines:
+                window.append(line)
+                lines_seen += 1
+            else:
+                has_more = True
+                break
+    if start > lines_seen:
+        start = lines_seen
+    return window, start, has_more
+
+
+def _build_read_result(
+    target_path: str,
+    window: list,
+    start: int,
+    total_lines: int | None,
+    is_converted: bool,
+    has_more: bool | None = None,
+) -> dict:
+    formatted_lines = [
+        f"{start + idx + 1:6d} | {line}" for idx, line in enumerate(window)
+    ]
+    content = "".join(formatted_lines)
+    if window:
+        msg = f"读取了 {start + 1} to {start + len(window)} 行"
+        if total_lines is None:
+            msg += "（大文件，未统计总行数）"
+    elif total_lines is None:
+        msg = "未读取到内容（大文件，未统计总行数）"
+    else:
+        msg = f"未读取到内容（文件共 {total_lines} 行）"
+    if is_converted:
+        msg = "[已自动转为Markdown] " + msg
+
+    if has_more is None and total_lines is not None:
+        has_more = start + len(window) < total_lines
+
+    return {
+        "path": target_path,
+        "is_converted_to_markdown": is_converted,
+        "total_lines": total_lines,
+        "has_more": bool(has_more),
+        "showing_lines": (
+            f"{start + 1} to {start + len(window)}" if window else f"{start} to {start}"
+        ),
+        "content": content if content else "[文件内容为空]",
+        "message": msg,
+    }
+
+
 def read_file(path_from: str, offset: int = 0, limit: int = MAX_LINES_TO_READ) -> dict:
-    """Read 工具：支持纯文本读取，遇到富文本/二进制自动转换为 Markdown"""
+    """Read 工具：文本流式窗口读取，富文本/二进制自动转换为 Markdown"""
     target_path = require_read(path_from)
 
     if not os.path.exists(target_path):
@@ -121,59 +227,67 @@ def read_file(path_from: str, offset: int = 0, limit: int = MAX_LINES_TO_READ) -
     cached_lines, is_converted = _get_cache(target_path, current_mtime)
 
     if cached_lines is not None:
-        lines = cached_lines
-    else:
-        lines = []
-        is_converted = False
+        total_lines = len(cached_lines)
+        start, end = _shared.select_line_window(cached_lines, offset, limit)
+        return _build_read_result(
+            target_path, cached_lines[start:end], start, total_lines, is_converted
+        )
+
+    file_size = os.path.getsize(target_path)
+
+    if _looks_like_text(target_path):
         try:
-            with open(target_path, "r", encoding="utf-8") as f:
-                lines = f.readlines()
-        except UnicodeDecodeError:
-            try:
-                from markitdown import MarkItDown
-
-                md = MarkItDown()
-                result = md.convert(target_path)
-                if not result.text_content:
-                    raise FileSystemError("文件转换成功，但提取出的文本内容为空。")
-                lines = [line + "\n" for line in result.text_content.split("\n")]
-                is_converted = True
-
-            except ImportError:
-                raise FileSystemError(
-                    "文件似乎是二进制或富文本格式，无法直接读取。\n"
-                    "提示：宿主机未安装 markitdown"
+            if file_size <= MAX_COUNT_LINES_BYTES:
+                window, start, total_lines = _read_text_window(
+                    target_path, offset, limit
                 )
-            except Exception as e:
-                raise FileSystemError(
-                    f"文件不是可读文本: {target_path}\n"
-                    f"既不是有效 UTF-8，MarkItDown 也无法解析: {str(e)}\n"
-                    "请先用 list/glob 确认文件类型，或只读取文本文件。"
-                ) from None
+                has_more = None
+            else:
+                window, start, has_more = _read_text_window_partial(
+                    target_path, offset, limit
+                )
+                total_lines = None
+        except UnicodeDecodeError:
+            raise FileSystemError(
+                f"文件头部像文本，但包含无法按 UTF-8 解码的内容: {target_path}"
+            ) from None
+        return _build_read_result(
+            target_path, window, start, total_lines, False, has_more
+        )
 
-        _set_cache(target_path, lines, current_mtime, is_converted)
+    if file_size > MAX_CONVERT_BYTES:
+        raise FileSystemError(
+            f"文件不是纯文本，且大小 {file_size / 1024 / 1024:.1f}MB 超过转换上限 "
+            f"{MAX_CONVERT_BYTES / 1024 / 1024:.0f}MB，无法自动转换为 Markdown: {target_path}"
+        )
 
+    try:
+        from markitdown import MarkItDown
+
+        md = MarkItDown()
+        result = md.convert(target_path)
+        if not result.text_content:
+            raise FileSystemError("文件转换成功，但提取出的文本内容为空。")
+        lines = [line + "\n" for line in result.text_content.split("\n")]
+
+    except ImportError:
+        raise FileSystemError(
+            "文件似乎是二进制或富文本格式，无法直接读取。\n"
+            "提示：宿主机未安装 markitdown"
+        )
+    except FileSystemError:
+        raise
+    except Exception as e:
+        raise FileSystemError(
+            f"文件不是可读文本: {target_path}\n"
+            f"既不是有效 UTF-8，MarkItDown 也无法解析: {str(e)}\n"
+            "请先用 list/glob 确认文件类型，或只读取文本文件。"
+        ) from None
+
+    _set_cache(target_path, lines, current_mtime, True)
     total_lines = len(lines)
     start, end = _shared.select_line_window(lines, offset, limit)
-
-    formatted_lines = []
-    for i in range(start, end):
-        formatted_lines.append(f"{i + 1:6d} | {lines[i]}")
-
-    content = "".join(formatted_lines)
-
-    msg = f"读取了 {start + 1} to {end} 行"
-    if is_converted:
-        msg = "[已自动转为Markdown] " + msg
-
-    return {
-        "path": target_path,
-        "is_converted_to_markdown": is_converted,
-        "total_lines": total_lines,
-        "showing_lines": f"{start + 1} to {end}",
-        "content": content if content else "[文件内容为空]",
-        "message": msg,
-    }
+    return _build_read_result(target_path, lines[start:end], start, total_lines, True)
 
 
 def edit_file(

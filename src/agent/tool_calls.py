@@ -136,6 +136,11 @@ def with_system_arguments(
         prepared["_session_id"] = session_id
         prepared["_request_bytes"] = request_bytes
         prepared["_request_limit_bytes"] = request_limit_bytes
+    if tool_name == "FileSystem" and vision:
+        # read 图片需要与 Task vision 相同的会话附件与请求体积信息
+        prepared["_session_id"] = session_id
+        prepared["_request_bytes"] = request_bytes
+        prepared["_request_limit_bytes"] = request_limit_bytes
     if tool_name in ("BrainStorm", "CallMCP"):
         prepared["_tool_call_id"] = tool_call_id
     return prepared

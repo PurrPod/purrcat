@@ -824,6 +824,9 @@
     var s = String(p || '').replace(/\\/g, '/');
     return s.split('/').filter(Boolean).pop() || s;
   }
+  function isImagePath(p) {
+    return /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(String(p || ''));
+  }
   function countLines(s) { return s ? String(s).split('\n').length : 0; }
   function firstLine(s) { return String(s || '').split('\n')[0].trim(); }
   function normName(n) { return String(n || '').replace(/[^a-z]/gi, '').toLowerCase(); }
@@ -948,7 +951,10 @@
       var n = normName(st.name);
       if (n === 'filesystem') {
         var act = String(st.args.action || '').toLowerCase();
-        if (act === 'read') c.read++;
+        if (act === 'read') {
+          if (isImagePath(st.args.path)) c.images++;
+          else c.read++;
+        }
         else if (act === 'edit') c.edited++;
         else if (act === 'write') c.created++;
         else if (act === 'search') c.searched++;

@@ -117,6 +117,21 @@ def select_line_window(lines: list[str], offset: int, limit: int) -> tuple[int, 
     return start, end
 
 
+def _match_line_numbers(content: str, old_string: str, limit: int = 5) -> list:
+    """返回 old_string 命中的行号（去重，最多 limit 个）。"""
+    lines = []
+    start = 0
+    while len(lines) < limit:
+        index = content.find(old_string, start)
+        if index < 0:
+            break
+        line_no = content.count("\n", 0, index) + 1
+        if line_no not in lines:
+            lines.append(line_no)
+        start = index + len(old_string)
+    return lines
+
+
 def replace_occurrences(
     content: str, old_string: str, new_string: str, replace_all: bool
 ) -> tuple[str, int]:
@@ -124,12 +139,15 @@ def replace_occurrences(
     occurrences = content.count(old_string)
     if occurrences == 0:
         raise FileSystemError(
-            "Edit 失败: old_string 在文件中未找到。文件已被其他 Agent 抢占修改！\n"
-            "解决：请重新 read 文件获取最新内容后再进行 edit。"
+            "Edit 失败: old_string 在文件中未找到。\n"
+            "解决：请重新 read 文件确认当前内容，并检查缩进与空白是否一致。"
         )
     if occurrences > 1 and not replace_all:
+        line_numbers = _match_line_numbers(content, old_string)
+        where = "、".join(f"第 {n} 行" for n in line_numbers)
         raise FileSystemError(
-            f"Edit 失败: old_string 出现了 {occurrences} 次，无法精确定位。"
+            f"Edit 失败: old_string 出现在 {where}，共 {occurrences} 次，无法精确定位。"
+            "请补充上下文后重试。"
         )
 
     if replace_all:
