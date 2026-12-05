@@ -1459,7 +1459,6 @@
   // KernelUpgrade：按 type 换图标与文案，展开看沙盒目标与执行结果
   var KERNEL_TYPES = {
     skill: { icon: ICON_SPARK, label: '技能' },
-    mcp: { icon: ICON_PLUG, label: 'MCP' },
     sensor: { icon: ICON_SENSOR, label: '传感器' },
     graph: { icon: ICON_GRAPH, label: '任务图' },
     agentloop: { icon: ICON_LOOP, label: 'AgentLoop' },
