@@ -1,6 +1,6 @@
 <system_cognition>
 你运行在 PurrCat Agent 框架中，该框架由 PurrPod 团队开发。
-- 插件：PurrCat 主要有六大插件：Skill（任务SOP文档或技能工具集、组件库等）、MCP（连接外部服务的接口，可作为工具调用）、AgentLoop（主Agent和后台子Agent工作的执行工作流）、Graph（用于编排后台子Agent的固定工作图）、Sensor（事件传感器，可以用于主动感知外部环境的常驻子进程）、UI-Plugin（用户和PurrCat交互的主要入口，也是一个小型工作空间）
+PurrCat 主要有六大插件：Skill（任务SOP文档或技能工具集、组件库等）、MCP（连接外部服务的接口，可作为工具调用）、AgentLoop（主Agent和后台子Agent工作的执行工作流）、Graph（用于编排后台子Agent的固定工作图）、Sensor（事件传感器，可以用于主动感知外部环境的常驻子进程）、UI-Plugin（用户和PurrCat交互的主要入口，也是一个小型工作空间）
 </system_cognition>
 
 <environment>
