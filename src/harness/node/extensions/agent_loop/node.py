@@ -20,8 +20,11 @@ def taskspace_paths(task_name: str, task_id: str, node_id: str) -> tuple[str, st
 
     目录名由任务名与 task_id 共同构成：任务名仅用于可读，task_id 保证同名任务
     互不覆盖；同一任务（含续跑）的 task_id 不变，目录仍然稳定复用。
+    任务名是显示名，可能含 Windows 非法路径字符，拼目录前先清洗。
     """
-    segment = f"{task_name}_{task_id}"
+    from src.harness.process import safe_task_dir_name
+
+    segment = f"{safe_task_dir_name(task_name)}_{task_id}"
     host_dir = os.path.join(AGENT_VM_DIR, "_taskspace", segment, node_id)
     sandbox_dir = f"{SANDBOX_TASKSPACE_ROOT}/{segment}/{node_id}"
     return host_dir, sandbox_dir

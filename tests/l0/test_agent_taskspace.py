@@ -37,3 +37,12 @@ def test_nodes_of_the_same_task_get_separate_dirs():
     host_b, _ = taskspace_paths("报告", "task_a", "nd_other")
 
     assert host_a != host_b
+
+
+def test_taskspace_paths_sanitize_windows_reserved_chars():
+    host, sandbox = taskspace_paths("study-studio:j_1", "task_a", "nd_agent")
+
+    segment = os.path.basename(os.path.dirname(host))
+    assert segment == "study-studio_j_1_task_a"
+    assert "/" not in segment and ":" not in segment
+    assert sandbox == f"{SANDBOX_TASKSPACE_ROOT}/study-studio_j_1_task_a/nd_agent"
