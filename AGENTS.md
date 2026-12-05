@@ -81,7 +81,7 @@ uv run pytest -m l3             # 静态红线
 9. 关闭/刷新 iframe 前发 `host.unmount`，避免原生标签泄漏。
 10. 面板与聊天列宽度计算必须夹紧并做 NaN 守卫；聊天列最小 360px。
 11. 改 API 同步文档；提交信息英文、单行。
-12. 合并 MCP 前先停服务、删目录、再拷贝（Windows `WinError 183`）；Sensor 报告必须列未覆盖项且晚于代码改动。
+12. 更新或重装 MCP 前先停服务、删目录、再拷贝（Windows `WinError 183`）；Sensor 报告必须列未覆盖项且晚于代码改动。
 13. 用户数据不得提交。
 14. 宿主 TS 保持 strict：禁止 `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error`；纯类型整理不得夹带运行时改动。
 15. 注释保持简洁：只解释非显而易见的意图或约束，不复述代码、不写改动历史。

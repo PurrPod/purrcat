@@ -33,7 +33,7 @@ Skill 工厂原有测试分为「Trigger 激发（免审）」与「后台盲测
 
 - 不改变 `agent_loop` 节点本身：轨迹由运行器在任务结束后导出，
   不给通用节点新增导出字段，图内也不使用 `command_run`。
-- 不改变其他工厂（mcp / sensor / agentloop / graph）的测试与报告流程。
+- 不改变其他工厂（sensor / agentloop / graph）的测试与报告流程。
 - 不改变技能 `SKILL.md` 的编写规范，只把已有规范变成 l0 硬校验。
 
 ## 验收标准

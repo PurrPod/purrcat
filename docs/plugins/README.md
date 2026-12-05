@@ -62,4 +62,4 @@ AgentLoop（主循环范式）── 决策/调工具 ──▶ Graph（多步�
 
 - **命名一致性**：安装标识（`id` / `name`）必须与文件夹名或文件名（去掉扩展名）严格一致，CI 会校验。
 - **描述字段**：清单里统一只写一句话 `description`，不再使用 `description-zh` / `description-en`；市场展示信息（简介、图标、版本、链接等）在发布页填写，不从包里读取。
-- **热更新**：合并后都无需重启后端——Skill 重建内存索引、MCP 刷新 Schema 与检索树、Sensor 热重启线程池、Graph 落盘即读、AgentLoop 新会话读取新范式；UI 插件写盘后前端 `Ctrl+R` 即可看到。
+- **热更新**：合并后都无需重启后端——Skill 重建内存索引、Sensor 热重启线程池、Graph 落盘即读、AgentLoop 新会话读取新范式；UI 插件写盘后前端 `Ctrl+R` 即可看到。MCP 安装或修改配置后调用重载接口刷新 Schema 与检索树即可生效。

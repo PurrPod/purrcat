@@ -82,8 +82,8 @@ PurrCat cares not only about what the model can do, but also about how task info
 
 PurrCat combines capability generation with evaluation, so the Agent's own extensions can not only run but also be validated.
 
-- **The Agent builds plugins on its own**: The evolution factory provides Trace2Skill, MCP tool building, and sensor building, and supports creating UI plugins through `create_ui_plugin`.
-- **Evaluation after generation**: Skills can generate a companion `SKILL.md` and `evals.json` evaluation set, and pass the built-in evaluator's checks on triggering and execution quality. Sensors and MCP tools have their own validation mechanisms too. Rather than modifying itself unconditionally, this establishes a capability-improvement process that can be inspected, evaluated, and iterated.
+- **The Agent builds plugins on its own**: The evolution factory provides Trace2Skill, skill CLI scripts, and sensor building, and supports creating UI plugins through `create_ui_plugin`.
+- **Evaluation after generation**: Skills can generate a companion `SKILL.md` and `evals.json` evaluation set, and pass the built-in evaluator's checks on triggering and execution quality. Sensors have their own validation mechanism too. Rather than modifying itself unconditionally, this establishes a capability-improvement process that can be inspected, evaluated, and iterated.
 - **Hot reload and iteration archive**: Plugins support hot reload; the evolution factory presents evaluation results as standalone HTML reports and keeps an iteration record. For upgrades that support rollback, you can restore the previous version.
 
 ### 03 · Secure Self-Hosting

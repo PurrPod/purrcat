@@ -21,7 +21,7 @@
 | `src/memory/` | 事件与画像记忆（`memory.db` + Chroma `events` 向量） |
 | `src/sensor/` + `src/server/acp/` | Sensor 生命周期、ACP 协议 |
 | `src/server/api/` | 全部 HTTP/WS 路由与插件运行时 |
-| `src/evolve/` | 进化工厂（skill/mcp/sensor/agentloop/graph/ui_plugin） |
+| `src/evolve/` | 进化工厂（skill/sensor/agentloop/graph/ui-plugin） |
 | `ui/web-minimal/` | 极简 UI：宿主 TS 源码 + 内置插件 |
 | `electron/` | 桌面主进程、preload、端口分配 |
 | `installer/` | 独立安装器（另一个 Electron 应用） |

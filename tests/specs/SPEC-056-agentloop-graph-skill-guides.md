@@ -3,7 +3,7 @@
 ## 背景
 
 `KernelUpgrade(action="create"|"upgrade")` 原先把 agentloop / graph 的完整指南内联写成沙盒根目录的
-`GUIDE.md`（agentloop 约 246 行、graph 约 231 行）。Sensor / MCP / UI 插件已按渐进式 skill 分发
+`GUIDE.md`（agentloop 约 246 行、graph 约 231 行）。Sensor / UI 插件已按渐进式 skill 分发
 （SPEC-054 / SPEC-055）。本 SPEC 把 agentloop 与 graph 也迁到同一模式，validator 仍由工厂拷贝，
 不拆成 scripts。
 

@@ -1,8 +1,8 @@
-# SPEC-013：Evolve 包拆解（六类工厂共用底座）
+# SPEC-013：Evolve 包拆解（五类工厂共用底座）
 
 ## 背景
 
-`src/evolve/` 下 sensor / skill / mcp / graph / agentloop / ui_plugin 各自重复实现同一批基础能力：迭代目录分配、JSON 读写与容错解析、评分统计与裁判结果归一化、`GOAL.md`/`GUIDE.md` 落盘、校验结论汇总、Git 提交。评估器与工厂单体过大，纯逻辑（JSON 提取、评分聚合、目录命名、模板渲染）无法脱离子进程或模型调用单独测试。
+`src/evolve/` 下 sensor / skill / graph / agentloop / ui_plugin 各自重复实现同一批基础能力：迭代目录分配、JSON 读写与容错解析、评分统计与裁判结果归一化、`GOAL.md`/`GUIDE.md` 落盘、校验结论汇总、Git 提交。评估器与工厂单体过大，纯逻辑（JSON 提取、评分聚合、目录命名、模板渲染）无法脱离子进程或模型调用单独测试。
 
 ## 行为
 
@@ -16,7 +16,7 @@
 - [ ] AC-1：JSON 解析与裁判结果归一化对信封、代码围栏、散文片段、双重编码、不可解析文本的行为与重构前一致。
 - [ ] AC-2：评分统计、传感器用例汇总、Skill 并发结果聚合与重构前一致。
 - [ ] AC-3：`iteration-N` 分配、复代规则与 `report.html` 命名一致。
-- [ ] AC-4：六类指南、Skill 评估提示词、Sensor/MCP/UI 脚手架输出哈希不变。
+- [ ] AC-4：五类指南、Skill 评估提示词、Sensor/UI 脚手架输出哈希不变。
 - [ ] AC-5：Graph / AgentLoop 文档与文件夹校验结论不变。
 - [ ] AC-6：原有 `src.evolve` 公开导入面（`__init__`、`__all__`）不变，L0/L1 全绿。
 

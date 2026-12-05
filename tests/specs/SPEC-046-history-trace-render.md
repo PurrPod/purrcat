@@ -24,7 +24,7 @@
   - `Task` 按 action 区分：「查看了 N 张图片」展开后仅按行列出图片文件名；「派发子任务」展开查看指令、参数与结果；
   - `BrainStorm` 显示「更新了计划」，点开查看主计划步骤与子分支；
   - 文件移动/复制/删除/回滚与编辑/创建一致，标题是抽屉，展开后才显示文件蓝链；
-  - `KernelUpgrade` 按 `type`（skill / mcp / sensor / graph / agentloop / ui-plugin）换图标与文案（如「创建技能沙盒」），展开查看目标与结果；
+  - `KernelUpgrade` 按 `type`（skill / sensor / graph / agentloop / ui-plugin）换图标与文案（如「创建技能沙盒」），展开查看目标与结果；
   - `CallMCP` 不暴露工具名，显示为「调用 xxx 工具」，展开查看参数与结果；
   - `Search` / `Fetch` 的 web 路由显示地球图标与「联网搜索 / 读取网页」；`Search(web)` 按结构化结果渲染为可点击的链接卡片（标题、域名、摘要）；`Search(local/skill/mcp)` 按结构化结果渲染为能力胶囊（类型色 + 图标 + 名称）；其余路由展开查看结果正文。
   - `Fetch(skill)` 只展示技能徽章，不展开结果正文；`Fetch(mcp)` 按结构化结果分别渲染服务器胶囊、工具列表（名称 + 描述）或工具 Schema（含参数表），不直接倾倒原始文本。

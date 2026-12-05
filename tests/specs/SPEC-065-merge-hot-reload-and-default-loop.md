@@ -7,8 +7,8 @@
 
 ## 行为
 
-- Skill 合并后调用 `reload_skill_index()` 与后台向量重建，与 MCP/Sensor 一样无需重启。
-- 各类型合并结果明确说明生效方式：Skill/MCP/Sensor 热更新、Graph 落盘即读、AgentLoop 新会话生效、UI 插件 `Ctrl+R`。
+- Skill 合并后调用 `reload_skill_index()` 与后台向量重建，与 Sensor 一样无需重启。
+- 各类型合并结果明确说明生效方式：Skill/Sensor 热更新、Graph 落盘即读、AgentLoop 新会话生效、UI 插件 `Ctrl+R`。
 - 默认范式 `on_build_system_prompt` 使用 `@MEMO5`；`on_loop_start` 注入任务启动提示；Memo 检查的 `failed_prompt` 增加 project 记忆整理建议。
 - 移除短命的 `@MEMOFULL`：`@MEMO` 已同时注入 `short_term` 与事件，覆盖该场景。
 - 移除 `on_loop_end` 未通过时注入的“未满足结束循环条件，已自动打回”消息，静默重试。
@@ -27,7 +27,7 @@
 ## 非目标
 
 - 不改变当前会话已加载的范式；AgentLoop 仍是新会话生效。
-- 不改变 MCP/Sensor/Graph/UI 插件既有的生效机制，只校准文案。
+- 不改变 Sensor/Graph/UI 插件既有的生效机制，只校准文案。
 - 不改变 `@MEMO` 的默认条数与夹紧范围。
 
 ## 测试矩阵

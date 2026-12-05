@@ -41,7 +41,7 @@
 | 工具 | `/api/tools` | 26 | [tools.md](tools.md) |
 | MCP Apps | `/api/mcp/apps` | 3 | [mcp-apps.md](mcp-apps.md) |
 | 文件系统 | `/api/filesystem` | 15 | [filesystem.md](filesystem.md) |
-| 进化工厂 | `/api/evolve` | 12 | [evolve.md](evolve.md) |
+| 进化工厂 | `/api/evolve` | 15 | [evolve.md](evolve.md) |
 | 系统 | `/api/system` | 10 | [system.md](system.md) |
 | 任务 | `/api/tasks` | 12 | [task.md](task.md) |
 | Worker（派发单元） | `/api/workers` | 1 | [workers.md](workers.md) |
