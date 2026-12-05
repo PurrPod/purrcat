@@ -11,13 +11,11 @@ from src.evolve import (
     graph_factory_init,
 )
 from src.evolve.ui_plugin.factory import ensure_ui_plugin_guide
-from .shared import record_trace_meta
 
 
 def upgrade_module(t: str, target: str) -> dict:
     if t == "skill":
         sys_note, workplace_id = skill_improve_init(target, is_upgrade=True)
-        record_trace_meta(workplace_id)
         if not workplace_id:
             return error_response(sys_note, "Skill 升级失败")
         return text_response(

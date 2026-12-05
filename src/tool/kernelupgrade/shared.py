@@ -28,16 +28,3 @@ def parse_workplace_target(
     if len(parts) != 2 or not all(parts):
         return None
     return parts[0], parts[1]
-
-
-def record_trace_meta(workplace_id: str):
-    """trace2skill：记录来源会话的 Token 快照，供后续盲测报告对比"省下多少 token" """
-    if not workplace_id:
-        return
-    try:
-        from src.agent.manager import manager
-        from src.evolve import record_trace_meta as _record
-
-        _record(workplace_id, manager.get_active_session_id())
-    except Exception:
-        pass
