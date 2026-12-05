@@ -1,6 +1,6 @@
 """Skill 串行测试流水线（SPEC-060）。
 
-l0 静态校验 SKILL.md → l1 Trigger 激发测试 → l3 skill-eval 图盲测。
+l0 静态校验 SKILL.md → l1 Trigger 激发测试 → l2 CLI 工具描述检查 → l3 skill-eval 图盲测。
 严格串行，前一段失败立即终止；每个阶段在 iteration-N 下落一个结构化 JSON，
 不再生成 HTML 报告。
 """
@@ -8,7 +8,10 @@ l0 静态校验 SKILL.md → l1 Trigger 激发测试 → l3 skill-eval 图盲测
 import asyncio
 import json
 import os
+import re
 import shutil
+import subprocess
+import sys
 
 from src.harness.enums import TaskSource
 from src.harness.process import Task
@@ -26,7 +29,7 @@ from src.evolve.common.scoring import (
 from src.evolve.skill.l0 import validate_skill_md
 from src.evolve.skill.prompts import build_expected_output_prompt
 
-STAGE_FILES = {"l0": "l0.json", "l1": "l1.json", "l3": "l3.json"}
+STAGE_FILES = {"l0": "l0.json", "l1": "l1.json", "l2": "l2.json", "l3": "l3.json"}
 
 
 def _skill_paths(workplace_id: str, skill_name: str) -> tuple:
@@ -337,6 +340,240 @@ def _l1_payload(
     }
 
 
+def _read_tools_registry(skill_dir: str) -> tuple:
+    """读取 scripts/tools.json，返回 (path, entries, error)。"""
+    path = os.path.join(skill_dir, "scripts", "tools.json")
+    if not os.path.exists(path):
+        return path, None, ""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        return path, None, f"scripts/tools.json 解析失败: {e}"
+    if not isinstance(data, dict):
+        return path, None, "scripts/tools.json 顶层必须是对象"
+    tools = data.get("tools")
+    if not isinstance(tools, list):
+        return path, None, "scripts/tools.json 的 tools 必须是数组"
+    entries = []
+    for item in tools:
+        if isinstance(item, str) and item.strip():
+            entries.append(item.strip())
+            continue
+        script = item.get("script") if isinstance(item, dict) else None
+        if isinstance(script, str) and script.strip():
+            entries.append(script.strip())
+            continue
+        return (
+            path,
+            None,
+            "scripts/tools.json 的 tools 条目必须是文件名或含 script 的对象",
+        )
+    return path, entries, ""
+
+
+def _python_command() -> list | None:
+    """返回可用的 Python 解释器前缀；打包后的后端不能复用 sys.executable。"""
+    if not getattr(sys, "frozen", False):
+        return [sys.executable, "-B"]
+    for candidate in ("python", "python3"):
+        path = shutil.which(candidate)
+        if path:
+            return [path, "-B"]
+    return None
+
+
+def _tool_command(rel_path: str) -> list | None:
+    """按扩展名选择解释器；只支持 .py / .sh。"""
+    ext = os.path.splitext(rel_path)[1].lower()
+    if ext == ".py":
+        python = _python_command()
+        return (python + [rel_path]) if python else None
+    if ext == ".sh":
+        return ["bash", rel_path]
+    return None
+
+
+def _tool_env() -> dict:
+    """描述检查只需要最小环境，避免把宿主密钥暴露给技能脚本。"""
+    env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    for key in list(env):
+        upper = key.upper()
+        if any(
+            marker in upper
+            for marker in ("API_KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL")
+        ):
+            env.pop(key, None)
+    return env
+
+
+def _probe_tool(skill_dir: str, rel_path: str, flag: str) -> tuple:
+    """在技能目录运行脚本的某个描述开关，返回 (stdout, error)。"""
+    command = _tool_command(os.path.join("scripts", rel_path))
+    if not command:
+        return None, "不支持的脚本类型或缺少 Python 解释器（仅支持 .py / .sh）"
+    env = _tool_env()
+    try:
+        proc = subprocess.run(
+            command + [flag],
+            cwd=skill_dir,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            env=env,
+        )
+    except subprocess.TimeoutExpired:
+        return None, f"{flag} 执行超时（10s）"
+    except OSError as e:
+        return None, f"{flag} 执行失败: {e}"
+    stdout = (proc.stdout or "").strip()
+    stderr = (proc.stderr or "").strip()
+    if proc.returncode != 0:
+        detail = (stderr or stdout)[:300]
+        return None, f"{flag} 退出码 {proc.returncode}: {detail}"
+    if not stdout:
+        return None, f"{flag} 没有输出"
+    return stdout, ""
+
+
+def _parse_help(text: str) -> dict:
+    """从 --help 文本中提取 usage、参数说明和一句描述。"""
+    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+    usage_ok = any("usage" in line.lower() for line in lines)
+    option_pattern = re.compile(r"^(-{1,2}[\w-]+|\[[^\]]+\]|<[^>]+>)")
+    params = [line.strip() for line in lines if option_pattern.match(line.strip())][:50]
+    description = ""
+    for line in lines:
+        stripped = line.strip()
+        if stripped.lower().startswith("usage"):
+            continue
+        if option_pattern.match(stripped):
+            continue
+        description = stripped
+        break
+    return {"usage_ok": usage_ok, "params": params, "description": description}
+
+
+def _check_tool(skill_dir: str, rel_path: str) -> dict:
+    """l2 静态检查：只运行 --help，确认脚本能输出用法与参数说明。"""
+    script_path = os.path.join(skill_dir, "scripts", rel_path)
+    item = {
+        "name": os.path.splitext(os.path.basename(rel_path))[0],
+        "script": f"scripts/{rel_path}",
+        "description": "",
+        "help_text": "",
+        "usage_ok": False,
+        "params": [],
+        "describe_mode": "help",
+        "describe_ok": False,
+        "schema_ok": False,
+        "issues": [],
+        "warnings": [],
+    }
+    if os.path.isabs(rel_path) or ".." in rel_path.replace("\\", "/").split("/"):
+        item["issues"].append("脚本路径必须位于 scripts/ 下")
+        return item
+    if not os.path.isfile(script_path):
+        item["issues"].append("脚本文件不存在")
+        return item
+
+    output, error = _probe_tool(skill_dir, rel_path, "--help")
+    if output is None:
+        item["issues"].append(error)
+        return item
+
+    parsed = _parse_help(output)
+    item["help_text"] = output[:4000]
+    item["description"] = parsed["description"] or output.splitlines()[0][:200]
+    item["usage_ok"] = parsed["usage_ok"]
+    item["params"] = parsed["params"]
+    item["describe_ok"] = True
+    item["schema_ok"] = parsed["usage_ok"] and bool(parsed["params"])
+    if not parsed["usage_ok"]:
+        item["warnings"].append("--help 未包含 usage 使用说明")
+    if not parsed["params"]:
+        item["warnings"].append("--help 未包含参数说明")
+    return item
+
+
+def run_l2(
+    workplace_id: str, skill_name: str, iteration_dir: str, iteration_idx: int
+) -> dict:
+    """l2：运行注册脚本的 --help，检查用法与参数说明是否可见。"""
+    _, skill_dir = _skill_paths(workplace_id, skill_name)
+    started_at = _now_iso()
+    scripts_dir = os.path.join(skill_dir, "scripts")
+    registry_path, entries, registry_error = _read_tools_registry(skill_dir)
+    provided = os.path.isdir(scripts_dir)
+
+    registered = set(entries or [])
+    unregistered = []
+    if provided:
+        for name in sorted(os.listdir(scripts_dir)):
+            full_path = os.path.join(scripts_dir, name)
+            if not os.path.isfile(full_path):
+                continue
+            if not name.lower().endswith((".py", ".sh")):
+                continue
+            if name == "__init__.py" or name in registered:
+                continue
+            unregistered.append(f"scripts/{name}")
+
+    tools = []
+    issues = []
+    warnings = []
+    skipped = False
+    reason = ""
+    if registry_error:
+        issues.append(registry_error)
+    elif entries is None:
+        skipped = True
+        reason = (
+            "未提供 scripts/tools.json，脚本按内部辅助处理"
+            if provided
+            else "未提供 CLI 工具（可选）"
+        )
+    elif not entries:
+        skipped = True
+        reason = "scripts/tools.json 没有注册工具"
+    else:
+        for rel_path in entries:
+            item = _check_tool(skill_dir, rel_path)
+            tools.append(item)
+            if not item["describe_ok"]:
+                issues.append(f"{item['script']}: " + "；".join(item["issues"]))
+            for warning in item["warnings"]:
+                warnings.append(f"{item['script']}: {warning}")
+
+    payload = {
+        "stage": "l2",
+        "skill_name": skill_name,
+        "iteration": iteration_idx,
+        "started_at": started_at,
+        "finished_at": _now_iso(),
+        "passed": not issues,
+        "skipped": skipped,
+        "reason": reason,
+        "provided": provided,
+        "registry": "scripts/tools.json" if os.path.exists(registry_path) else "",
+        "summary": {
+            "total": len(tools),
+            "passed": sum(1 for item in tools if item["describe_ok"]),
+            "failed": sum(1 for item in tools if not item["describe_ok"]),
+        },
+        "tools": tools,
+        "unregistered": unregistered,
+        "issues": issues,
+        "warnings": warnings,
+    }
+    _write_stage(iteration_dir, "l2", payload)
+    return payload
+
+
 async def _run_single_eval_case(
     case, skill_dir, iteration_dir, workplace_id, skill_name, iteration_idx
 ) -> dict:
@@ -625,7 +862,7 @@ def _l3_payload(
 async def run_skill_pipeline_async(
     workplace_id: str, skill_name: str, run_l3_stage: bool = True
 ) -> dict:
-    """串行执行 l0 → l1 → l3；任一前序阶段失败立即返回。"""
+    """串行执行 l0 → l1 → l2 → l3；任一前序阶段失败立即返回。"""
     _, skill_dir = _skill_paths(workplace_id, skill_name)
     if not os.path.isdir(skill_dir):
         return {
@@ -645,6 +882,7 @@ async def run_skill_pipeline_async(
         "error": "",
         "l0": None,
         "l1": None,
+        "l2": None,
         "l3": None,
     }
 
@@ -658,6 +896,12 @@ async def run_skill_pipeline_async(
     result["l1"] = l1_result
     if not l1_result["passed"]:
         result.update({"ok": False, "stopped_at": "l1"})
+        return result
+
+    l2_result = run_l2(workplace_id, skill_name, iteration_dir, iteration_idx)
+    result["l2"] = l2_result
+    if not l2_result["passed"]:
+        result.update({"ok": False, "stopped_at": "l2"})
         return result
 
     if run_l3_stage:

@@ -1,4 +1,4 @@
-"""Skill 串行测试流水线（SPEC-060）：l0 格式校验 → l1 Trigger → l3 skill-eval。
+"""Skill 串行测试流水线（SPEC-060）：l0 格式校验 → l1 Trigger → l2 CLI → l3 skill-eval。
 
 锁定 stage JSON 命名、串行短路、迭代目录位置与合并行为。
 """
@@ -55,6 +55,22 @@ def _monkeypatch_env(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "AGENT_VM_DIR", str(tmp_path))
     monkeypatch.setattr(runner, "_has_skill_eval_graph", lambda: True)
     monkeypatch.setattr(runner, "_docker_ready", lambda: (True, ""))
+
+
+def _write_registry(skill_dir, entries):
+    scripts = skill_dir / "scripts"
+    scripts.mkdir(parents=True, exist_ok=True)
+    (scripts / "tools.json").write_text(
+        json.dumps({"schema_version": 1, "tools": entries}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+def _write_tool(skill_dir, name, body):
+    scripts = skill_dir / "scripts"
+    scripts.mkdir(parents=True, exist_ok=True)
+    (scripts / name).write_text(body, encoding="utf-8")
+    _write_registry(skill_dir, [name])
 
 
 def test_l0_accepts_valid_skill_md():
@@ -195,6 +211,196 @@ def test_l1_negative_trigger_is_warning_and_continues_to_l3(tmp_path, monkeypatc
     assert l1["summary"]["warnings"] == 1
     by_query = {c["query"]: c for c in l1["cases"]}
     assert by_query["q-negative"]["status"] == "warn"
+
+
+def test_l2_skips_and_continues_when_no_scripts(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q-hit", "should_trigger": True}],
+        cases=[{"id": "basic"}],
+    )
+    responses = {
+        "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+
+    async def fake_l3(*args, **kwargs):
+        return {"stage": "l3", "status": "skipped"}
+
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] is None
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l2 = json.loads((iteration_dir / "l2.json").read_text(encoding="utf-8"))
+    assert l2["passed"] is True
+    assert l2["skipped"] is True
+    assert l2["provided"] is False
+    assert l2["tools"] == []
+
+
+def test_l2_passes_registered_help_tool(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q-hit", "should_trigger": True}],
+        cases=[{"id": "basic"}],
+    )
+    _write_tool(
+        skill_dir,
+        "render.py",
+        """import sys
+if "--help" in sys.argv:
+    print("usage: render.py --input <path> --output <path>")
+    print("")
+    print("options:")
+    print("  --input   输入路径")
+    print("  --output  输出路径")
+    raise SystemExit(0)
+raise SystemExit(2)
+""",
+    )
+    responses = {
+        "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+
+    async def fake_l3(*args, **kwargs):
+        return {"stage": "l3", "status": "skipped"}
+
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] is None
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l2 = json.loads((iteration_dir / "l2.json").read_text(encoding="utf-8"))
+    assert l2["passed"] is True
+    assert l2["summary"] == {"total": 1, "passed": 1, "failed": 0}
+    tool = l2["tools"][0]
+    assert tool["name"] == "render"
+    assert tool["describe_mode"] == "help"
+    assert tool["schema_ok"] is True
+    assert any("--input" in param for param in tool["params"])
+
+
+def test_l2_help_without_params_is_warning_not_failure(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q-hit", "should_trigger": True}],
+        cases=[{"id": "basic"}],
+    )
+    _write_tool(
+        skill_dir,
+        "minimal.py",
+        """import sys
+if "--help" in sys.argv:
+    print("usage: minimal.py")
+    raise SystemExit(0)
+raise SystemExit(2)
+""",
+    )
+    responses = {
+        "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+
+    async def fake_l3(*args, **kwargs):
+        return {"stage": "l3", "status": "skipped"}
+
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] is None
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l2 = json.loads((iteration_dir / "l2.json").read_text(encoding="utf-8"))
+    assert l2["passed"] is True
+    tool = l2["tools"][0]
+    assert tool["describe_ok"] is True
+    assert tool["schema_ok"] is False
+    assert any("参数" in warning for warning in tool["warnings"])
+
+
+def test_l2_help_failure_stops_before_l3(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q-hit", "should_trigger": True}],
+        cases=[{"id": "basic"}],
+    )
+    _write_tool(
+        skill_dir,
+        "broken.py",
+        """import sys
+raise SystemExit(2)
+""",
+    )
+    responses = {
+        "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+    called = {}
+
+    async def fake_l3(*args, **kwargs):
+        called["ran"] = True
+        return {"stage": "l3", "status": "skipped"}
+
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] == "l2"
+    assert called == {}
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l2 = json.loads((iteration_dir / "l2.json").read_text(encoding="utf-8"))
+    assert l2["passed"] is False
+    assert "--help" in l2["issues"][0]
+    assert not (iteration_dir / "l3.json").exists()
+
+
+def test_l2_failure_stops_before_l3(tmp_path, monkeypatch):
+    _, skill_dir = _prepare(
+        tmp_path,
+        triggers=[{"query": "q-hit", "should_trigger": True}],
+        cases=[{"id": "basic"}],
+    )
+    _write_registry(skill_dir, ["missing.py"])
+    responses = {
+        "q-hit": {"is_triggered": True, "rank": 1, "score": 0.9, "competitors": []}
+    }
+    monkeypatch.setitem(
+        sys.modules, "src.tool.search.skill_search", _fake_searcher_module(responses)
+    )
+    _monkeypatch_env(monkeypatch, tmp_path)
+    called = {}
+
+    async def fake_l3(*args, **kwargs):
+        called["ran"] = True
+        return {"stage": "l3", "status": "skipped"}
+
+    monkeypatch.setattr(runner, "_run_l3", fake_l3)
+
+    result = runner.run_skill_pipeline("wid", "demo")
+
+    assert result["stopped_at"] == "l2"
+    assert called == {}
+    iteration_dir = skill_dir / "evals" / "iterations" / "iteration-1"
+    l2 = json.loads((iteration_dir / "l2.json").read_text(encoding="utf-8"))
+    assert l2["passed"] is False
+    assert "脚本文件不存在" in l2["issues"][0]
+    assert not (iteration_dir / "l3.json").exists()
 
 
 def test_l0_failure_stops_before_l1(tmp_path, monkeypatch):

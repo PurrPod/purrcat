@@ -1,5 +1,5 @@
 /* ============================================================================
- * 「技能」标签：左侧测试记录 + 右侧 l0/l1/l3 报告
+ * 「技能」标签：左侧测试记录 + 右侧 l0/l1/l2/l3 报告
  * 报告由后端产出的 stage JSON 在前端拼装为瑞士风 HTML（iframe 隔离样式）。
  * ========================================================================== */
 (function () {
@@ -9,6 +9,7 @@
   var STAGES = [
     { id: 'l0', label: 'l0' },
     { id: 'l1', label: 'l1' },
+    { id: 'l2', label: 'l2' },
     { id: 'l3', label: 'l3' }
   ];
 
@@ -127,8 +128,10 @@
   }
 
   function iterationStatus(stages) {
-    if (!stages || (!stages.l0 && !stages.l1 && !stages.l3)) return 'pending';
-    if ((stages.l0 && stages.l0.passed === false) || (stages.l1 && stages.l1.passed === false)) return 'fail';
+    if (!stages || (!stages.l0 && !stages.l1 && !stages.l2 && !stages.l3)) return 'pending';
+    if ((stages.l0 && stages.l0.passed === false) ||
+        (stages.l1 && stages.l1.passed === false) ||
+        (stages.l2 && stages.l2.passed === false)) return 'fail';
     if (stages.l3 && stages.l3.status === 'error') return 'fail';
     return 'pass';
   }
@@ -266,7 +269,7 @@
     var ok = await EV.confirm({
       title: '运行测试',
       message: '将对「' + state.activeWp.name + '」新开一代测试：\n\n' +
-        'l0 SKILL.md 格式校验 → l1 Trigger 激发 → l3 Skill Eval 盲测。\n' +
+        'l0 SKILL.md 格式校验 → l1 Trigger 激发 → l2 CLI 工具检查 → l3 Skill Eval 盲测。\n' +
         '任一前序阶段失败会立即停止。',
       okLabel: '开始测试'
     });
@@ -278,7 +281,7 @@
     EV.api.post('/api/evolve/test/run', {
       type: 'skill', workplace_id: state.activeWp.workplace_id, name: state.activeWp.name
     }).then(function () {
-      EV.toast('测试流水线已启动（l0 → l1 → l3）');
+      EV.toast('测试流水线已启动（l0 → l1 → l2 → l3）');
       pollNewIteration(before);
     }).catch(function (e) {
       state.running = false;
@@ -315,7 +318,8 @@
             var stages = data.stages || {};
             state.traceMeta = data.trace || state.traceMeta;
             var terminal = (stages.l0 && stages.l0.passed === false) ||
-              (stages.l1 && stages.l1.passed === false) || !!stages.l3;
+              (stages.l1 && stages.l1.passed === false) ||
+              (stages.l2 && stages.l2.passed === false) || !!stages.l3;
             if (!terminal && tries < 60) { return; }
             stopPoll();
             state.running = false;
@@ -491,12 +495,15 @@
       right.appendChild(bar);
 
       var l3Tasks = state.l3Tasks[state.activeIteration] || [];
-      // l1 已通过但 l3 尚未落盘时视为「盲测进行中」；前序失败则不再显示运行态。
+      // l1/l2 已通过但 l3 尚未落盘时视为「盲测进行中」；前序失败则不再显示运行态。
       var l3Pending = !stages.l3 &&
         !(stages.l0 && stages.l0.passed === false) &&
-        !(stages.l1 && stages.l1.passed === false);
+        !(stages.l1 && stages.l1.passed === false) &&
+        !(stages.l2 && stages.l2.passed === false);
+      var prerequisitePassed = stages.l1 && stages.l1.passed &&
+        (!stages.l2 || stages.l2.passed);
       if (state.stageTab === 'l3' && l3Pending &&
-          (state.running || l3Tasks.length || (stages.l1 && stages.l1.passed))) {
+          (state.running || l3Tasks.length || prerequisitePassed)) {
         var runWrap = EV.el('div', 'report-wrap');
         right.appendChild(runWrap);
         renderL3Running(runWrap, state.activeIteration, l3Tasks);
@@ -715,6 +722,7 @@
     }
     if (stageId === 'l0') return buildL0(data);
     if (stageId === 'l1') return buildL1(data);
+    if (stageId === 'l2') return buildL2(data);
     return buildL3(data);
   }
 
@@ -784,6 +792,52 @@
     });
   }
 
+  function buildL2(d) {
+    var tools = Array.isArray(d.tools) ? d.tools : [];
+    var s = d.summary || {};
+    var blocks = [];
+    if (d.skipped) {
+      blocks.push(rNote('l2 已跳过：' + (d.reason || '未提供 CLI 工具（可选）。')));
+    } else {
+      blocks.push(rStats([
+        { label: '注册工具', value: String(s.total || tools.length), icon_name: 'layers' },
+        { label: '描述检查通过', value: (s.passed || 0) + '/' + (s.total || tools.length), icon_name: 'check', tone: d.passed ? 'ok' : 'warn' },
+        { label: '失败', value: String(s.failed || 0), icon_name: 'alert', tone: s.failed ? 'warn' : '' }
+      ]));
+    }
+    if (tools.length) {
+      blocks.push(rTable(['工具名称', '帮助摘要', '参数', '状态', '问题'], tools.map(function (t) {
+        var params = Array.isArray(t.params) ? t.params : [];
+        var paramText = params.length ? params.map(function (p) {
+          return String(p);
+        }).join('；') : '无';
+        var status = !t.describe_ok ? ['不可用', 'err']
+          : t.schema_ok ? ['帮助完整', 'ok'] : ['帮助不完整', ''];
+        return [
+          '<span class="mono">' + rEsc(t.name || t.script || '') + '</span>',
+          rEsc(t.description || '未填写描述'),
+          rEsc(paramText),
+          rBadge(status[0], status[1]),
+          rEsc([].concat(t.issues || [], t.warnings || []).join('；'))
+        ];
+      })));
+    } else if (!d.skipped) {
+      blocks.push(rNote('注册表为空，没有可检查的 CLI 工具。'));
+    }
+    var unregistered = Array.isArray(d.unregistered) ? d.unregistered : [];
+    if (unregistered.length) blocks.push(rNote('未注册脚本（内部辅助，不进入工具面板）：' + unregistered.join('、')));
+    var issues = Array.isArray(d.issues) ? d.issues : [];
+    if (issues.length) blocks.push(rNote('问题：' + issues.join('；')));
+    var warnings = Array.isArray(d.warnings) ? d.warnings : [];
+    if (warnings.length) blocks.push(rNote('提示：' + warnings.join('；')));
+    return reportPage({
+      title: (state.activeWp ? state.activeWp.name : '技能') + ' · l2 CLI 工具描述检查',
+      subtitle: d.skipped ? '未提供 CLI 工具，跳过。' : '只检查注册脚本能否自描述，不执行真实工具。',
+      meta: reportMeta(d, 'l2'),
+      blocks: blocks
+    });
+  }
+
   function buildL3(d) {
     var blocks = [];
     if (d.status === 'skipped') blocks.push(rNote('l3 已跳过：' + (d.reason || '')));
@@ -848,6 +902,44 @@
         inner.push('<h3>技能内容评审</h3>');
         inner.push(rTable(['维度', '评分', '评论'], dimRows));
       }
+      var scripts = (c.skill_review && c.skill_review.scripts) || {};
+      var scriptTools = Array.isArray(scripts.tools) ? scripts.tools : [];
+      var scriptIssues = Array.isArray(scripts.issues) ? scripts.issues : [];
+      if (scripts.provided || scriptTools.length || scriptIssues.length) {
+        inner.push('<h3>脚本可用性与描述</h3>');
+        if (scriptTools.length) {
+          inner.push(rTable(['工具名称', '--help', '描述一致', '问题'], scriptTools.map(function (t) {
+            return [
+              '<span class="mono">' + rEsc(t.name || t.script || '') + '</span>',
+              rBadge(t.help_ok ? '可用' : '不可用', t.help_ok ? 'ok' : 'err'),
+              rBadge(t.description_matches ? '一致' : '不一致', t.description_matches ? 'ok' : 'err'),
+              rEsc(Array.isArray(t.issues) ? t.issues.join('；') : '')
+            ];
+          })));
+        } else {
+          inner.push(rNote('该技能未注册 CLI 工具。'));
+        }
+        if (scriptIssues.length) inner.push(rNote('脚本问题：' + scriptIssues.join('；')));
+      }
+      var toolUse = (c.judge && c.judge.tool_usability) || {};
+      var usedTools = Array.isArray(toolUse.tools) ? toolUse.tools : [];
+      var toolIssues = Array.isArray(toolUse.issues) ? toolUse.issues : [];
+      if (toolUse.checked || usedTools.length || toolIssues.length) {
+        inner.push('<h3>工具实际使用</h3>');
+        if (usedTools.length) {
+          inner.push(rTable(['工具名称', '是否使用', '是否可用', '问题'], usedTools.map(function (t) {
+            return [
+              '<span class="mono">' + rEsc(t.name || '') + '</span>',
+              rBadge(t.used ? '已使用' : '未使用', t.used ? 'ok' : ''),
+              rBadge(t.worked ? '可用' : '异常', t.worked ? 'ok' : 'err'),
+              rEsc(Array.isArray(t.issues) && t.issues.length ? t.issues.join('；') : '')
+            ];
+          })));
+        } else {
+          inner.push(rNote('本用例未涉及 CLI 工具调用。'));
+        }
+        if (toolIssues.length) inner.push(rNote('工具问题：' + toolIssues.join('；')));
+      }
       return rCase({
         title: '用例 ' + (c.case_id || (idx + 1)),
         status: c.pass ? 'pass' : 'fail',
@@ -870,7 +962,7 @@
   }
 
   /* ---------------- 弹窗 ---------------- */
-  // 报告渲染工具同时供 MCP 等其它标签复用，避免重复维护一份瑞士风 CSS
+  // 报告渲染工具同时供其它标签复用，避免重复维护一份瑞士风 CSS
   EV.report = {
     page: reportPage,
     stats: rStats,

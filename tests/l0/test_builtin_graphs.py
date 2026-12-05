@@ -182,3 +182,28 @@ def test_skill_eval_injects_worker_and_judge_personas():
         "string_tpl_agentloop_eval",
     }
     assert all("on_build_system_prompt" in value for value in loops.values())
+
+
+def test_skill_eval_checks_script_help_and_actual_usage():
+    """SPEC-068：内容审查员用 --help 查可用性与描述，QA 裁判查实际使用。"""
+    doc = _load_template(SKILL_EVAL_GRAPH_NAME)
+    review_prompt = next(
+        node["config"]["value"]
+        for node in doc["nodes"]
+        if node["id"] == "string_tpl_nd_tpl_review"
+    )
+    judge_prompt = next(
+        node["config"]["value"]
+        for node in doc["nodes"]
+        if node["id"] == "string_tpl_nd_tpl_eval"
+    )
+
+    # 内容审查员运行 --help，检查脚本可用性与 SKILL.md 描述是否一致。
+    assert "scripts/tools.json" in review_prompt
+    assert "--help" in review_prompt
+    assert "description_matches" in review_prompt
+    assert "不要运行真实任务" in review_prompt
+    # QA 裁判再结合轨迹判断工具是否真正被使用。
+    assert "scripts/tools.json" in judge_prompt
+    assert "tool_usability" in judge_prompt
+    assert "未被使用" in judge_prompt

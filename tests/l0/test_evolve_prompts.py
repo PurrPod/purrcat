@@ -17,15 +17,30 @@ def _sha(text: str) -> str:
 
 
 def test_guide_outputs_are_byte_identical():
-    # 重构只允许搬动模板，不允许改写内容；哈希即逐字锁。
+    # 指南内容变更需同步此哈希；哈希即逐字锁。
     assert _sha(generate_skill_guide("demo")) == (
-        "5c5fc3f4a4a324083bed62a4577b669186fa7536ce3b60cec1f25adc353092b3"
+        "a975736ff49aed142b2912ab03997b41a13052e63849a06e24829f64efd211c0"
     )
 
 
 def test_goal_is_injected_into_every_guide():
     goal = "构建一个演示目标"
     assert goal in generate_skill_guide("demo", goal)
+
+
+def test_guide_teaches_optional_cli_tool_registry():
+    """SPEC-068：指南要教 scripts/tools.json、--help 契约与工具类脚本用法。"""
+    guide = generate_skill_guide("demo")
+
+    assert "scripts/tools.json" in guide
+    assert "--help" in guide
+    assert "usage" in guide
+    assert "参数" in guide
+    assert "可选" in guide
+    assert "工具类逻辑也适合固化成脚本" in guide
+    assert "没有 `scripts/` 或没有注册表" in guide
+    assert "l0 → l1 → l2 → l3" in guide
+    assert "l2 CLI 工具检查" in guide
 
 
 def test_skill_eval_prompt_keeps_order_and_checklist_format():

@@ -33,8 +33,8 @@ graphs/<graph-name>/          # 市场仓库中的单元
 `skill_eval` 供技能盲测使用，必填入参为 `host_skill_md_path`、`workplace_dir`、`prompt`、`expected_output`、`iteration`（当前测试轮次 N）、`skill_dir`（技能目录沙盒路径），可选 `remark`（用例备注，提示裁判可用工具/测试文件）。输出 `exec_summary`、`skill_review` 与 `eval_result`。图内三个 `agent_loop` 依次协作：
 
 - 执行工人：完整执行任务，`on_loop_end` 用 `file_operation` 的 `exist_check` 确认 `@TASKSPACE/summary.txt`。任务结束后由运行器把执行工人的 `memory.jsonl` 提取为 `evals/iterations/iteration-N/trace.md`，并把原始快照复制为同目录的 `executor_memory.jsonl`；图内不使用 `command_run`。
-- 内容审查员：只读技能文件本身，按通用性 / 文件结构 / 表达清晰度评分，把 `skill_review.json` 写入 `iteration-N/`，同时写 `@TASKSPACE/summary.txt`，并 `exist_check` 该 JSON。
-- QA 裁判：提示词给出轨迹与原始快照的位置，结合轨迹、产出与技能文件核对断言、判断是否有误导，把 `judge_result.json` 写入 `iteration-N/`，同时写 `@TASKSPACE/summary.txt`，并 `exist_check` 该 JSON。
+- 内容审查员：只读技能文件本身，按通用性 / 文件结构 / 表达清晰度评分；若存在 `scripts/tools.json`，在技能目录运行注册脚本的 `--help`，检查脚本可用性与 SKILL.md 描述是否一致（不运行真实任务）。结果写入 `skill_review.json` 的 `scripts` 字段，同时写 `@TASKSPACE/summary.txt`，并 `exist_check` 该 JSON。
+- QA 裁判：提示词给出轨迹与原始快照的位置，结合轨迹、产出与技能文件核对断言、判断是否有误导，并检查 CLI 工具在实际任务中是否被正确调用、是否可用（`tool_usability`），把 `judge_result.json` 写入 `iteration-N/`，同时写 `@TASKSPACE/summary.txt`，并 `exist_check` 该 JSON。
 
 三份 agentloop 都由 `template_renderer` 按 `iteration` 动态拼接，提示词与产物路径统一为 `{{skill_dir}}/evals/iterations/iteration-{{iteration}}/`。三个人设分别由对应 `agent_loop` 的 `on_build_system_prompt` 注入。
 

@@ -1,7 +1,7 @@
 """Skill 测试后台入口（SPEC-060）。
 
-提交测试时先跑 l0 + l1（免审）；通过后等待用户批准 l3；极简 UI 手动运行则
-在新一代里串行跑完 l0 → l1 → l3。所有阶段结果由 runner 落盘为结构化 JSON。
+提交测试时先跑 l0 + l1 + l2（免审）；通过后等待用户批准 l3；极简 UI 手动运行则
+在新一代里串行跑完 l0 → l1 → l2 → l3。所有阶段结果由 runner 落盘为结构化 JSON。
 """
 
 import os
@@ -64,6 +64,13 @@ def _stage_failure_text(skill_name: str, result: dict) -> str:
             f"（{summary.get('passed', 0)}/{summary.get('total', 0)}），测试已终止。\n"
             f"产物：{result.get('iteration_dir', '')}/l1.json"
         )
+    if stage == "l2":
+        l2 = result.get("l2") or {}
+        issues = "；".join((l2.get("issues") or [])[:3])
+        return (
+            f"❌ 技能 '{skill_name}' 的 l2 CLI 工具检查未通过，测试已终止。\n"
+            f"{issues}\n产物：{result.get('iteration_dir', '')}/l2.json"
+        )
     return f"❌ 技能 '{skill_name}' 的测试未能启动：{result.get('error', '')}"
 
 
@@ -97,14 +104,14 @@ def _l3_text(skill_name: str, result: dict) -> str:
 def run_skill_precheck_background(
     workplace_id: str, skill_name: str, request_id: str = ""
 ):
-    """提交后免审运行 l0 + l1；失败即终止，通过则等待 l3 审批。"""
+    """提交后免审运行 l0 + l1 + l2；失败即终止，通过则等待 l3 审批。"""
 
     def _bg_task():
         try:
             result = runner.run_skill_pipeline(
                 workplace_id, skill_name, run_l3_stage=False
             )
-            if result.get("stopped_at") in ("l0", "l1") or not result.get("ok"):
+            if result.get("stopped_at") in ("l0", "l1", "l2") or not result.get("ok"):
                 text = _stage_failure_text(skill_name, result)
                 _update_request(request_id, "failed", text)
                 _push(text)
@@ -112,22 +119,22 @@ def run_skill_precheck_background(
 
             if runner._has_skill_eval_graph():
                 text = (
-                    f"✅ 技能 '{skill_name}' 已通过 l0 格式校验与 l1 Trigger 测试。\n"
+                    f"✅ 技能 '{skill_name}' 已通过 l0 格式校验、l1 Trigger 测试与 l2 CLI 工具检查。\n"
                     f"l3 skill-eval 盲测等待用户批准。\n"
                     f"产物：{result.get('iteration_dir', '')}"
                 )
                 _update_request(request_id, "pending", text)
             else:
                 text = (
-                    f"✅ 技能 '{skill_name}' 已通过 l0 与 l1。\n"
+                    f"✅ 技能 '{skill_name}' 已通过 l0、l1 与 l2。\n"
                     f"⚠️ 本地未安装 skill_eval 图，l3 已跳过；如需完整盲测，"
                     f"请安装测试图后重新提交。\n"
                     f"产物：{result.get('iteration_dir', '')}"
                 )
-                _update_request(request_id, "l1_only", text)
+                _update_request(request_id, "l2_only", text)
             _push(text)
         except Exception as e:
-            text = f"❌ 技能 '{skill_name}' 的 l0/l1 测试运行崩溃: {e}"
+            text = f"❌ 技能 '{skill_name}' 的 l0/l1/l2 测试运行崩溃: {e}"
             _update_request(request_id, "failed", text)
             _push(text)
 
@@ -144,7 +151,7 @@ def run_skill_eval_background(
 ):
     """后台运行 l3（审批链路）或完整流水线（极简 UI 手动运行）。
 
-    new_iteration=True：新开一代，串行跑 l0 → l1 → l3。
+    new_iteration=True：新开一代，串行跑 l0 → l1 → l2 → l3。
     new_iteration=False：复用最近一代，仅跑 l3。
     """
 
@@ -154,7 +161,7 @@ def run_skill_eval_background(
                 result = runner.run_skill_pipeline(
                     workplace_id, skill_name, run_l3_stage=True
                 )
-                if result.get("stopped_at") in ("l0", "l1"):
+                if result.get("stopped_at") in ("l0", "l1", "l2"):
                     _push(_stage_failure_text(skill_name, result))
                     return
             else:
