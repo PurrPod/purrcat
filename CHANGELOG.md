@@ -17,6 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Path-filtered search**: `FileSystem(search)` accepts a `glob` filter such as `**/*.py`; traversal now prunes only known build/cache directories instead of every dot-directory, so `.github/` and `.gitignore` are searchable; the 50-hit truncation notice now reports truncation without inflating the match count; long matched lines are clipped around the hit, files fall back from UTF-8 to GB18030, skipped binary files and symlink directories are reported by count, and each regex call has a timeout to stop catastrophic backtracking.
 - **Glob traversal**: `action=glob` prunes the same ignored directories (including `.next`, `coverage`, `out`, `bin`, `obj`), reports when the 100-file result is truncated, normalizes a leading `./`, and shares the `**` matching semantics with search (`*` alone matches the file name at any depth); supports `{a,b}` brace expansion, literal `[` via `[[]`, rejects directory-style trailing slashes with a `list` hint, and reports skipped symlink directories by count.
 - **Skill CLI tools**: skills may declare an optional `scripts/tools.json`; a new l2 stage runs each registered script's dependency-free `--help` to check usage and parameters, the l3 content reviewer checks `--help` usability and description consistency, the l3 QA judge checks whether the tools were actually used and worked, and the UI renders the l2 help matrix plus l3 script/usability results.
+- **Preview folder action**: `preview.openFolder` is now accepted as a `callAction` id alongside `preview.openFile`, so plugins can open directories without guessing the event-only name.
+- **l3 merge guidance**: the l3 completion notice now includes review score, QA verdict and top issues, and tells the agent to read the report suggestions before merging.
+- **UI plugin guide**: the default minimalist tokens are mandatory unless the user asks for a style; task lifecycle guidance now requires persisting `task_id`, polling `/api/tasks/{id}/state`, refreshing history, and treating `result.json` as an artifact rather than the status source.
+
+### Changed
+
+- **Graph/agentloop merges**: `KernelUpgrade(action="merge")` now writes graph and agentloop changes directly without a Yes/No request; skill and sensor merges still require approval. After any successful merge the sandbox workplace directory is removed so the evolution factory no longer lists merged objects.
 
 ### Removed
 
@@ -33,6 +40,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **search 路径过滤**：`FileSystem(search)` 新增 `glob` 参数（如 `**/*.py`）；遍历只跳过已知构建/缓存目录，不再一刀切跳过所有点目录，`.github/`、`.gitignore` 可被搜索；50 条截断提示不再计入匹配数；超长命中行只返回命中位置附近的片段；文件读取从 UTF-8 回退到 GB18030；跳过的二进制文件与符号链接目录会按数量提示；单次正则匹配带超时，避免灾难性回溯卡死。
 - **glob 遍历**：`action="glob"` 使用相同的目录剪枝（新增 `.next`、`coverage`、`out`、`bin`、`obj`），超过 100 条时明确提示截断，支持开头的 `./` 归一化，并与 search 共用 `**` 语义（不含 `/` 时按任意层级的文件名匹配）；支持 `{a,b}` 展开，字面 `[` 用 `[[]`；目录式尾斜杠会提示改用 list，跳过的符号链接目录会按数量提示。
 - **技能 CLI 工具**：技能可选提供 `scripts/tools.json` 注册表；新增 l2 阶段运行注册脚本的无依赖 `--help`，检查 usage 和参数说明；l3 内容审查员检查 `--help` 可用性与描述一致性，l3 QA 裁判检查工具在实际任务中是否被正确使用、是否可用，UI 分别渲染 l2 帮助矩阵与 l3 脚本/使用情况。
+- **目录打开动作**：`preview.openFolder` 现在也可作为 `callAction` 的 actionId 使用（与 `preview.openFile` 等价），插件可以直接打开目录，不必再猜它只是事件名。
+- **l3 合并提示**：l3 完成通知新增内容审查得分、QA 结论与主要问题，并明确提醒 Agent 合并前先读报告建议。
+- **UI 插件指南**：默认 minimalist 语义 token 改为强制要求（除非用户明确指定风格）；任务生命周期新增 `task_id` 持久化、`/api/tasks/{id}/state` 轮询、历史页刷新，以及“`result.json` 只是产物、不是状态源”的约定。
+
+### 变更
+
+- **Graph/AgentLoop 合并**：`KernelUpgrade(action="merge")` 对 graph 和 agentloop 校验通过后直接写入正式目录，不再发起 Yes/No 审批；skill 与 sensor 仍保留审批。所有类型合并成功后都会删除对应的沙盒工作区，进化工厂不再保留已合并对象。
 
 ### 移除
 
