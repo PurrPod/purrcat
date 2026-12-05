@@ -16,6 +16,8 @@
 | `browser.openUrl` | 请求在浏览器打开链接 | `{ url }` | 命中槽 |
 | `preview.openFile` | 请求预览本地文件 | `{ path }` | 命中槽 |
 | `preview.openFolder` | 请求打开本地文件夹 | `{ path }` | 命中槽 |
+
+说明：`preview.openFolder` 也可以作为 `callAction` 的 actionId 使用（与 `preview.openFile` 等价）；不要把它误当成只能收、不能发的单向事件。
 | `conversation.local` | 本会话消息流本地即时插入 | `{ session_id, events }` | `session` / `sidebar` |
 | `conversation.updated` | 本会话消息流变化 | `{ session_id }` | `session` / `sidebar` |
 | `projects.updated` | 项目增删改或会话归属变化 | `{ project_id }` | `sidebar` |

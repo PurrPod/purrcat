@@ -19,6 +19,7 @@
 | `dialog.resolveFiles` | `{files: [File]}`（`<input type=file>` 选好的 File） | `{paths: [...]}` |
 | `dialog.message` | `{title, description?, options?: [{id, label, kind?}], dismissible?}` | `{option: string \| null}`，返回选中项 `id`；取消/关闭 → `null` |
 | `preview.openFile` | `{path}` | `{status:"ok"}`（目录 → `preview.openFolder`；文件 → 声明 `filePreview` 的面板插件） |
+| `preview.openFolder` | `{path}` | `{status:"ok"}`；与 `preview.openFile` 等价，专门用于目录，宿主同样交给声明 `filePreview` 的面板插件 |
 | `preview.takePendingFile` | `{}` | `{path}`（取走并清空待预览文件） |
 
 ## 拖拽到聊天

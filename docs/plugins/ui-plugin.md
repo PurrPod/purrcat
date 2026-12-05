@@ -154,6 +154,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 
 > 插件发起的 `chat.send` / `chat.sendBatch` 会由宿主自动附加 `source: "ui:<plugin_id>"`（取自调用方 iframe，插件无需也不能自报）。
 > 事件仍以 `type:"user"` 落库（输入钩子照常触发），聊天里会显示 `ui:<plugin_id>` 来源标记；任务派发同样记录该前缀。
+> 派发任务的 `task_name` 只是显示名，会参与任务目录命名，不能含 `:`、`/`、`\` 等 Windows 非法路径字符；需要筛选本插件派发的任务时用任务列表返回的 `source`（`ui:<plugin_id>`），不要拼进 `task_name`。
 
 | `sessions.list` | 无 | 会话数组（含 `project_id` 与 `draft`；`project_id` 空串表示未分类，`draft:true` 表示未发送的草稿） |
 | `sessions.new` | `{project_id?}` | `{status:"ok", draft:true, session_id}`；立即落盘真实会话并进入草稿态，系统提示词延迟到首条消息构建；已在草稿态时停留在当前草稿；Agent 忙碌时 `{status:"busy"}`（不新建）。`project_id` 非空表示在该项目内新建，后端会注入该项目文档库的位置与 git 交接约定 |
@@ -223,6 +224,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `browser.openExternal` | `{url}` | `{status:"ok"}`（系统浏览器打开） |
 | `browser.openUrl` | `{url}` | 统一链接路由结果（http → 内置浏览器） |
 | `preview.openFile` | `{path}` | `{status:"ok"}`（先经 `/api/filesystem/stat` 映射沙盒路径并判定类型；目录→`preview.openFolder`，文件→交给声明 `filePreview` 的面板插件） |
+| `preview.openFolder` | `{path}` | `{status:"ok"}`（与 `preview.openFile` 等价，专门用于目录） |
 | `preview.takePendingFile` | `{}` | `{path}`（取走并清空待预览文件，供插件挂载后补取） |
 | `preview.takePendingFolder` | `{}` | `{path}`（取走并清空待打开文件夹，供插件挂载后补取） |
 
@@ -256,7 +258,7 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 | `projects.updated` | 项目增删改或会话归属变化 | `{ project_id }` | `sidebar` |
 
 > `panel` 槽的插件**收不到** `conversation.*`，而且它只带 `session_id`（无消息内容、无"完成"标记）：
-> 插件若要判定 Agent 任务完成，需自行轮询（产物 `mtime` / `state.get`）+ 超时兜底。
+> 插件若要判定 Agent 任务完成，需自行轮询 `GET /api/tasks/{id}/state` + 超时兜底。派发成功后应把 `task_id` 与 job 一起持久化，历史页/重开后按 `task_id` 恢复轮询；`result.json` 只是产物，不是状态源，未派发、运行中、完成但缺产物要分开显示。
 
 ---
 

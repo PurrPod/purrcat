@@ -15,6 +15,7 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | `executor` | 派发单元：graph 名（`worker-team`）或 `enable: worker` 的 agentloop 名（`worker`）；省略时用 `default_worker`。 |
 | `worker_kind` | `worker`（单 Agent）或 `worker-team`（多 Agent graph）；同名同时存在于两类时必填。 |
 | `inputs` | worker 初始输入；agentloop worker 只接受 `prompt`，graph 按其输入 schema。 |
+| `task_name` | 任务显示名称；会参与任务目录命名，不能含 `:`、`/`、`\`、`*`、`?`、`"`、`<`、`>`、`|` 等 Windows 非法路径字符。按插件筛选任务用 `source`，不要拼进名称。 |
 | `plugin_id` | UI 插件 id；任务 `source` 记为 `ui:<plugin_id>`。 |
 | `source` | 任务/消息来源；插件不要伪造，经宿主 action 会自动填。 |
 | `type`（evolve） | `skill` / `sensor` / `agentloop` / `graph` / `ui-plugin`，默认 `skill`。 |

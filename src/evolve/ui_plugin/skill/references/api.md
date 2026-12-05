@@ -13,7 +13,7 @@
 | 设置中心 | `callAction` | `settings.open`、`settings.close` |
 | 插件自身配置 / 自带后端 | `callAction` | `config.get/set`、`plugin.rpc` |
 | 需要宿主状态协调 | `callAction` | `chat.send`、`chat.sendBatch`、`sessions.*`、`session.*`、`requests.resolve` |
-| 文件预览路由 | `callAction` | `preview.openFile`、`preview.takePendingFile` |
+| 文件预览路由 | `callAction` | `preview.openFile`、`preview.openFolder`、`preview.takePendingFile` |
 | 读宿主 UI 状态 | `callAction` | `state.get`、`branch.select` |
 
 判断标准：**后端已有的数据与执行能力走 API；需要宿主窗口、原生能力、插件生命周期或共享 UI 状态走 `callAction`。** 纯透传 action（`chat.interrupt`、`projects.list`、`requests.list`、`ref.graphs`）已移除，不要再新增同类包装。
@@ -73,6 +73,8 @@ const res = await fetch('/api/tasks/run', {
 });
 if (!res.ok) throw new Error((await res.json()).detail || '派发失败');
 ```
+
+`task_name` 只是显示名，会参与任务目录命名：不要含 `:`、`/`、`\` 等 Windows 非法路径字符。需要按插件筛选任务时用任务列表里的 `source`（`ui:<plugin_id>`），不要把它编码进任务名。
 
 查询、停止与产物：
 

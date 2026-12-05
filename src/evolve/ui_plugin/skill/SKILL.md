@@ -36,7 +36,7 @@ version: 3.0.0
 
 ## 2. 视觉：默认 minimalist
 
-- 先读本指南所在文件夹下的 `templates/libraries/minimalist/SKILL.md`，用它的 token 和组件：白灰底、1px 发丝线、系统字体、单一强调色。仅用户明确指定风格时覆盖默认。排版上最多一层侧分栏，砍掉标语、提示文字和次要标签。如果一个页面非得靠这些东西才看得懂，那就去改布局。每个决定都要同时提升用户体验（UX）、开发者体验（DX）和智能体体验（AX），而且不能弄坏任何东西。可按流程分层：列表 → 详情 → 操作，首页只放入口和全局通览，不放过多内部详情细节。功能多就拆 `.html` / `.js` / `.css`，入口只负责切换。插件外框由宿主提供，内部不要再套圆角卡片。
+- 先读本指南所在文件夹下的 `templates/libraries/minimalist/SKILL.md`，用它的 token 和组件：白灰底、1px 发丝线、系统字体、单一强调色。仅用户明确指定风格时覆盖默认。默认外观必须直接消费 `colors_and_type.css` 的语义 token（`--background`、`--foreground`、`--primary`、`--border`、`--muted`），强调色取 `--primary`（近黑）；不要自行把 `--accent` 改成蓝色或其他品牌色，也不要在 CSS 里手写主题色值。用户明确指定配色时才覆盖，并且只覆盖语义 token。排版上最多一层侧分栏，砍掉标语、提示文字和次要标签。如果一个页面非得靠这些东西才看得懂，那就去改布局。每个决定都要同时提升用户体验（UX）、开发者体验（DX）和智能体体验（AX），而且不能弄坏任何东西。可按流程分层：列表 → 详情 → 操作，首页只放入口和全局通览，不放过多内部详情细节。功能多就拆 `.html` / `.js` / `.css`，入口只负责切换。插件外框由宿主提供，内部不要再套圆角卡片。
 
 ## 3. plugin.json
 
@@ -72,6 +72,8 @@ version: 3.0.0
 - 请求：`{ type: 'callAction', id, actionId, payload }`；应答：`{ type: 'callActionResult', id, ok, data | error }`。
 
 本插件的核心特色功能在于能够方便用户直接通过 UI 和 Agent 无缝交互而不是只能通过聊天框，所以 API 推荐重点参考和派发后台任务、后台任务执行情况、主 Agent 对话注入、文件路径获取有关的 API，其它 API 参考价值有限，按需阅读即可。
+
+派发任务时，`task_name` 只是显示名，会参与任务目录命名：不要包含 `:`、`/`、`\`、`*`、`?`、`"`、`<`、`>`、`|` 等 Windows 非法路径字符，建议用中文、字母、数字和连字符。需要筛选本插件派发的任务时，用任务列表返回的 `source`（`ui:<plugin_id>`），不要把插件 id 拼进 `task_name`。
 
 ```js
 window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get', payload: { plugin_id: 'hello-panel' } }, '*');
@@ -119,6 +121,7 @@ window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get'
 - [ ] `callAction` 按 `id` 匹配应答，失败有用户可见提示。
 - [ ] 处理了 `configApply`、`host.unmount` 与 `host.nativeCover`。
 - [ ] `panel` 没依赖 `conversation.*`，完成判定有超时；配置只用当前 `plugin_id`。
+- [ ] 派发后持久化 `task_id`；历史页按 `state` 恢复/刷新，`result.json` 不作为状态源；未派发与运行中要区分。
 - [ ] 没写死 `localhost` / 端口；有后端时 `ready` 已打印；JS 过 `node --check`；Ctrl+R 后从零可用。
 
 ## 8. 按需读
