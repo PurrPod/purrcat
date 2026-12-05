@@ -74,6 +74,65 @@ def _stage_failure_text(skill_name: str, result: dict) -> str:
     return f"❌ 技能 '{skill_name}' 的测试未能启动：{result.get('error', '')}"
 
 
+def _top_unique(items: list, limit: int = 3) -> list[str]:
+    """去重并截取前几条，避免 l3 通知被重复建议撑爆。"""
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        text = str(item or "").strip()
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        out.append(text)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _l3_advice(l3: dict) -> list[str]:
+    """从 l3 用例里汇总审查员与 QA 裁判的建议，提醒 Agent 合并前先看报告。"""
+    cases = l3.get("cases") or []
+    review = next(
+        (
+            c.get("skill_review")
+            for c in cases
+            if isinstance(c.get("skill_review"), dict) and c.get("skill_review")
+        ),
+        {},
+    )
+    judge = next(
+        (
+            c.get("judge")
+            for c in cases
+            if isinstance(c.get("judge"), dict) and c.get("judge")
+        ),
+        {},
+    )
+
+    review_issues = list(review.get("issues") or [])
+    judge_issues = list(judge.get("issues") or [])
+    tool_issues = list((judge.get("tool_usability") or {}).get("issues") or [])
+    lines: list[str] = []
+
+    score = review.get("overall_score")
+    if score is not None:
+        lines.append(f"内容审查：{score}/10，{len(review_issues)} 条问题")
+    elif review_issues:
+        lines.append(f"内容审查：{len(review_issues)} 条问题")
+    if judge.get("task_success") is not None:
+        lines.append(
+            f"QA 裁判：task_success={str(bool(judge.get('task_success'))).lower()}"
+        )
+
+    top = _top_unique(review_issues + judge_issues + tool_issues)
+    if top:
+        lines.append("主要建议：")
+        lines.extend(f"- {item}" for item in top)
+    elif score is not None:
+        lines.append("报告未列出可执行建议，仍建议快速过一遍 skill_review。")
+    return lines
+
+
 def _l3_text(skill_name: str, result: dict) -> str:
     l3 = result.get("l3") or {}
     status = l3.get("status", "")
@@ -83,11 +142,22 @@ def _l3_text(skill_name: str, result: dict) -> str:
         pass_rate = (summary.get("pass_rate") or {}).get("mean", 0)
         tokens = (summary.get("tokens") or {}).get("mean", 0)
         time_seconds = (summary.get("time_seconds") or {}).get("mean", 0)
-        return (
-            f"🔔 技能 '{skill_name}' 的 l3 skill-eval 已完成！\n"
-            f"用例通过率 {pass_rate}，平均 {time_seconds}s / {tokens} tokens。\n"
-            f"结果：{result.get('iteration_dir', '')}/l3.json（iteration-{iteration}）"
+        total = l3.get("cases_total", 0)
+        passed = l3.get("cases_passed", 0)
+        lines = [
+            f"🔔 技能 '{skill_name}' 的 l3 skill-eval 已完成！",
+            f"用例 {passed}/{total} 通过（通过率 {pass_rate}），平均 {time_seconds}s / {tokens} tokens。",
+        ]
+        lines.extend(_l3_advice(l3))
+        lines.append(
+            f"完整报告：{result.get('iteration_dir', '')}/l3.json"
+            "（cases[].skill_review / cases[].judge 内含逐条问题与建议）"
         )
+        lines.append(
+            "合并前请先读报告里的 issues 与建议，逐条判断是否需要改技能；"
+            "l3 通过只代表用例达标，不等于没有质量问题。"
+        )
+        return "\n".join(lines)
     if status == "skipped":
         return (
             f"⚠️ 技能 '{skill_name}' 的 l3 已跳过：{l3.get('reason', '')}\n"

@@ -622,3 +622,46 @@ def test_factory_writes_trace_to_skill_and_no_goal(tmp_path, monkeypatch):
     assert not (root / "GOAL.md").exists()
     assert (root / "GUIDE.md").is_file()
     assert "trace_to_skill.json" in note
+
+
+def test_l3_text_reports_review_and_requires_reading_advice():
+    """l3 完成通知要带审查摘要，并明确要求先读报告建议再合并。"""
+    from src.evolve.skill import evaluator
+
+    result = {
+        "iteration": 1,
+        "iteration_dir": "/tmp/skill/evals/iterations/iteration-1",
+        "l3": {
+            "status": "completed",
+            "cases_total": 2,
+            "cases_passed": 2,
+            "summary": {
+                "with_skill": {
+                    "pass_rate": {"mean": 1.0},
+                    "tokens": {"mean": 1200},
+                    "time_seconds": {"mean": 3.5},
+                }
+            },
+            "cases": [
+                {
+                    "skill_review": {
+                        "overall_score": 7.5,
+                        "issues": ["补适用边界", "补 request.json 样例"],
+                    },
+                    "judge": {
+                        "task_success": True,
+                        "issues": ["文档参数未覆盖"],
+                        "tool_usability": {"issues": ["--json 空转"]},
+                    },
+                }
+            ],
+        },
+    }
+
+    text = evaluator._l3_text("demo", result)
+
+    assert "用例 2/2 通过" in text
+    assert "7.5/10" in text
+    assert "补适用边界" in text
+    assert "先读报告" in text
+    assert "不等于没有质量问题" in text
