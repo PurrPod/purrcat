@@ -2,12 +2,12 @@
 
 > 源码：`src/server/api/evolve.py` ｜ 前缀：`/api/evolve` ｜ 端点：15 个
 
-进化工厂（Evolution Factory）管理接口。`type` 指定加工厂类型：`skill`（默认）、`mcp`、`sensor`、`agentloop`、`graph`。每个沙盒按 `workplace_id` 组织，位于 `AGENT_VM_DIR/{type}_workplace/{workplace_id}/` 下。
+进化工厂（Evolution Factory）管理接口。`type` 指定加工厂类型：`skill`（默认）、`sensor`、`agentloop`、`graph`。每个沙盒按 `workplace_id` 组织，位于 `AGENT_VM_DIR/{type}_workplace/{workplace_id}/` 下。
 
 **约定**
 
-- `type` 取值：`skill` | `mcp` | `sensor` | `agentloop` | `graph`（缺省 `"skill"`）。
-- skill/mcp 的「本体」为 workplace 下同名子目录；sensor 的本体为 workplace 下的同名文件夹（含 `<name>.py` 与 `sensor_config.json`）；agentloop 的本体为 workplace 根目录下的单个 `<name>.yaml`；graph 的本体为 workplace 下的同名目录（含 `graph.json`）。
+- `type` 取值：`skill` | `sensor` | `agentloop` | `graph`（缺省 `"skill"`）。
+- skill 的「本体」为 workplace 下同名子目录；sensor 的本体为 workplace 下的同名文件夹（含 `<name>.py` 与 `sensor_config.json`）；agentloop 的本体为 workplace 根目录下的单个 `<name>.yaml`；graph 的本体为 workplace 下的同名目录（含 `graph.json`）。
 - `POST /api/evolve/test/run` 为后台异步接口，立即返回受理态，进度经 `/api/evolve/test/iterations`、`/api/evolve/test/report` 轮询。
 
 ---
@@ -232,7 +232,7 @@ curl -X POST 'http://127.0.0.1:8000/api/evolve/reveal' \
 
 启动测试流水线（后台异步）。
 
-每次调用都会**新开一代**（`iteration-N`）。`skill` 类型串行执行 l0 格式校验 → l1 Trigger → l3 skill-eval，任一前序阶段失败立即终止；派发 l3 前会检查 Docker CLI、daemon 与沙盒镜像，不可用时写入 `status: "skipped"` 并说明原因。l3 图内由执行工人、技能内容审查员、QA 裁判三个 Agent 串行协作，审查员与裁判分别产出 `skill_review.json` / `judge_result.json`，并随 `l3.json` 一起归档。`mcp` / `sensor` 本就按新代归档。
+每次调用都会**新开一代**（`iteration-N`）。`skill` 类型串行执行 l0 格式校验 → l1 Trigger → l2 CLI 工具描述检查 → l3 skill-eval，任一前序阶段失败立即终止；派发 l3 前会检查 Docker CLI、daemon 与沙盒镜像，不可用时写入 `status: "skipped"` 并说明原因。l2 读取 `scripts/tools.json`，对注册脚本运行无参数 `--help`，检查 usage 与参数说明；没有 `scripts/` 或注册表时跳过且不报错。l3 图内由执行工人、技能内容审查员、QA 裁判三个 Agent 串行协作：审查员运行注册脚本的 `--help` 检查可用性与 SKILL.md 描述一致性，裁判检查 `tool_usability` 实际使用情况，分别产出 `skill_review.json` / `judge_result.json`，并随 `l3.json` 一起归档。`sensor` 本就按新代归档。
 
 **请求**
 
@@ -301,7 +301,7 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
 
 **响应**
 
-`skill` 返回 l0 / l1 / l3 三份结构化 JSON，`mcp` 返回 l0 / l1 / l2：
+`skill` 返回 l0 / l1 / l2 / l3 四份结构化 JSON：
 
 ```json
 {
@@ -309,7 +309,20 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
   "stages": {
     "l0": { "stage": "l0", "passed": true, "checks": [], "metrics": {} },
     "l1": { "stage": "l1", "passed": true, "summary": {}, "cases": [] },
-    "l2": { "stage": "l2", "passed": true, "summary": {}, "cases": [] }
+    "l2": {
+      "stage": "l2",
+      "passed": true,
+      "skipped": false,
+      "reason": "",
+      "provided": true,
+      "registry": "scripts/tools.json",
+      "summary": { "total": 0, "passed": 0, "failed": 0 },
+      "tools": [],
+      "unregistered": [],
+      "issues": [],
+      "warnings": []
+    },
+    "l3": { "stage": "l3", "status": "completed", "cases": [] }
   },
   "trace": {}
 }
@@ -337,9 +350,9 @@ curl 'http://127.0.0.1:8000/api/evolve/test/iterations?workplace_id=wp-001&type=
 }
 ```
 
-`l3.cases[]` 内嵌 `judge`（断言核对、任务成败、误导性检查）与 `skill_review`（通用性 / 文件结构 / 表达清晰度评分），无需额外读取子文件。同一轮次的 `trace.md`、`executor_memory.jsonl`、`skill_review.json`、`judge_result.json` 都落在 `iteration-N/`；`trace.md` 由运行器从执行工人的 `memory.jsonl` 提取，原始快照复制为同目录的 `executor_memory.jsonl`。`trace` 来自技能目录的 `evals/trace_to_skill.json`，`consumed_total` 是来源会话的累计 token，用于报告里的 token 节省对比。未产出的阶段为 `null`（例如 l0 失败时只有 l0）。`l3` 不设通过 / 失败门禁，`status` 取 `completed` / `skipped` / `error`；Docker 不可用或无 `skill_eval` 图时为 `skipped`。
+`l2.tools[]` 每项包含 `name`、`script`、`description`、`help_text`、`usage_ok`、`params`（从 `--help` 提取的参数行）、`describe_ok`、`schema_ok`、`issues` 与 `warnings`。缺少 usage 或参数只记 warning，不阻断；只有脚本缺失或 `--help` 完全无法运行才 `passed=false`，流水线停在 l2。没有 `scripts/` 或 `scripts/tools.json` 时 `skipped=true`、`passed=true`，不执行任何脚本。
 
-MCP 的 l0 / l1 / l2 严格串行：l0 校验 `mcp_config.json`（兼容旧沙盒的根级 `mcp_server_config.json`）格式与 `app.py` / `server.py` / `tools/` 源码结构；l1 读取沙盒 `evals/outputs/` 快照，校验工具注册数量与执行用例通过情况；l2 按 `evals.json` 的 `triggers` 做意图检索测试。正例未唤醒为 `fail`，反例被唤醒为 `warn`（不阻断）。阶段失败时后续阶段不再产出，未产出的阶段为 `null`。
+`l3.cases[]` 内嵌 `judge`（断言核对、任务成败、误导性检查、`tool_usability` 工具实际使用情况）与 `skill_review`（通用性 / 文件结构 / 表达清晰度评分，以及 `scripts` 的 `--help` 可用性与 SKILL.md 描述一致性），无需额外读取子文件。同一轮次的 `trace.md`、`executor_memory.jsonl`、`skill_review.json`、`judge_result.json` 都落在 `iteration-N/`；`trace.md` 由运行器从执行工人的 `memory.jsonl` 提取，原始快照复制为同目录的 `executor_memory.jsonl`。`trace` 来自技能目录的 `evals/trace_to_skill.json`，`consumed_total` 是来源会话的累计 token，用于报告里的 token 节省对比。未产出的阶段为 `null`（例如 l0 失败时只有 l0）。`l3` 不设通过 / 失败门禁，`status` 取 `completed` / `skipped` / `error`；Docker 不可用或无 `skill_eval` 图时为 `skipped`。
 
 其他类型仍返回该轮次目录下的 HTML 报告：
 
@@ -347,7 +360,7 @@ MCP 的 l0 / l1 / l2 严格串行：l0 校验 `mcp_config.json`（兼容旧沙�
 { "report_html": "<!DOCTYPE html>\n<html lang=\"zh-CN\">...</html>" }
 ```
 
-无报告或结果时返回 `{ "report_html": "" }`（`skill` / `mcp` 额外返回空的 `stages`，`skill` 还返回空的 `trace`）。未迁移的历史迭代只有 `report.html`、三份阶段 JSON 全空时，`mcp` 的 `report_html` 回退为该旧报告的内容。
+无报告或结果时返回 `{ "report_html": "" }`（`skill` 额外返回空的 `stages` 与 `trace`）。
 
 **示例**
 
@@ -403,7 +416,7 @@ curl 'http://127.0.0.1:8000/api/evolve/test/benchmark?workplace_id=wp-001&type=s
 { "diff_content": "diff --git ..." }
 ```
 
-对比正式库与沙盒：`skill` 对比 `SKILL_DIR/{name}`，`mcp` 对比 `./mcps/{name}`，`sensor` 对比 `{name}.py`（沙盒侧为 `{name}/{name}.py`），`agentloop` 对比 `PARADIGMS_DIR/{name}.yaml`，`graph` 对比 `GRAPHS_DIR/{name}`。全新模块返回文字说明，无变化返回提示语。异常返回 `500`。
+对比正式库与沙盒：`skill` 对比 `SKILL_DIR/{name}`，`sensor` 对比 `{name}.py`（沙盒侧为 `{name}/{name}.py`），`agentloop` 对比 `PARADIGMS_DIR/{name}.yaml`，`graph` 对比 `GRAPHS_DIR/{name}`。全新模块返回文字说明，无变化返回提示语。异常返回 `500`。
 
 **示例**
 

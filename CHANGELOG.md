@@ -16,6 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Streaming file reads**: plain-text reads stream only the requested line window instead of loading the whole file; files above 10 MB skip the total-line count and report `has_more`; binary/rich-text files are sniffed from an 8 KB header and capped at 50 MB before MarkItDown conversion.
 - **Path-filtered search**: `FileSystem(search)` accepts a `glob` filter such as `**/*.py`; traversal now prunes only known build/cache directories instead of every dot-directory, so `.github/` and `.gitignore` are searchable; the 50-hit truncation notice now reports truncation without inflating the match count; long matched lines are clipped around the hit, files fall back from UTF-8 to GB18030, skipped binary files and symlink directories are reported by count, and each regex call has a timeout to stop catastrophic backtracking.
 - **Glob traversal**: `action=glob` prunes the same ignored directories (including `.next`, `coverage`, `out`, `bin`, `obj`), reports when the 100-file result is truncated, normalizes a leading `./`, and shares the `**` matching semantics with search (`*` alone matches the file name at any depth); supports `{a,b}` brace expansion, literal `[` via `[[]`, rejects directory-style trailing slashes with a `list` hint, and reports skipped symlink directories by count.
+- **Skill CLI tools**: skills may declare an optional `scripts/tools.json`; a new l2 stage runs each registered script's dependency-free `--help` to check usage and parameters, the l3 content reviewer checks `--help` usability and description consistency, the l3 QA judge checks whether the tools were actually used and worked, and the UI renders the l2 help matrix plus l3 script/usability results.
+
+### Removed
+
+- **MCP evolution factory**: `KernelUpgrade` no longer supports `type="mcp"`; the MCP factory, test pipeline, `mcp_merge` request type, evolution-factory UI tab, docs and specs are removed. MCP runtime (`CallMCP`, `Fetch(source="mcp")`, `mcp_config.json`, hot reload) and existing MCP artifacts are unchanged; local deterministic tools now live in skill `scripts/` CLI tools.
 
 **中文**
 
@@ -27,6 +32,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **read 流式读取**：纯文本只流式读取请求的行窗口，不再整文件载入内存；超过 10MB 的文件不统计总行数，改为返回 `has_more`；二进制/富文本先嗅探 8KB 文件头，超过 50MB 时不再尝试 MarkItDown 转换。
 - **search 路径过滤**：`FileSystem(search)` 新增 `glob` 参数（如 `**/*.py`）；遍历只跳过已知构建/缓存目录，不再一刀切跳过所有点目录，`.github/`、`.gitignore` 可被搜索；50 条截断提示不再计入匹配数；超长命中行只返回命中位置附近的片段；文件读取从 UTF-8 回退到 GB18030；跳过的二进制文件与符号链接目录会按数量提示；单次正则匹配带超时，避免灾难性回溯卡死。
 - **glob 遍历**：`action="glob"` 使用相同的目录剪枝（新增 `.next`、`coverage`、`out`、`bin`、`obj`），超过 100 条时明确提示截断，支持开头的 `./` 归一化，并与 search 共用 `**` 语义（不含 `/` 时按任意层级的文件名匹配）；支持 `{a,b}` 展开，字面 `[` 用 `[[]`；目录式尾斜杠会提示改用 list，跳过的符号链接目录会按数量提示。
+- **技能 CLI 工具**：技能可选提供 `scripts/tools.json` 注册表；新增 l2 阶段运行注册脚本的无依赖 `--help`，检查 usage 和参数说明；l3 内容审查员检查 `--help` 可用性与描述一致性，l3 QA 裁判检查工具在实际任务中是否被正确使用、是否可用，UI 分别渲染 l2 帮助矩阵与 l3 脚本/使用情况。
+
+### 移除
+
+- **MCP 进化工厂**：`KernelUpgrade` 不再支持 `type="mcp"`；MCP 工厂、测试流水线、`mcp_merge` 请求、进化工厂 UI 标签、文档与 spec 一并移除。MCP 运行时（`CallMCP`、`Fetch(source="mcp")`、`mcp_config.json`、热加载）与存量 MCP 工件保持不变；本地确定性工具改由 skill `scripts/` CLI 工具承载。
 
 ## [1.2.0]
 
