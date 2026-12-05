@@ -2,7 +2,6 @@
 
 | actionId | payload | data |
 | --- | --- | --- |
-| `plugin.delete` | `{plugin_id}` | `{status:"ok"}` |
 | `plugin.rpc` | `{plugin_id, handler, payload?, timeout?}` | handler 的 `result` 本身（不是 `{result}` 包装） |
 
 ## 自带后端

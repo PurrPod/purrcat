@@ -19,7 +19,6 @@
 | --- | --- | --- |
 | `config.get` | `{plugin_id}` | 该插件配置对象（无则 `{}`） |
 | `config.set` | `{plugin_id, config}` | 合并后的配置对象 |
-| `settings.meta` | 无 | `{plugins, config}` |
 | `settings.open` | `{tab?}`（`plugins` / `model` / `sensor` / `file` / `mcp` / `soul` / `acp` / `deploy`，缺省沿用上次） | `{status:"ok"}` |
 | `settings.close` | 无 | `{status:"ok"}` |
 

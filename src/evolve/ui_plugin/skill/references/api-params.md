@@ -34,26 +34,19 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | GET | `/api/sessions/{session_id}` | `session_id*`；`?branch_id` |
 | PUT | `/api/sessions/{session_id}/rename` | `session_id*`；`{alias*}` |
 | DELETE | `/api/sessions/{session_id}` | `session_id*` |
-| POST | `/api/sessions/{session_id}/checkout` | `session_id*` |
 | GET | `/api/sessions/{session_id}/status` | `session_id*` |
 | GET | `/api/sessions/{session_id}/branches` | `session_id*` |
 | POST | `/api/sessions/{session_id}/branch` | `session_id*`；`{alias?}` |
 | DELETE | `/api/sessions/{session_id}/branches/{branch_id}` | `session_id*`、`branch_id*` |
-| GET | `/api/sessions/{session_id}/paradigm` | `session_id*` |
-| POST | `/api/sessions/{session_id}/paradigm` | `session_id*`；`{paradigm?}` |
 | POST | `/api/chat` | `{message*, session_id*, source?}` |
 | POST | `/api/chat/batch` | `{events*, session_id?, source?}` |
 | POST | `/api/chat/interrupt` | — |
-| POST | `/api/chat/compress-memory` | — |
-| GET | `/api/agent/token` | `?session_id` |
 | GET | `/api/projects` | — |
 | POST | `/api/projects` | `{name*}` |
 | PUT | `/api/projects/{project_id}` | `project_id*`；`{name?}` |
 | DELETE | `/api/projects/{project_id}` | `project_id*`；`?delete_sessions` |
 | GET | `/api/requests` | — |
-| GET | `/api/requests/resolved` | — |
 | POST | `/api/requests/{req_id}/resolve` | `req_id*`；`{approved?, feedback?, ignore?}`（`approved` 默认 false） |
-| DELETE | `/api/requests/{req_id}` | `req_id*` |
 
 ## 任务 / Worker
 
@@ -68,10 +61,6 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | GET | `/api/tasks/{task_id}/artifact` | `task_id*`；`?uri*`、`?mime` |
 | POST | `/api/tasks/{task_id}/stop` | `task_id*` |
 | DELETE | `/api/tasks/{task_id}` | `task_id*` |
-| POST | `/api/tasks/{task_id}/submit` | `task_id*`；`{content*, node_id*}` |
-| POST | `/api/tasks/{task_id}/push` | `task_id*`；`{message*, node_id?}` |
-| POST | `/api/tasks/{task_id}/nodes/{node_id}/approve` | `task_id*`、`node_id*` |
-| POST | `/api/tasks/{task_id}/nodes/{node_id}/reset` | `task_id*`、`node_id*` |
 | GET | `/api/workers` | — |
 
 ## 工具 / 市场
@@ -119,14 +108,6 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | POST | `/api/filesystem/write` | `{path*, content*}` |
 | GET | `/api/filesystem/preview` | `?path*` |
 | GET | `/api/filesystem/resolve` | `?path*` |
-| GET | `/api/filesystem/diffs` | — |
-| GET | `/api/filesystem/backups` | — |
-| GET | `/api/filesystem/history_list` | — |
-| POST | `/api/filesystem/undo` | `{path*, backup_id*}` |
-| POST | `/api/filesystem/ack` | `{path*, backup_id*}` |
-| POST | `/api/filesystem/ack_all` | — |
-| GET | `/api/filesystem/document` | `?path*` |
-| GET | `/api/filesystem/office-pdf` | `?path*` |
 
 ## Graph / AgentLoop（范式）
 
@@ -169,11 +150,6 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | POST | `/api/config/deploy/{item}` | `item*` |
 | GET | `/api/config/deploy/disk` | — |
 | POST | `/api/config/deploy/disk/compact`、`/prune`、`/rebuild`、`/flatten` | — |
-| GET / PUT | `/api/config/sandbox-registry` | PUT body 为注册表配置对象 |
-| GET / PUT | `/api/config/markdown/{filename}` | `filename*` |
-| GET | `/api/config/setup-status` | — |
-| POST | `/api/config/setup-data-root`、`/change-data-root` | body 配置对象 |
-| GET | `/api/config/meta` | — |
 
 ## Note / MCP Apps
 
@@ -206,14 +182,9 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 
 | 方法 | 路径 | 必填参数 / body |
 | --- | --- | --- |
-| GET | `/api/webmin/manifest` | — |
 | POST | `/api/webmin/plugin-rpc/{plugin_id}/{handler}` | `plugin_id*`、`handler*`；`{payload?, timeout?}` |
 | GET | `/api/webmin/plugin/{plugin_id}/{path}` | `plugin_id*`、`path*` |
-| POST | `/api/webmin/plugin/{plugin_id}/delete` | `plugin_id*` |
 | GET | `/api/workers` | — |
 | GET | `/api/system/env/status` | — |
-| POST | `/api/system/agent/upload` | `multipart/form-data`，文件名由 `filename` 指定 |
-| GET | `/api/system/agent/stats` | — |
-| GET | `/api/health` | — |
 
 未列出的端点（ACP、终端 WebSocket、部署细节等）先查 `GET /openapi.json` 的 `paths[<path>][<method>]`，按 `required` 取必填项；不要凭记忆拼参数。

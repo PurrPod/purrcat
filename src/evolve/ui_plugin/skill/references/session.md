@@ -11,7 +11,6 @@
 | `state.get` | 无 | 宿主群状态副本 `{activeSessionId, sessions, draft, draftParadigm, activeBranchId, ...}`（`plugins` 为 `undefined`） |
 | `chat.send` | `{session_id?, message}` | 后端 `/api/chat` 的 JSON body（含 `processed_message`）；草稿会话首条消息触发系统提示词构建，并把前 10 个字作为会话名 |
 | `chat.sendBatch` | `{session_id?, events: [...]}` | 后端 `/api/chat/batch` 的 JSON body（含 `processed_events`）；草稿会话按批次首条用户文本命名 |
-| `chat.traceToSkill` | `{session_id?, name, goal, is_upgrade?}` | `{status:"ok"}`（`name` / `goal` 为空会抛错） |
 
 > 插件发起的 `chat.send` / `chat.sendBatch` 会由宿主自动附加 `source: "ui:<plugin_id>"`（取自调用方 iframe，插件无需也不能自报）。
 > 事件仍以 `type:"user"` 落库（输入钩子照常触发），聊天里会显示 `ui:<plugin_id>` 来源标记；任务派发同样记录该前缀。
