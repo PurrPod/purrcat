@@ -9,6 +9,7 @@ import uuid
 import subprocess
 from datetime import datetime
 
+from src.evolve.common.paths import remove_workplace_dir
 from src.evolve.common.templates import goal_summary, write_guide
 from src.utils.config import SKILL_DIR, AGENT_VM_DIR
 
@@ -194,7 +195,12 @@ def skill_request_handle(
     except Exception as e:  # noqa: BLE001 - 索引刷新失败不应回滚已完成的合并
         reload_note = f"⚠️ 已合并，但索引热更新失败（可稍后重试）：{e}"
 
-    return f"审批通过！已合并至正式区并触发 Git Commit: '{commit_msg}'\n{reload_note}"
+    remove_workplace_dir(workplace_root)
+
+    return (
+        f"审批通过！已合并至正式区并触发 Git Commit: '{commit_msg}'\n"
+        f"🧹 沙盒工作区已清理。\n{reload_note}"
+    )
 
 
 def skill_rollback(skill_name: str) -> str:

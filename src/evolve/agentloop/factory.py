@@ -13,6 +13,7 @@ from datetime import datetime
 
 from src.evolve.common.git import commit_paths, ensure_git_repo
 from src.evolve.common.names import safe_name
+from src.evolve.common.paths import remove_workplace_dir
 from src.evolve.common.templates import write_goal, write_sandbox_validator
 from src.evolve.common.validation import validation_summary
 from src.utils.config import PARADIGMS_DIR, AGENT_VM_DIR
@@ -156,16 +157,19 @@ def agentloop_request_handle(workplace_root: str, name: str, is_approved: bool) 
     )
     commit_paths(PARADIGMS_DIR, [f"{base}.yaml"], commit_msg)
 
+    remove_workplace_dir(workplace_root)
+
     default_note = (
-        "\n⚠️ 你覆盖的是**默认范式 default.yaml**，它会在新会话立即生效；若行为异常请在沙盒回滚。"
+        "\n⚠️ 你覆盖的是**默认范式 default.yaml**，它会在新会话立即生效；若行为异常请用正式目录的 Git 历史回滚。"
         if base.lower() in ("default", "paradigm")
         else ""
     )
     return (
-        f"🎉 审批通过！AgentLoop '{base}' 成功合并。\n"
+        f"🎉 AgentLoop '{base}' 合并成功（免审批）。\n"
         f"📁 正式路径: {target_path}\n"
         f"🔍 校验: {verdict_text}\n"
         f"♻️ 无需重启后端：新会话会立即读取新范式（当前进行中的会话不回溯）。\n"
+        f"🧹 沙盒工作区已清理。\n"
         f"Git: {commit_msg}{default_note}"
     )
 

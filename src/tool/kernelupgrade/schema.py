@@ -19,8 +19,8 @@ KERNELUPGRADE_TOOL_SCHEMA = {
             "action 语义：\n"
             "- create：在某 type 的隔离沙盒中搭建全新骨架（再读沙盒内 guide/SKILL.md 或 GUIDE.md 开发）；\n"
             "- upgrade：把正式区中已存在的该 type 对象（必要时连带配置）搬进沙盒再改；\n"
-            "- merge：代发合并审批请求（等同原 Request 的 *_merge，仍需用户 Yes/No）；"
-            "ui-plugin 写完即生效，没有合并审批。\n"
+            "- merge：合并沙盒对象；skill/sensor 需用户 Yes/No 审批，"
+            "agentloop/graph 校验通过后免审批直接合并；ui-plugin 写完即生效，没有合并审批。\n"
             "- test：代发/直跑架构级测试（skillTrigger+盲测审批、sensor协议体检、"
             "agentloop/graph宿主侧静态三重校验，均免审）；ui-plugin 无架构级测试，需你自行在沙盒自测。"
         ),

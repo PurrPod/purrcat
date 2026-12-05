@@ -1365,12 +1365,18 @@
   }
 
   function bindSandboxActions(item) {
-    var compact = item.type === 'skill' || item.type === 'sensor' || item.type === 'graph';
+    var direct = item.type === 'graph' || item.type === 'agentloop';
+    var compact = item.type === 'skill' || item.type === 'sensor' || direct;
     if (item.kind !== 'sandbox' || !compact) {
       EV.setActions([]);
       return;
     }
-    var acts = [{ icon: 'check', label: '批准合并', primary: true, onClick: function () { approveSandbox(item); } }];
+    var acts = [{
+      icon: 'check',
+      label: direct ? '合并（免审批）' : '批准合并',
+      primary: true,
+      onClick: function () { approveSandbox(item); }
+    }];
     EV.setActions(acts);
   }
 

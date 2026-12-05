@@ -1,7 +1,8 @@
-"""KernelUpgrade(action='merge')：代发合并审批请求
+"""KernelUpgrade(action='merge')：合并沙盒对象
 
-Agent 只看到 KernelUpgrade，无法再直接向 Request 传 *_merge。
-target 统一为 'uuid/名字'，定位唯一；对象不存在或产物不齐时本地拦截（不弹审批）。
+skill / sensor 需要人类 Yes/No 审批；agentloop / graph 免审批，校验通过后直接
+写入正式目录。target 统一为 'uuid/名字'，定位唯一；对象不存在或产物不齐时
+本地拦截（不弹审批）。
 """
 
 import os
@@ -13,6 +14,12 @@ from .shared import MERGE_REQUEST_TYPES, parse_workplace_target
 
 # 合并前必须齐备的产物（缺一即会在审批通过后合并失败，故本地先拦截）。
 _SENSOR_CONFIG_FILE = "sensor_config.json"
+
+# 免审批直接合并：type -> (沙盒根后缀, 合并处理函数名)
+_DIRECT_MERGE_HANDLERS = {
+    "agentloop": ("agentloop_workplace", "agentloop_request_handle"),
+    "graph": ("graph_workplace", "graph_request_handle"),
+}
 
 
 def _missing_error(t: str, target: str, name: str) -> str:
@@ -72,13 +79,6 @@ def _audit(t: str, workplace_id: str, name: str) -> str | None:
 
 
 def merge_module(t: str, target: str) -> dict:
-    req_type = MERGE_REQUEST_TYPES.get(t)
-    if not req_type:
-        return error_response(
-            "该类型没有合并审批环节。",
-            "无需合并",
-        )
-
     tgt = (target or "").strip()
     if not tgt:
         return error_response(
@@ -95,6 +95,28 @@ def merge_module(t: str, target: str) -> dict:
     audit_error = _audit(t, workplace_id, obj_name)
     if audit_error:
         return error_response(audit_error, "无法合并")
+
+    direct = _DIRECT_MERGE_HANDLERS.get(t)
+    if direct:
+        root_suffix, handler_name = direct
+        import src.evolve as evolve
+
+        handler = getattr(evolve, handler_name)
+        workplace_root = os.path.join(AGENT_VM_DIR, root_suffix, workplace_id)
+        note = handler(workplace_root, obj_name, is_approved=True)
+        if "❌" in note or "失败" in note:
+            return error_response(note, "合并失败")
+        return text_response(
+            f"{note}\n\n{obj_name} 已免审批直接合并，无需等待用户确认。",
+            f"{t} 已合并: {obj_name}",
+        )
+
+    req_type = MERGE_REQUEST_TYPES.get(t)
+    if not req_type:
+        return error_response(
+            "该类型没有合并审批环节。",
+            "无需合并",
+        )
 
     result = submit_request(request_type=req_type, target=tgt, reason="")
     msg = (

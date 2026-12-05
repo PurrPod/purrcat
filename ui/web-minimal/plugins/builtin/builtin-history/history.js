@@ -3299,8 +3299,6 @@
     sensor_test: '协议体检',
     skill_merge: '技能合并',
     sensor_merge: 'Sensor 合并',
-    agentloop_merge: '范式合并',
-    graph_merge: '图合并',
     dependency_check: '依赖检查',
     computer_use: '电脑操作'
   };

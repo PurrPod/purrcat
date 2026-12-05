@@ -14,6 +14,7 @@ from datetime import datetime
 
 from src.evolve.common.git import commit_paths, ensure_git_repo
 from src.evolve.common.names import safe_name
+from src.evolve.common.paths import remove_workplace_dir
 from src.evolve.common.templates import (
     goal_summary,
     write_goal,
@@ -275,11 +276,14 @@ def graph_request_handle(workplace_root: str, name: str, is_approved: bool) -> s
     )
     commit_paths(GRAPHS_DIR, [base], commit_msg)
 
+    remove_workplace_dir(workplace_root)
+
     return (
-        f"🎉 审批通过！Graph '{base}' 成功合并。\n"
+        f"🎉 Graph '{base}' 合并成功（免审批）。\n"
         f"📁 正式路径: {target_dir}\n"
         f"🔍 校验: {verdict_text}\n"
         f"♻️ 无需重启后端：graph.json 落盘即被后续任务读取。\n"
+        f"🧹 沙盒工作区已清理。\n"
         f"Git: {commit_msg}"
     )
 

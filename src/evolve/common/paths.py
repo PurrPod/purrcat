@@ -2,8 +2,18 @@
 
 import os
 import re
+import shutil
 
 _ITERATION_RE = re.compile(r"iteration-(\d+)$")
+
+
+def remove_workplace_dir(workplace_root: str) -> None:
+    """合并成功后删除整个沙盒工作区；只接受 ``*_workplace/<uuid>`` 布局。"""
+    root = os.path.normpath(workplace_root)
+    if not os.path.basename(os.path.dirname(root)).endswith("_workplace"):
+        return
+    if os.path.isdir(root):
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def latest_iteration_dir(workplace_root: str) -> tuple:

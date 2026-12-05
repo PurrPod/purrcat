@@ -91,9 +91,9 @@ def test_rejection_feedback_matches_request_type():
     assert "协议体检申请" in request_shared.format_rejection_feedback(
         "sensor_test", "缺少探针"
     )
-    merge_text = request_shared.format_rejection_feedback("graph_merge", "非法节点")
+    merge_text = request_shared.format_rejection_feedback("sensor_merge", "缺少探针")
     assert "代码合并请求" in merge_text
-    assert "拒绝理由: 非法节点" in merge_text
+    assert "拒绝理由: 缺少探针" in merge_text
     assert request_shared.format_rejection_feedback("file_read", "x") == "x"
 
 
@@ -103,7 +103,7 @@ def test_decision_callback_marks_auto_permission_only_for_plain_types():
         "r1", "path", True, "file_write", "ok"
     )
     merged = request_shared.build_decision_callback(
-        "r2", "u/n", True, "graph_merge", "ok"
+        "r2", "u/n", True, "sensor_merge", "ok"
     )
 
     assert "同意并已生效" in granted

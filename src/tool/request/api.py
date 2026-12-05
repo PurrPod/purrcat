@@ -229,44 +229,6 @@ def resolve_request(
                         feedback = f"{sys_note}\n(用户批注: {feedback})"
                     else:
                         feedback = f"合并失败：未找到沙盒对象 '{target}'（应为 'uuid/Sensor名'）。"
-                # ---- AgentLoop 合并逻辑 ----
-                elif req_type == "agentloop_merge":
-                    from src.evolve import agentloop_request_handle
-
-                    # agentloop 沙盒结构：agentloop_workplace/<uuid>/<name>.yaml（单文件）
-                    workplace_id, name = _split_merge_target(target)
-                    workplace_root = os.path.join(
-                        AGENT_VM_DIR, "agentloop_workplace", workplace_id
-                    )
-                    if name and os.path.isfile(
-                        os.path.join(workplace_root, f"{name}.yaml")
-                    ):
-                        sys_note = agentloop_request_handle(
-                            workplace_root, name, is_approved=True
-                        )
-                        feedback = f"{sys_note}\n(用户批注: {feedback})"
-                    else:
-                        feedback = f"合并失败：未找到沙盒对象 '{target}'（应为 'uuid/范式名'）。"
-                # ---- Graph 合并逻辑 ----
-                elif req_type == "graph_merge":
-                    from src.evolve import graph_request_handle
-
-                    # graph 沙盒结构：graph_workplace/<uuid>/<name>/graph.json（文件夹）
-                    workplace_id, name = _split_merge_target(target)
-                    workplace_root = os.path.join(
-                        AGENT_VM_DIR, "graph_workplace", workplace_id
-                    )
-                    if name and os.path.isfile(
-                        os.path.join(workplace_root, name, "graph.json")
-                    ):
-                        sys_note = graph_request_handle(
-                            workplace_root, name, is_approved=True
-                        )
-                        feedback = f"{sys_note}\n(用户批注: {feedback})"
-                    else:
-                        feedback = (
-                            f"合并失败：未找到沙盒对象 '{target}'（应为 'uuid/图名'）。"
-                        )
             except Exception as e:
                 approved = False
                 feedback = f"用户已同意，但执行失败: {str(e)}。{feedback}"

@@ -8,8 +8,6 @@ from __future__ import annotations
 MERGE_REQUEST_TYPES = (
     "skill_merge",
     "sensor_merge",
-    "agentloop_merge",
-    "graph_merge",
 )
 
 # 这些类型批准后由后台任务接管，不需要再自动下发文件权限

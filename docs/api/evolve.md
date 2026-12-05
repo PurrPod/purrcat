@@ -428,7 +428,7 @@ curl 'http://127.0.0.1:8000/api/evolve/diff?workplace_id=wp-001&name=my-skill&ty
 
 ## POST `/api/evolve/handle`
 
-处理进化合并请求（人工审批）。
+处理进化合并请求。skill / sensor 通常经审批请求进入此端点；agentloop / graph 的 Agent 侧合并已免审批，此端点仍可用于前端手动合并。合并成功后对应沙盒工作区会被删除。
 
 **请求**
 

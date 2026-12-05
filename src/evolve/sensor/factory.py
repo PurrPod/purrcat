@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime
 
 from src.evolve.common.git import commit_paths, ensure_git_repo
-from src.evolve.common.paths import latest_iteration_dir
+from src.evolve.common.paths import latest_iteration_dir, remove_workplace_dir
 from src.evolve.common.templates import write_goal
 from src.utils.config import (
     SENSOR_EXTENSION_DIR,
@@ -330,11 +330,14 @@ def sensor_request_handle(
         else f"⚠️ 协议体检提醒（不阻止合并）: {verdict_text}；建议重跑 KernelUpgrade(action='test', type='sensor') 后再发布"
     )
 
+    remove_workplace_dir(workplace_root)
+
     return (
         f"🎉 审批通过！Sensor '{sensor_name}' 成功合并。\n"
         f"📁 正式路径: {target_path}\n"
         f"{verdict_note}\n"
         f"⚙️ 已写入 activate_sensor.json（enabled=true，含 {len(merged_env)} 个环境变量声明），"
         f"系统正在后台热重启 Sensor 线程池。{auth_hint}\n"
+        f"🧹 沙盒工作区已清理。\n"
         f"Git: {commit_msg}"
     )

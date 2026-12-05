@@ -5,12 +5,10 @@
 ACTIONS = ("create", "upgrade", "merge", "test")
 TYPES = ("skill", "sensor", "graph", "agentloop", "ui-plugin")
 
-# 合并请求类型映射（ui-plugin 无合并概念：直接写盘即生效）
+# 合并请求类型映射（agentloop/graph 免审批直接合并；ui-plugin 无合并概念）
 MERGE_REQUEST_TYPES = {
     "skill": "skill_merge",
     "sensor": "sensor_merge",
-    "agentloop": "agentloop_merge",
-    "graph": "graph_merge",
 }
 
 
