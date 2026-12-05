@@ -106,6 +106,7 @@ def test_local_file_links_route_to_preview_plugin(repo_root):
     assert "takePendingPreviewFolder" in links_ts
     assert "preview.takePendingFile" in actions_ts
     assert "preview.takePendingFolder" in actions_ts
+    assert "case 'preview.openFolder':" in actions_ts
     assert "preview.openFile" in history_js
     assert "openPreview(" not in history_js
     # 目录/文件必须由后端 stat 判定（沙盒→宿主机映射），不能靠扩展名猜

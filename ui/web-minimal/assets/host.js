@@ -6959,8 +6959,9 @@
       // 网页链接统一路由：主进程拦下的 target=_blank/window.open 与插件显式调用都走这里
       case "browser.openUrl":
         return openUrlInBrowserPanel(payload.url);
-      // 本地文件链接：交给声明 filePreview 能力的面板插件预览
+      // 本地文件/目录链接：交给声明 filePreview 能力的面板插件预览
       case "preview.openFile":
+      case "preview.openFolder":
         return openFileInPreviewPanel(payload.path);
       // 插件加载完成/重新挂载后主动取一次待预览文件，避免事件投递早于监听器
       case "preview.takePendingFile":
