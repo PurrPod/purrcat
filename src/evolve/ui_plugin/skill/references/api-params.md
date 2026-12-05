@@ -17,7 +17,7 @@ OpenAPI 的请求体字段已带 `description`，字段语义优先以运行时 
 | `inputs` | worker 初始输入；agentloop worker 只接受 `prompt`，graph 按其输入 schema。 |
 | `plugin_id` | UI 插件 id；任务 `source` 记为 `ui:<plugin_id>`。 |
 | `source` | 任务/消息来源；插件不要伪造，经宿主 action 会自动填。 |
-| `type`（evolve） | `skill` / `mcp` / `sensor` / `agentloop` / `graph`，默认 `skill`。 |
+| `type`（evolve） | `skill` / `sensor` / `agentloop` / `graph` / `ui-plugin`，默认 `skill`。 |
 | `workplace_id` / `name` | 进化工厂沙盒 id 与产物名；`workplace_id` 由 `GET /api/evolve/list` 返回。 |
 | `date`（Note） | `YYYY-MM-DD`，非法日期返回 400。 |
 | `q`（memory search） | 检索词；空串返回空。`mode=regex` 时作为正则表达式，`mode=date` 时作为 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:MM`。 |

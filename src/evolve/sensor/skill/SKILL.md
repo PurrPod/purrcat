@@ -15,7 +15,7 @@ Sensor 是一个独立常驻子进程，由宿主 SensorManager 用 `uv run <nam
 的单行 JSON-RPC（ACP 方言）与网关通信：外部事件经 `session/prompt` 注入当前活跃会话，
 Agent 回复经 `session/update` 交给你转发到外部渠道。
 
-不适用：给 Agent 增加工具 → MCP；界面 → UI 插件；多步编排 → Graph。
+不适用：给 Agent 增加本地工具 → Skill 的 `scripts/` CLI 工具；界面 → UI 插件；多步编排 → Graph。
 
 ## 动手顺序（SOP）
 

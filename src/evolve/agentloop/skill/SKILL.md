@@ -13,7 +13,7 @@ version: 1.0.0
 
 用一份 YAML 声明**每一轮循环在哪些阶段注入什么内容、执行什么检查**，从而定制 Agent 的思考与行动流程。
 
-不适用：多步工作流 → Graph；外部事件注入 → Sensor；给 Agent 增加工具 → MCP。
+不适用：多步工作流 → Graph；外部事件注入 → Sensor；给 Agent 增加本地工具 → Skill 的 `scripts/` CLI 工具。
 
 ## 动手顺序（SOP）
 

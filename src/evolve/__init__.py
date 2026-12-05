@@ -1,5 +1,5 @@
 """
-Skill / Sensor / UI 插件 进化工厂模块 (evolve/__init__.py)
+Skill / Sensor / Graph / AgentLoop / UI 插件 进化工厂模块 (evolve/__init__.py)
 
 采用纯沙盒拷贝模式，从架构层面切断所有潜在风险。
 Agent 在完全独立的 UUID 沙盒中工作，折腾坏了直接删，折腾好了由宿主机负责接管、Diff、合并和 Commit。
@@ -12,6 +12,8 @@ Agent 在完全独立的 UUID 沙盒中工作，折腾坏了直接删，折腾�
 - run_skill_eval_background: 自动化 Skill 沙盒测试
 - sensor_factory_init: 初始化 Sensor 沙盒（单文件 ACP 子进程）
 - run_sensor_eval_background: 自动化 Sensor 协议体检
+- graph_factory_init / graph_request_handle: 初始化与合并 Graph 沙盒
+- agentloop_factory_init / agentloop_request_handle: 初始化与合并 AgentLoop 沙盒
 - ui_plugin_init: 生成 web-minimal UI 插件框架，并把开发手册拷进插件目录的 guide/（宿主直接扫描，无 UUID 沙盒）
 
 架构优势：
@@ -20,7 +22,7 @@ Agent 在完全独立的 UUID 沙盒中工作，折腾坏了直接删，折腾�
 3. 渐进式指导：通过随沙盒拷贝的开发手册（guide/SKILL.md + references/）充当隐式的 Agent Prompt
 4. 版本控制自动化：自动接管 Git 仓库的初始化、追踪与标准化 Commit Message 生成
 5. 完整的 Git Flow：Fork → Pull Request → Merge → Revert
-6. 自动化测试：l0 格式校验 → l1 Trigger → l3 skill-eval 串行执行，阶段结果落盘为结构化 JSON
+6. 自动化测试：l0 格式校验 → l1 Trigger → l2 CLI 工具检查 → l3 skill-eval 串行执行，阶段结果落盘为结构化 JSON
 """
 
 from .skill.factory import (

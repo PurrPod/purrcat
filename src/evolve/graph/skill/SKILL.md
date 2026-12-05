@@ -15,7 +15,7 @@ version: 1.0.0
 Graph（任务图 / 工作流）是任务编排中枢：用**节点（Node）+ 边（Edge）**描述一条多步骤工作流，
 由运行时引擎按拓扑顺序执行。
 
-不适用：单轮循环注入/检查 → AgentLoop；外部事件注入 → Sensor；给 Agent 增加工具 → MCP。
+不适用：单轮循环注入/检查 → AgentLoop；外部事件注入 → Sensor；给 Agent 增加本地工具 → Skill 的 `scripts/` CLI 工具。
 
 ## 动手顺序（SOP）
 
