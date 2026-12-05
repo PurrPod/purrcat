@@ -1322,7 +1322,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop |
 | workplace_id | string | 是 | 沙盒工作区 id |
 | name | string | 是 | 插件名称 |
 | is_approved | boolean | 是 | 是否通过本次加工结果 |
@@ -1345,7 +1345,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 | 工厂类型：skill / mcp / graph / agentloop / sensor |
+| type | string | 否 | 工厂类型：skill / graph / agentloop / sensor |
 | name | string | 是 | 插件名称，同时作为沙盒目录名 |
 | is_upgrade | boolean | 是 | 是否在已有插件上升级：true 时把现有产物复制进沙盒 |
 | goal | string | 否 | 本次构建目标；skill 写入 evals/trace_to_skill.json，其他工厂写入 GOAL.md |
@@ -1438,7 +1438,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop |
 | workplace_id | string | 是 | 沙盒工作区 id |
 
 #### 响应
@@ -1458,7 +1458,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop |
 | name | string | 是 | 插件名称 |
 
 #### 响应
@@ -1539,7 +1539,7 @@ ACP 接入状态：relay 部署情况 / 端口 / uv 可用性
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop / mcp |
+| type | string | 否 | 工厂类型：skill / sensor / graph / agentloop |
 | workplace_id | string | 是 | 沙盒工作区 id |
 | name | string | 是 | 插件名称 |
 | session_id | string | 否 | 用于跑评测的会话 id |

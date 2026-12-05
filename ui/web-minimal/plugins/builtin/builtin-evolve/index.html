@@ -551,7 +551,7 @@
  * 插件管理（builtin-evolve）插件核心：样式 token + 通用工具 + 标签路由
  *
  * 各标签实现位于 js/*.js，通过 EV.register(id, { mount(root) }) 注册：
- *   id ∈ 'skill' | 'mcp' | 'graph' | 'agentloop' | 'sensor'
+ *   id ∈ 'skill' | 'graph' | 'agentloop' | 'sensor'
  *   mount(root)：首次激活时调用一次；root 已清空，模块自行渲染并保留 DOM。
  *
  * 可用工具（window.EV）：
@@ -1021,7 +1021,7 @@
   // ---------- 模块加载完成后构建标签 ----------
   window.EVOLVE_BOOT = function () {
     buildTabs();
-    var first = ['skill', 'mcp', 'graph', 'agentloop', 'sensor'].filter(function (id) { return registry[id]; });
+    var first = ['skill', 'graph', 'agentloop', 'sensor'].filter(function (id) { return registry[id]; });
     if (first.length === 0) {
       stageEl.innerHTML = '<div class="center"><div class="big">没有可用的标签</div></div>';
       return;
@@ -1032,7 +1032,6 @@
 })();
 </script>
 <script src="js/skill.js"></script>
-<script src="js/mcp.js"></script>
 <script src="js/graph.js"></script>
 <script src="js/agentloop.js"></script>
 <script src="js/sensor.js"></script>
@@ -1048,7 +1047,6 @@
 
   var TYPES = [
     { id: 'skill', label: '技能', icon: 'flask' },
-    { id: 'mcp', label: 'MCP工具', icon: 'puzzle' },
     { id: 'graph', label: 'Graph', icon: 'graph' },
     { id: 'agentloop', label: 'Agent Loop', icon: 'loop' },
     { id: 'sensor', label: '传感器', icon: 'zap' }
@@ -1102,16 +1100,6 @@
         var skills = await EV.api.get('/api/tools/skills');
         out = (Array.isArray(skills) ? skills : []).map(function (s) {
           return { name: s.name || s.dir_name || '', desc: s.description || '' };
-        });
-      } else if (id === 'mcp') {
-        var mcps = await EV.api.get('/api/tools/mcp/list');
-        var toolsByServer = {};
-        try { toolsByServer = (await EV.api.get('/api/tools/mcp')) || {}; } catch (e) { toolsByServer = {}; }
-        out = (Array.isArray(mcps) ? mcps : []).map(function (m) {
-          var name = typeof m === 'string' ? m : (m.name || '');
-          var tools = Array.isArray(toolsByServer[name]) ? toolsByServer[name] : [];
-          var desc = (typeof m === 'object' && m && m.description) ? m.description : '';
-          return { name: name, desc: desc || (tools.length ? tools.length + ' 个工具' : '已配置的 MCP 服务器') };
         });
       } else if (id === 'graph') {
         var graphs = await EV.api.get('/api/graphs');
@@ -1203,7 +1191,6 @@
   function deleteConfirmText(item) {
     if (item.kind === 'sandbox') return '将彻底删除沙盒「' + item.name + '」的工作区文件，不可恢复。';
     if (item.type === 'skill') return '将删除已安装技能「' + item.name + '」的整个目录。';
-    if (item.type === 'mcp') return '将删除 MCP「' + item.name + '」的配置，并清理本地源码（若有）。';
     if (item.type === 'sensor') return '将删除 Sensor「' + item.name + '」的配置与代码文件。';
     if (item.type === 'graph') return '将删除 Graph「' + item.name + '」的整个目录。';
     if (item.type === 'agentloop') return '将删除 AgentLoop「' + item.name + '」的 YAML 文件。';
@@ -1237,8 +1224,6 @@
         );
       } else if (item.type === 'skill') {
         await EV.api.post('/api/tools/skills/uninstall', { name: item.name });
-      } else if (item.type === 'mcp') {
-        await EV.api.post('/api/tools/mcp/uninstall', { name: item.name });
       } else if (item.type === 'sensor') {
         await EV.api.post('/api/tools/market/sensors/uninstall', { name: item.name });
       } else if (item.type === 'graph') {
@@ -1380,7 +1365,7 @@
   }
 
   function bindSandboxActions(item) {
-    var compact = item.type === 'skill' || item.type === 'sensor' || item.type === 'mcp' || item.type === 'graph';
+    var compact = item.type === 'skill' || item.type === 'sensor' || item.type === 'graph';
     if (item.kind !== 'sandbox' || !compact) {
       EV.setActions([]);
       return;
@@ -1397,8 +1382,8 @@
     detailMetaEl.innerHTML = '';
     titleActionsEl.innerHTML = '';
     if (item.kind === 'sandbox') {
-      // 技能详情页不再提供「打开文件夹」；MCP / 传感器仍保留
-      if (item.type === 'mcp' || item.type === 'sensor') {
+      // 技能详情页不再提供「打开文件夹」；传感器仍保留
+      if (item.type === 'sensor') {
         titleActionsEl.appendChild(revealButton(item));
       }
     } else if (item.enabled === false) {

@@ -28,12 +28,12 @@ def get_pending_requests() -> list:
 
 
 def kick_pending_skill_tests():
-    """主进程轮询钩子：为新的 skill_test 请求自动启动 l0 + l1 免审测试。
+    """主进程轮询钩子：为新的 skill_test 请求自动启动 l0 + l1 + l2 免审测试。
 
     Request 工具运行在隔离子进程中，无法在那里起后台线程（会随子进程退出被杀），
     故由主进程在 /api/requests 轮询时接管：发现未启动预检的 skill_test 请求，
-    在主进程内串行运行 l0 → l1。失败由后台线程把请求标记为 failed；通过后等待
-    l3 审批，本地无 skill_eval 图时标记为 l1_only。
+    在主进程内串行运行 l0 → l1 → l2。失败由后台线程把请求标记为 failed；通过后等待
+    l3 审批，本地无 skill_eval 图时标记为 l2_only。
     """
     if not os.path.exists(REQUESTS_FILE):
         return
@@ -191,7 +191,7 @@ def resolve_request(
                         feedback = (
                             f"用户已批准 l3 盲测，技能 '{skill_name}' 的 skill-eval "
                             f"已在后台启动，完成后将通过系统级通知汇报结果，请挂起等待，"
-                            f"禁止轮询。（l0 与 l1 此前已免审串行完成）\n(用户批注: {feedback})"
+                            f"禁止轮询。（l0、l1 与 l2 此前已免审串行完成）\n(用户批注: {feedback})"
                         )
                     else:
                         approved = False
@@ -211,21 +211,6 @@ def resolve_request(
                         feedback = f"{sys_note}\n(用户批注: {feedback})"
                     else:
                         feedback = f"合并失败：未找到沙盒对象 '{target}'（应为 'uuid/技能名'）。"
-                # ---- MCP 合并逻辑 ----
-                elif req_type == "mcp_merge":
-                    from src.evolve import mcp_request_handle
-
-                    workplace_id, name = _split_merge_target(target)
-                    workplace_root = os.path.join(
-                        AGENT_VM_DIR, "mcp_workplace", workplace_id
-                    )
-                    if name and os.path.isdir(os.path.join(workplace_root, name)):
-                        sys_note = mcp_request_handle(
-                            workplace_root, name, is_approved=True
-                        )
-                        feedback = f"{sys_note}\n(用户批注: {feedback})"
-                    else:
-                        feedback = f"合并失败：未找到沙盒对象 '{target}'（应为 'uuid/MCP名'）。"
                 # ---- Sensor 合并逻辑 ----
                 elif req_type == "sensor_merge":
                     from src.evolve import sensor_request_handle

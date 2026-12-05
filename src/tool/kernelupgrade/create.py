@@ -3,7 +3,6 @@
 from src.tool.utils.format import error_response, text_response
 from src.evolve import (
     skill_improve_init,
-    mcp_improve_init,
     sensor_factory_init,
     ui_plugin_init,
     agentloop_factory_init,
@@ -19,15 +18,6 @@ def create_module(t: str, target: str) -> dict:
         if not workplace_id:
             return error_response(sys_note, "Skill 创建失败")
         return text_response(f"{sys_note}", f"{target} 进化沙盒已就绪")
-
-    if t == "mcp":
-        sys_note, workplace_id = mcp_improve_init(target)
-        if not workplace_id:
-            return error_response(sys_note, "MCP 创建失败")
-        return text_response(
-            f"全新 MCP Server 沙盒构建完成！\n\n{sys_note}",
-            f"{target} MCP已创建",
-        )
 
     if t == "sensor":
         sys_note, workplace_id = sensor_factory_init(target, is_upgrade=False)

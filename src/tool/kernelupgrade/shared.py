@@ -3,12 +3,11 @@
 # action × type 全矩阵：create/upgrade 建沙盒，merge/test 由本工具代发 Request
 # （Agent 不再直接向 Request 传 test/merge）。
 ACTIONS = ("create", "upgrade", "merge", "test")
-TYPES = ("skill", "mcp", "sensor", "graph", "agentloop", "ui-plugin")
+TYPES = ("skill", "sensor", "graph", "agentloop", "ui-plugin")
 
 # 合并请求类型映射（ui-plugin 无合并概念：直接写盘即生效）
 MERGE_REQUEST_TYPES = {
     "skill": "skill_merge",
-    "mcp": "mcp_merge",
     "sensor": "sensor_merge",
     "agentloop": "agentloop_merge",
     "graph": "graph_merge",

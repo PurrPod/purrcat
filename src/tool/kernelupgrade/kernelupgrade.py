@@ -17,9 +17,9 @@ def KernelUpgrade(action: str, type: str, target: str, **kwargs) -> dict:
     - action="create" : 在隔离沙盒中搭建某 type 的全新骨架
     - action="upgrade": 把正式区里已存在的该 type 对象（含配置）搬进沙盒
     - action="merge"  : 代发合并审批请求（相当于原 Request 的 *_merge）
-    - action="test"   : 代发架构级测试（skill/sensor 走审批队列，mcp 直接后台评测）
+    - action="test"   : 代发架构级测试（skill/sensor 走审批队列，graph/agentloop 直跑静态校验）
 
-    type ∈ {skill, mcp, sensor, graph, agentloop, ui-plugin}
+    type ∈ {skill, sensor, graph, agentloop, ui-plugin}
     target: 一般为名字；merge/test 时为沙盒前缀 "uuid/名字"
     """
     try:

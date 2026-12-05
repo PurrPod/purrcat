@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/evolve", tags=["Evolution Factory"])
 class InitReq(BaseModel):
     type: str = Field(
         default="skill",
-        description="工厂类型：skill / mcp / graph / agentloop / sensor",
+        description="工厂类型：skill / graph / agentloop / sensor",
     )
     name: str = Field(description="插件名称，同时作为沙盒目录名")
     is_upgrade: bool = Field(
@@ -40,7 +40,7 @@ class FileUpdateReq(BaseModel):
 class TestRunReq(BaseModel):
     type: str = Field(
         default="skill",
-        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+        description="工厂类型：skill / sensor / graph / agentloop",
     )
     workplace_id: str = Field(description="沙盒工作区 id")
     name: str = Field(description="插件名称")
@@ -50,7 +50,7 @@ class TestRunReq(BaseModel):
 class HandleReq(BaseModel):
     type: str = Field(
         default="skill",
-        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+        description="工厂类型：skill / sensor / graph / agentloop",
     )
     workplace_id: str = Field(description="沙盒工作区 id")
     name: str = Field(description="插件名称")
@@ -63,7 +63,7 @@ class HandleReq(BaseModel):
 class RollbackReq(BaseModel):
     type: str = Field(
         default="skill",
-        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+        description="工厂类型：skill / sensor / graph / agentloop",
     )
     name: str = Field(description="插件名称")
 
@@ -75,7 +75,7 @@ class ParadigmSaveReq(BaseModel):
 class RevealReq(BaseModel):
     type: str = Field(
         default="skill",
-        description="工厂类型：skill / sensor / graph / agentloop / mcp",
+        description="工厂类型：skill / sensor / graph / agentloop",
     )
     workplace_id: str = Field(description="沙盒工作区 id")
 

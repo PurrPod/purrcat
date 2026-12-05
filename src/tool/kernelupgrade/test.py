@@ -3,7 +3,6 @@
 全部免审（除 skill 盲测需用户批准外）：
 - skill：代发 skill_test（Trigger 免审 + 盲测审批）
 - sensor：代发 sensor_test（宿主扮网关体检）
-- mcp：直接后台串行评测（l0 配置与结构 → l1 注册与执行 → l2 意图检索，需先产出 schema_dump.json）
 - agentloop / graph：宿主侧直跑静态三重校验（与合并网关同一套权威校验）
 - ui-plugin：无架构级测试，需 Agent 沙盒自测
 """
@@ -14,7 +13,6 @@ from src.tool.utils.format import error_response, text_response
 from src.tool.request.request_operations import submit_request
 from src.utils.config import AGENT_VM_DIR
 from src.utils.graph_api import graph_file
-from src.evolve import run_mcp_eval_background
 from .shared import parse_workplace_target
 
 
@@ -23,8 +21,6 @@ def test_module(t: str, target: str) -> dict:
         return _test_skill(target)
     if t == "sensor":
         return _test_sensor(target)
-    if t == "mcp":
-        return _test_mcp(target)
     if t == "agentloop":
         return _test_agentloop(target)
     if t == "graph":
@@ -51,26 +47,26 @@ def _test_skill(target: str) -> dict:
     )
 
     trigger_note = (
-        "测试流水线按 l0 格式校验 → l1 Trigger → l3 skill-eval 严格串行执行，"
-        "任一前序阶段失败立即终止；l0 与 l1 无需审批，系统即将自动启动，"
+        "测试流水线按 l0 格式校验 → l1 Trigger → l2 CLI 工具检查 → l3 skill-eval 严格串行执行，"
+        "任一前序阶段失败立即终止；l0、l1 与 l2 无需审批，系统即将自动启动，"
         "完成后通过系统级通知汇报结果。"
     )
     if not has_graph:
         trigger_note += (
-            "\n注意：本地无 skill_eval 测试图，l0/l1 通过后 l3 将被跳过；"
+            "\n注意：本地无 skill_eval 测试图，l0/l1/l2 通过后 l3 将被跳过；"
             "如需完整盲测，请用户先安装 skill_eval 测试图，再重新提交申请。"
         )
         blind_note = ""
     else:
         blind_note = (
-            "\nl0/l1 通过后，l3 盲测申请会提交用户审批，获批后系统将自动在后台运行，"
+            "\nl0/l1/l2 通过后，l3 盲测申请会提交用户审批，获批后系统将自动在后台运行，"
             "期间请挂起等待，禁止轮询。"
         )
     uuid = target.split("/")[0]
     skill_name = target.split("/")[-1]
     artifact_note = (
         f"\n产物目录：`/agent_vm/skill_workplace/{uuid}/{skill_name}/evals/iterations/iteration-N/`"
-        "（N 为迭代序号；每个测试单元一个 JSON：l0.json / l1.json / l3.json，"
+        "（N 为迭代序号；每个测试单元一个 JSON：l0.json / l1.json / l2.json / l3.json，"
         "失败时后续阶段不再产出）"
     )
     return text_response(
@@ -101,85 +97,6 @@ def _test_sensor(target: str) -> dict:
         "（N 为迭代序号；内含 benchmark.json、handshake.json、report.html、sensor_stderr.log）",
         f"sensor_test 已受理: {result['id']}",
     )
-
-
-def _test_mcp(target: str) -> dict:
-    """MCP 测试：宿主侧读取沙盒快照，串行执行 l0 配置与结构 → l1 注册与执行 → l2 意图检索。"""
-    pair = parse_workplace_target(target)
-    if not pair:
-        return error_response(
-            f"执行失败：target 格式不正确，应为 'uuid/mcp_name'。当前输入为: '{target}'",
-            "路径格式错误",
-        )
-    workplace_id, mcp_name = pair
-
-    mcp_dir = os.path.join(AGENT_VM_DIR, "mcp_workplace", workplace_id, mcp_name)
-    if not os.path.isdir(mcp_dir):
-        return error_response(
-            f"执行被拒绝：未找到沙盒工作区 '{target}'，请确认 workplace_id 与 MCP 名无误。",
-            "沙盒不存在",
-        )
-    evals_file = os.path.join(mcp_dir, "evals", "evals.json")
-    if not os.path.exists(evals_file):
-        return error_response(
-            "执行被拒绝：沙盒内未找到 `evals/evals.json`，测试流水线无用例可跑。\n"
-            "请先编写测试用例再申请测试。",
-            "缺少测试用例",
-        )
-
-    schema_path = os.path.join(mcp_dir, "evals", "outputs", "schema_dump.json")
-    if not os.path.exists(schema_path):
-        return error_response(
-            "执行被拒绝：未检测到测试前置产物！\n\n"
-            "由于当前 MCP 还处于沙盒开发期，你必须先亲自在沙盒里测试 scripts/evaluation.py 能否跑通！\n"
-            "只有当上述脚本成功执行，并生成了 `evals/outputs/schema_dump.json` 之后，你才有资格调用测试！",
-            "缺失前置产物",
-        )
-
-    stale_warning = _stale_schema_warning(schema_path)
-    from src.agent.manager import manager
-
-    run_mcp_eval_background(workplace_id, mcp_name, manager.get_active_session_id())
-
-    msg = (
-        f"MCP '{mcp_name}' 的 l0 → l1 → l2 串行测试流水线已在后台启动！\n"
-        f"提示：测试完成后系统会主动推送结果报告，请耐心等待系统级通知。\n"
-        f"产物目录：`/agent_vm/mcp_workplace/{workplace_id}/{mcp_name}/iteration-N/`"
-        "（N 为迭代序号；内含 l0.json / l1.json / l2.json，前序阶段失败时后续阶段不再产出）"
-    )
-    if stale_warning:
-        msg = f"{stale_warning}\n\n{msg}"
-    return text_response(msg, f"{mcp_name} 宿主机评测中")
-
-
-def _stale_schema_warning(schema_path: str) -> str:
-    """过期提醒（不拦截）：schema_dump 可能是旧代码生成的、会静默假绿。
-    比对"快照时间"与"最近源码(含 evals.json)时间"，快照更旧时在返回消息里提醒，
-    让 Agent 自行判断是否重跑刷新。"""
-    mcp_dir = os.path.abspath(os.path.join(schema_path, "..", "..", ".."))
-    schema_mtime = os.path.getmtime(schema_path)
-
-    skip = (".venv", "venv", "__pycache__", "node_modules", ".git", "scripts")
-    newest_src = 0.0
-    for dirpath, dirnames, filenames in os.walk(mcp_dir):
-        dirnames[:] = [d for d in dirnames if d not in skip]
-        for fn in filenames:
-            if fn.endswith(".py"):
-                newest_src = max(
-                    newest_src, os.path.getmtime(os.path.join(dirpath, fn))
-                )
-    evals_json = os.path.join(mcp_dir, "evals", "evals.json")
-    if os.path.exists(evals_json):
-        newest_src = max(newest_src, os.path.getmtime(evals_json))
-
-    if schema_mtime < newest_src:
-        return (
-            "**注意：测试快照可能已过期！**\n"
-            "源码/工具描述相较 `schema_dump.json` 有新改动，当前快照可能仍是旧代码生成的，"
-            "报告会用旧描述渲染。若确实改了描述/逻辑，请先在沙盒重跑 "
-            "`python scripts/evaluation.py` 刷新快照后再测；若改动无关描述，可忽略本提醒。"
-        )
-    return ""
 
 
 # ==========================================

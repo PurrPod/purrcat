@@ -6,13 +6,12 @@ import shutil
 from src.tool.utils.format import error_response, text_response
 from src.evolve import (
     skill_improve_init,
-    mcp_upgrade_init,
     sensor_factory_init,
     agentloop_factory_init,
     graph_factory_init,
 )
 from src.evolve.ui_plugin.factory import ensure_ui_plugin_guide
-from .shared import data_root, record_trace_meta
+from .shared import record_trace_meta
 
 
 def upgrade_module(t: str, target: str) -> dict:
@@ -24,26 +23,6 @@ def upgrade_module(t: str, target: str) -> dict:
         return text_response(
             f"{target} 技能沙盒已就绪！\n\n{sys_note}",
             f"{target} 技能沙盒已就绪",
-        )
-
-    if t == "mcp":
-        # 只有落在受管目录（~/.purrcat/mcps）里的 MCP 才有源码可拷；
-        # 外部下载型 MCP（仅注册在 mcp_config.json，源码不在受管目录）无法升级。
-        managed_dir = os.path.join(data_root(), "mcps", target)
-        if not os.path.isdir(managed_dir):
-            return error_response(
-                f"无法升级 MCP '{target}'：受管源码目录 {managed_dir} 不存在。\n\n"
-                "只有源码由本系统落地到受管 mcps 目录（官方市场安装或经 KernelUpgrade 合并过）"
-                "的 MCP 才支持沙盒升级；从外部自行下载/仅配置在 mcp_config.json 里的 MCP 没有受管源码，"
-                "无法搬入沙盒。若需改动它，请改为新建一个受管 MCP。",
-                "无可升级的受管 MCP 源码",
-            )
-        sys_note, workplace_id = mcp_upgrade_init(target)
-        if not workplace_id:
-            return error_response(sys_note, "MCP 升级失败")
-        return text_response(
-            f"{target} MCP沙盒已就绪！\n\n{sys_note}",
-            f"{target} MCP沙盒已就绪",
         )
 
     if t == "sensor":

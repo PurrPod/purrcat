@@ -248,7 +248,7 @@
           },
           "type": {
             "default": "skill",
-            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
+            "description": "工厂类型：skill / sensor / graph / agentloop",
             "title": "Type",
             "type": "string"
           },
@@ -327,7 +327,7 @@
           },
           "type": {
             "default": "skill",
-            "description": "工厂类型：skill / mcp / graph / agentloop / sensor",
+            "description": "工厂类型：skill / graph / agentloop / sensor",
             "title": "Type",
             "type": "string"
           }
@@ -655,7 +655,7 @@
         "properties": {
           "type": {
             "default": "skill",
-            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
+            "description": "工厂类型：skill / sensor / graph / agentloop",
             "title": "Type",
             "type": "string"
           },
@@ -680,7 +680,7 @@
           },
           "type": {
             "default": "skill",
-            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
+            "description": "工厂类型：skill / sensor / graph / agentloop",
             "title": "Type",
             "type": "string"
           }
@@ -784,7 +784,7 @@
           },
           "type": {
             "default": "skill",
-            "description": "工厂类型：skill / sensor / graph / agentloop / mcp",
+            "description": "工厂类型：skill / sensor / graph / agentloop",
             "title": "Type",
             "type": "string"
           },

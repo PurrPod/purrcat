@@ -1,6 +1,6 @@
 """UI 插件工厂：在 AgentVM 沙盒里生成 web-minimal 插件的文件框架。
 
-与 Skill / MCP / Sensor 工厂不同，UI 插件不需要 UUID 工作区与 Git 流程：
+与 Skill / Sensor 工厂不同，UI 插件不需要 UUID 工作区与 Git 流程：
 宿主（src/server/api/webmin.py）把 ``AGENT_VM_DIR/ui-plugin/*`` 直接当作一个插件根目录
 扫描，所以这里写下的文件就是"已安装的插件"，改完让用户刷新页面即可看到。
 

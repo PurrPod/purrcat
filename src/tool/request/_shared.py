@@ -7,7 +7,6 @@ from __future__ import annotations
 
 MERGE_REQUEST_TYPES = (
     "skill_merge",
-    "mcp_merge",
     "sensor_merge",
     "agentloop_merge",
     "graph_merge",

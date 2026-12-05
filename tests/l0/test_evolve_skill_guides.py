@@ -1,18 +1,15 @@
-"""Sensor / MCP 工厂把开发手册拷进沙盒 guide/（SPEC-055）。"""
+"""Sensor / AgentLoop / Graph 工厂把开发手册拷进沙盒 guide/（SPEC-055）。"""
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
 from src.evolve.agentloop import factory as agentloop_factory
 from src.evolve.graph import factory as graph_factory
-from src.evolve.mcp import factory as mcp_factory
 from src.evolve.sensor import factory as sensor_factory
 
 SENSOR_REFS = ("protocol", "config", "testing", "research")
-MCP_REFS = ("architecture", "testing", "config", "mcp-apps")
 AGENTLOOP_REFS = ("runtime", "stages", "validation")
 GRAPH_REFS = ("schema", "wiring", "validation")
 
@@ -44,87 +41,6 @@ def test_sensor_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
 
     assert "guide" in note and "SKILL.md" in note
     assert "GUIDE.md" not in note
-
-
-def test_mcp_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
-    monkeypatch.setattr(mcp_factory, "AGENT_VM_DIR", str(tmp_path))
-
-    note, workplace_id = mcp_factory.mcp_improve_init("demo", goal="演示目标")
-
-    root = tmp_path / "mcp_workplace" / workplace_id
-    mcp_dir = root / "demo"
-    assert (mcp_dir / "server.py").is_file()
-    assert (mcp_dir / "scripts" / "evaluation.py").is_file()
-    assert (mcp_dir / "evals" / "evals.json").is_file()
-    config = json.loads((mcp_dir / "mcp_config.json").read_text(encoding="utf-8"))
-    assert "description" in config["mcpServers"]["demo"]
-
-    assert "演示目标" in (root / "GOAL.md").read_text(encoding="utf-8")
-
-    guide = root / "guide"
-    skill_md = (guide / "SKILL.md").read_text(encoding="utf-8")
-    assert "references/architecture.md" in skill_md
-    for name in MCP_REFS:
-        assert (guide / "references" / f"{name}.md").is_file()
-    assert (guide / "templates" / "evaluation.py").is_file()
-    assert (guide / "templates" / "evals.json").is_file()
-
-    app_py = (mcp_dir / "app.py").read_text(encoding="utf-8")
-    assert "MCPServer" in app_py
-    assert "FastMCP" not in app_py
-
-    eval_py = (mcp_dir / "scripts" / "evaluation.py").read_text(encoding="utf-8")
-    assert "Client(mcp)" in eval_py
-    assert "_tool_manager." not in eval_py
-
-    setup_ps1 = (mcp_dir / "setup.ps1").read_text(encoding="utf-8-sig")
-    assert ">=3.11" in setup_ps1
-    assert "mcp[cli]>=2" in setup_ps1
-    assert "mcp[cli]<2" not in setup_ps1
-
-    assert "2026-07-28" in skill_md
-    assert "MCPServer" in skill_md
-
-    assert "guide" in note and "SKILL.md" in note
-    assert "GUIDE.md" not in note
-
-
-def test_mcp_merge_keeps_description(tmp_path):
-    """SPEC-062：合并只收敛启动字段，但保留 Agent 填写的 description。"""
-    target = str(tmp_path / "mcps" / "demo")
-    merged = mcp_factory._merged_server_config(
-        {
-            "command": "uv",
-            "args": ["run", "--directory", ".", "server.py"],
-            "env": {"TOKEN": ""},
-            "description": "  查询实时天气  ",
-            "unexpected": "drop-me",
-        },
-        target,
-    )
-
-    assert merged["description"] == "查询实时天气"
-    assert merged["args"] == ["run", "--directory", target, "server.py"]
-    assert merged["env"] == {"TOKEN": ""}
-    assert "unexpected" not in merged
-
-    empty = mcp_factory._merged_server_config({"command": "uv"}, target)
-    assert "description" not in empty
-
-
-def test_mcp_upgrade_refreshes_skill_guide(tmp_path, monkeypatch):
-    monkeypatch.setattr(mcp_factory, "AGENT_VM_DIR", str(tmp_path / "vm"))
-    monkeypatch.setattr(mcp_factory, "DATA_ROOT", str(tmp_path / "data"))
-    source = tmp_path / "data" / "mcps" / "demo"
-    source.mkdir(parents=True)
-    (source / "server.py").write_text("print('demo')\n", encoding="utf-8")
-
-    note, workplace_id = mcp_factory.mcp_upgrade_init("demo", goal="升级目标")
-
-    root = tmp_path / "vm" / "mcp_workplace" / workplace_id
-    assert (root / "demo" / "server.py").is_file()
-    assert (root / "guide" / "SKILL.md").is_file()
-    assert "SKILL.md" in note
 
 
 def test_agentloop_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
@@ -190,7 +106,7 @@ def test_graph_create_ships_skill_into_sandbox(tmp_path, monkeypatch):
 
 
 def test_skill_index_points_to_existing_references():
-    for kind in ("sensor", "mcp", "agentloop", "graph"):
+    for kind in ("sensor", "agentloop", "graph"):
         skill_dir = SKILL_ROOT / kind / "skill"
         text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
         refs = set(re.findall(r"references/([a-z0-9_-]+\.md)", text))
