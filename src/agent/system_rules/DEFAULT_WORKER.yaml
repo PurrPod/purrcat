@@ -23,7 +23,7 @@ hooks:
   on_loop_epoch:
     - injection:
         interval: 10
-        content: "当前上下文使用量达到：@BUDGET"
+        content: "@BUDGET"
   on_loop_end:
     # only ALL check passed can exit the loop
     - tool_use_check:

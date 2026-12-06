@@ -9,9 +9,10 @@ import json
 from src.agent.compression import (
     COMPRESSION_INSTRUCTION,
     SUMMARY_FALLBACK,
-    rebuild_sub_history,
+    main_warning,
+    rebuild_main_history,
     run_summary_attempts,
-    sub_warning,
+    should_auto_compress,
 )
 from src.agent.system_prompt import build_sub_system_prompt
 from src.agent.tool_calls import is_context_compact_tool
@@ -22,7 +23,7 @@ from src.tool.utils.route import (
 )
 from src.harness.utils.tool_helper import extract_tool_calling
 from src.utils.config import get_model_max_token
-from src.utils.context_budget import format_context_budget
+from src.utils.context_budget import format_context_notice
 from src.utils.path import convert_sandbox_path
 from src.agent.session_store import SessionStore
 
@@ -160,7 +161,7 @@ class SubAgentRunner:
         from src.tool import AGENT_TOOL_SCHEMA
 
         max_tokens = get_model_max_token(self.model.model_id or None)
-        if not force and self.window_token < max_tokens:
+        if not force and not should_auto_compress(self.window_token, max_tokens):
             return
 
         print(
@@ -181,17 +182,15 @@ class SubAgentRunner:
             ),
             temp_history,
             instruction=COMPRESSION_INSTRUCTION,
-            warning_text=sub_warning,
+            warning_text=main_warning,
             fallback_text=SUMMARY_FALLBACK,
             warning_prefix="[Warn][SubAgent]",
             error_prefix="[Error][SubAgent] Summary request failed",
         )
 
         try:
-            self.messages = rebuild_sub_history(
-                self.messages,
-                self._build_system_prompt(),
-                summary_text,
+            self.messages = rebuild_main_history(
+                self._build_system_prompt(), summary_text
             )
             print(
                 "[Info][SubAgent] Sub-branch memory summary and safe truncation complete."
@@ -325,7 +324,7 @@ class SubAgentRunner:
                         f"{self.main_session_id}_{self.internal_branch_id}"
                     )
                 if tool_name == "Memo":
-                    args["_budget"] = format_context_budget(
+                    args["_budget"] = format_context_notice(
                         self.window_token,
                         get_model_max_token(self.model.model_id or None),
                     )

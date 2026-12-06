@@ -9,7 +9,20 @@ import datetime
 import json
 from typing import Callable
 
-from src.agent.history import strip_reasoning, system_event
+from src.agent.history import system_event
+
+AUTO_COMPRESS_PERCENT = 90
+
+
+def should_auto_compress(used_tokens, max_tokens) -> bool:
+    """达到模型窗口的 90% 时，即使模型没调用 Memo.add 也应强制压缩。"""
+    try:
+        used = max(0, int(used_tokens or 0))
+        limit = max(0, int(max_tokens or 0))
+    except (TypeError, ValueError):
+        return False
+    return limit > 0 and used * 100 >= limit * AUTO_COMPRESS_PERCENT
+
 
 COMPRESSION_INSTRUCTION = (
     "You are performing a CONTEXT CHECKPOINT COMPACTION.\n"
@@ -21,9 +34,10 @@ COMPRESSION_INSTRUCTION = (
     "- The original user goal that drives this session\n\n"
     "- What remains to be done (clear next steps)\n\n"
     "- Any critical data, examples, or references needed to continue\n\n"
+    "- Files involved, marked with their importance and any notes\n\n"
     "Be concise, structured, and focused on helping the next LLM seamlessly continue the work.\n\n"
-    "调用 Memo 工具（action='add', type='short_term'），把这份交接摘要写入 content；"
-    "系统将只保留这份摘要作为旧上下文。"
+    "Call the Memo tool (action='add', type='short_term') and put this handoff summary in content; "
+    "the system will keep only this summary as the old context."
 )
 
 SUMMARY_HEADER = "【历史记忆总结】"
@@ -35,13 +49,6 @@ def main_warning(attempt: int) -> str:
     return (
         f"【第{attempt}次警告】未使用Memo工具进行记忆总结(或 action 不为 'add')！"
         "请只调用 Memo 工具并将 action 设为 'add'，不要调用其他任何无关工具。"
-    )
-
-
-def sub_warning(attempt: int) -> str:
-    return (
-        f"【第{attempt}次警告】未使用Memo工具进行记忆总结(或 action 不为 'add')！"
-        "请只调用 Memo 工具并将 action 设为 'add'，不要完成无关工作。"
     )
 
 
@@ -136,42 +143,3 @@ def rebuild_main_history(
         {"role": "system", "content": system_prompt},
         system_event(f"{SUMMARY_HEADER}\n{summary_text}", now=now),
     ]
-
-
-def find_safe_split_index(messages: list[dict], keep_recent: int = 10) -> int:
-    """从尾部保留 keep_recent 条，向前推移到不截断工具链的安全位置。"""
-    split_idx = len(messages) - keep_recent
-    if split_idx > 1:
-        while split_idx > 1:
-            curr_msg = messages[split_idx]
-            prev_msg = messages[split_idx - 1]
-            if curr_msg.get("role") == "tool":
-                split_idx -= 1
-                continue
-            if prev_msg.get("role") == "assistant" and prev_msg.get("tool_calls"):
-                split_idx -= 1
-                continue
-            break
-    if split_idx < 1:
-        split_idx = 1
-    return split_idx
-
-
-def rebuild_sub_history(
-    messages: list[dict],
-    system_prompt: str,
-    summary_text: str,
-    *,
-    keep_recent: int = 10,
-    now: datetime.datetime | None = None,
-) -> list[dict]:
-    """子代理压缩后的历史：新系统提示词 + 最近消息 + 总结。"""
-    split_idx = find_safe_split_index(messages, keep_recent)
-    recent_messages = messages[split_idx:]
-    history = (
-        [{"role": "system", "content": system_prompt}]
-        + recent_messages
-        + [system_event(f"{SUMMARY_HEADER}\n{summary_text}", now=now)]
-    )
-    strip_reasoning(history)
-    return history

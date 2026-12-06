@@ -23,7 +23,7 @@ def _handler(hooks: dict | None = None) -> HookHandler:
 def test_default_paradigm_injects_budget_every_10_rounds():
     text = Path(hook_mod.DEFAULT_PARADIGM_PATH).read_text(encoding="utf-8")
 
-    assert "当前上下文使用量达到：@BUDGET" in text
+    assert 'content: "@BUDGET"' in text
     assert "interval: 10" in text
 
 

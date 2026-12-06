@@ -31,9 +31,11 @@ def test_schema_exposes_only_new_actions_and_parameters():
 
 
 def test_get_budget_returns_injected_usage():
-    result = _content(memo_module.Memo(action="get_budget", _budget="38% of 500k"))
+    result = _content(
+        memo_module.Memo(action="get_budget", _budget="当前上下文占用率：38%")
+    )
 
-    assert "38% of 500k" in result
+    assert result == "当前上下文占用率：38%"
 
 
 def test_compact_acknowledges_summary_loop():

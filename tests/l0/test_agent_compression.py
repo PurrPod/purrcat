@@ -5,19 +5,18 @@ from __future__ import annotations
 import datetime
 import json
 
-import pytest
 from types import SimpleNamespace
 
 from src.agent.memory_ops import maybe_update_memo
 from src.agent.compression import (
+    AUTO_COMPRESS_PERCENT,
     COMPRESSION_INSTRUCTION,
     SUMMARY_FALLBACK,
     compression_prompt,
     extract_memo_summary,
-    find_safe_split_index,
     rebuild_main_history,
-    rebuild_sub_history,
     run_summary_attempts,
+    should_auto_compress,
 )
 
 
@@ -47,12 +46,85 @@ def test_memo_compact_triggers_forced_compression():
     assert calls == ["manual"]
 
 
+def test_should_auto_compress_at_90_percent():
+    assert AUTO_COMPRESS_PERCENT == 90
+    assert not should_auto_compress(899, 1000)
+    assert should_auto_compress(900, 1000)
+    assert should_auto_compress(1000, 1000)
+    assert not should_auto_compress(0, 0)
+
+
+def test_run_agent_loop_compresses_before_epoch():
+    from src.agent import lifecycle
+
+    calls = []
+    agent = SimpleNamespace(
+        _check_and_fix_toolchain=lambda: None,
+        _inject_hook_results=lambda *a, **k: None,
+        _get_current_interaction_id=lambda: 7,
+        _truncate_memory_if_needed=lambda: calls.append("compress"),
+        _run_epoch=lambda *a, **k: (calls.append("epoch"), "break")[1],
+    )
+
+    assert lifecycle.run_agent_loop(agent, 7) is False
+    assert calls == ["compress", "epoch"]
+
+
 def test_compression_instruction_uses_handoff_prompt():
     assert "CONTEXT CHECKPOINT COMPACTION" in COMPRESSION_INSTRUCTION
     assert "type='short_term'" in COMPRESSION_INSTRUCTION
     assert "Current progress and key decisions made" in COMPRESSION_INSTRUCTION
     assert "quoted verbatim" in COMPRESSION_INSTRUCTION
     assert "original user goal" in COMPRESSION_INSTRUCTION
+    assert "Files involved" in COMPRESSION_INSTRUCTION
+    assert "importance and any notes" in COMPRESSION_INSTRUCTION
+    assert "keep only this summary as the old context" in COMPRESSION_INSTRUCTION
+
+
+def test_agent_loop_compaction_archives_raw_history_and_rebuilds(tmp_path, monkeypatch):
+    import asyncio
+
+    from src.harness.node.extensions.agent_loop import node as node_mod
+
+    node = node_mod.Node("n1", {})
+    context = SimpleNamespace(
+        checkpoint_dir=str(tmp_path),
+        task_name="task",
+        task_id="task_1",
+        core="model_x",
+        model=SimpleNamespace(chat=lambda **kwargs: None),
+    )
+    handler = SimpleNamespace(
+        execute=lambda *args, **kwargs: [{"inject_prompt": "SYS"}]
+    )
+    messages = [
+        {"role": "user", "content": "old request"},
+        {"role": "assistant", "content": "old answer"},
+    ]
+    monkeypatch.setattr(
+        node_mod, "run_summary_attempts", lambda *args, **kwargs: "交接摘要"
+    )
+    monkeypatch.setattr(node, "_update_global_memo", lambda data: None)
+
+    new_messages = asyncio.run(
+        node._compact_memory(handler, context, messages, reason="manual")
+    )
+
+    assert [m["role"] for m in new_messages] == ["system", "user"]
+    assert new_messages[0]["content"] == "SYS"
+    summary_event = json.loads(new_messages[1]["content"])["events"][0]
+    assert summary_event["content"] == "【历史记忆总结】\n交接摘要"
+
+    archives = list((tmp_path / "nodes" / "n1" / "archives").glob("*.json"))
+    assert len(archives) == 1
+    assert json.loads(archives[0].read_text(encoding="utf-8"))["history"] == messages
+
+    memory_path = tmp_path / "nodes" / "n1" / "memory.jsonl"
+    rewritten = [
+        json.loads(line)
+        for line in memory_path.read_text(encoding="utf-8").splitlines()
+    ]
+    assert rewritten == new_messages
 
 
 def test_extract_memo_summary_reads_short_term_content():
@@ -236,17 +308,6 @@ def test_summary_attempts_network_error_uses_fallback():
     assert summary == SUMMARY_FALLBACK
 
 
-def test_find_safe_split_index_moves_before_dangling_tool_messages():
-    messages = [
-        {"role": "system", "content": "s"},
-        {"role": "assistant", "content": "", "tool_calls": [{"id": "a"}]},
-        {"role": "tool", "tool_call_id": "a"},
-    ] + [{"role": "user", "content": str(i)} for i in range(9)]
-
-    # len=12, keep_recent=10 → split=2；但 2 是 tool，向前移到 1（assistant 带 tool_calls）
-    assert find_safe_split_index(messages, keep_recent=10) == 1
-
-
 def test_rebuild_main_history_keeps_only_system_and_summary():
     history = rebuild_main_history(
         "新系统提示", "总结内容", now=datetime.datetime(2026, 1, 2, 3, 4, 5)
@@ -256,27 +317,3 @@ def test_rebuild_main_history_keeps_only_system_and_summary():
     assert history[0]["content"] == "新系统提示"
     summary_event = json.loads(history[1]["content"])["events"][0]
     assert summary_event["content"] == "【历史记忆总结】\n总结内容"
-
-
-def test_rebuild_sub_history_keeps_recent_tail_and_clears_reasoning():
-    messages = [{"role": "system", "content": "旧"}] + [
-        {"role": "assistant", "content": str(i), "reasoning_content": "想"}
-        for i in range(12)
-    ]
-
-    history = rebuild_sub_history(
-        messages, "新系统", "总结", keep_recent=10, now=datetime.datetime(2026, 1, 2)
-    )
-
-    assert history[0] == {"role": "system", "content": "新系统"}
-    assert [m["role"] for m in history[1:-1]] == ["assistant"] * 10
-    assert all(m.get("reasoning_content") == "" for m in history[1:-1])
-    summary_event = json.loads(history[-1]["content"])["events"][0]
-    assert summary_event["content"] == "【历史记忆总结】\n总结"
-
-
-@pytest.mark.parametrize("message_count", [0, 1, 9, 10])
-def test_find_safe_split_index_never_returns_zero(message_count):
-    messages = [{"role": "user", "content": str(i)} for i in range(message_count)]
-
-    assert find_safe_split_index(messages) >= 1

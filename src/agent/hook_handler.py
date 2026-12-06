@@ -17,7 +17,7 @@ from src.utils.config import (
     PARADIGMS_DIR,
     get_model_max_token,
 )
-from src.utils.context_budget import format_context_budget
+from src.utils.context_budget import format_context_notice
 from src.utils.terminal_session import run_command
 from src.agent.session_store import SessionStore
 
@@ -363,10 +363,10 @@ class HookHandler:
 
     @staticmethod
     def _get_context_budget(agent) -> str:
-        """当前上下文使用率：``xx% of xxk``；无 agent 时回退 0%。"""
+        """当前上下文占用率文案；无 agent 时回退 0%。"""
         if agent is None:
-            return format_context_budget(0, 0)
-        return format_context_budget(
+            return format_context_notice(0, 0)
+        return format_context_notice(
             getattr(agent, "window_token", 0),
             get_model_max_token(getattr(agent, "name", None)),
         )

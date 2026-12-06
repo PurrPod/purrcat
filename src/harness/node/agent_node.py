@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import time
 from typing import Any, Dict, List
 
 from src.harness.enums import LogType
@@ -10,7 +11,9 @@ from src.harness.utils.tool_helper import (
     extract_tool_calling,
 )
 from src.tool.utils.route import extract_tool_message_content
-from src.utils._fs import read_jsonl
+from src.utils._fs import read_jsonl, write_json_atomic
+from src.utils.config import get_model_max_token
+from src.utils.context_budget import format_context_notice
 
 from json_repair import repair_json
 
@@ -117,6 +120,32 @@ class AgentNode(BaseNode):
         os.makedirs(artifacts_dir, exist_ok=True)
         return artifacts_dir
 
+    def archive_memory(self, context, messages: List[Dict], reason="auto") -> str:
+        """压缩前把当前窗口原样归档到 nodes/node_id/archives/。"""
+        archive_dir = os.path.join(
+            context.checkpoint_dir, "nodes", self.node_id, "archives"
+        )
+        os.makedirs(archive_dir, exist_ok=True)
+        path = os.path.join(archive_dir, f"{time.time_ns():020d}_{reason}.json")
+        write_json_atomic(
+            path,
+            {
+                "archived_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "reason": reason,
+                "history": messages,
+            },
+        )
+        return path
+
+    def rewrite_memory_file(self, context, messages: List[Dict]) -> None:
+        """用压缩后的窗口替换 memory.jsonl；原始历史已由 archive_memory 保留。"""
+        memory_path = self.get_memory_file_path(context)
+        tmp_path = f"{memory_path}.{os.getpid()}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            for msg in messages:
+                f.write(json.dumps(msg, ensure_ascii=False) + "\n")
+        os.replace(tmp_path, memory_path)
+
     def load_memory_from_file(self, context) -> List[Dict]:
         """从 JSONL 文件加载对话历史（追加写入格式）"""
         memory_path = self.get_memory_file_path(context)
@@ -160,7 +189,9 @@ class AgentNode(BaseNode):
         if messages:
             self.append_memory_to_file(context, messages)
 
-    async def run_tool_calls(self, response: Any, context: Any) -> list:
+    async def run_tool_calls(
+        self, response: Any, context: Any, window_token: int | None = None
+    ) -> list:
         """统一处理普通工具与拓展工具（不含任务完结/挂起原语）。
 
         与主 Agent 对齐的参数容错解析；工具执行放入独立线程池，避免异步跨线程
@@ -217,6 +248,11 @@ class AgentNode(BaseNode):
                 # 让 Bash 工具在后台运行时隔离在独立沙盒 Session 中
                 arguments["session_id"] = context.task_id
                 arguments["_is_sub_branch"] = True  # 声明继承子分支越权防护特性
+                if original_tool_name == "Memo":
+                    arguments["_budget"] = format_context_notice(
+                        window_token or 0,
+                        get_model_max_token(getattr(context, "core", None)),
+                    )
 
                 # 🟢 使用 to_thread 将工具执行放入独立线程池，避免异步跨线程子进程死锁
                 raw_result = await asyncio.to_thread(

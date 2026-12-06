@@ -17,7 +17,7 @@ from src.utils.attachments import (
     serialized_size,
 )
 from src.utils.config import get_main_model_config, get_model_max_token
-from src.utils.context_budget import format_context_budget
+from src.utils.context_budget import format_context_notice
 
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
@@ -97,7 +97,7 @@ class ToolBatchExecutor:
             ),
         )
         if target_tool_name == "Memo":
-            arguments["_budget"] = format_context_budget(
+            arguments["_budget"] = format_context_notice(
                 agent.window_token, get_model_max_token(agent.name)
             )
 

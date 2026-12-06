@@ -40,6 +40,8 @@ def run_agent_loop(agent, interaction_id: int) -> bool:
                 )
                 break
 
+            # 硬性阈值：上下文已达 90% 时先总结再请求模型，不依赖模型主动调用 Memo.add。
+            agent._truncate_memory_if_needed()
             action = agent._run_epoch(
                 interaction_id, loop_epoch, used_tools, loop_end_retry
             )

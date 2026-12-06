@@ -15,7 +15,8 @@ MEMO_TOOL_SCHEMA = {
                     "enum": ["add", "search", "delete", "compact", "get_budget"],
                     "description": (
                         "操作类型：add=写入记忆，search=检索事件，delete=删除记录，"
-                        "compact=提前进入记忆总结循环，get_budget=返回上下文使用率"
+                        "compact=提前进入记忆总结循环，"
+                        "get_budget=返回当前上下文占用率（≥70% 时含收尾警告）"
                     ),
                 },
                 "type": {

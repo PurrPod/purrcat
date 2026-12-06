@@ -76,12 +76,27 @@ def test_budget_alias_uses_agent_context_usage(monkeypatch):
 
     assert (
         handler.execute("on_loop_epoch", epoch=10, agent=agent)[0]["inject_prompt"]
-        == "25% of 500k"
+        == "当前上下文占用率：25%"
     )
 
 
+def test_budget_alias_warns_at_70_percent(monkeypatch):
+    monkeypatch.setattr(hook_mod, "get_model_max_token", lambda _name: 500_000)
+    handler = _handler({"on_loop_epoch": [{"injection": {"content": "@BUDGET"}}]})
+    agent = type("A", (), {"name": "main", "window_token": 350_000})()
+
+    text = handler.execute("on_loop_epoch", epoch=10, agent=agent)[0]["inject_prompt"]
+
+    assert text.startswith("当前上下文占用率：70%")
+    assert "警告：占用率已达较高水平" in text
+    assert "compact" in text
+
+
 def test_budget_alias_without_agent_returns_zero():
-    assert _handler()._ref_content("@BUDGET", {"agent": None}, {}) == "0% of 0k"
+    assert (
+        _handler()._ref_content("@BUDGET", {"agent": None}, {})
+        == "当前上下文占用率：0%"
+    )
 
 
 def test_file_alias_expands_to_file_content(monkeypatch, tmp_path):

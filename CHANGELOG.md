@@ -96,7 +96,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **Visual acceptance worker**: built-in `visual_worker` (seeded into `~/.purrcat/paradigms/`) uses the `mcp_info` hook to load chrome-devtools tool names, then inspects real pages at desktop / 600px / 375px widths and reports layout, overflow, console and interaction issues.
 - **Hook skill/MCP injection modes**: `skill_info` and the new `mcp_info` accept `type: info` (skill descriptions / MCP tool names) or `type: full` (whole `SKILL.md` / tool descriptions plus parameter schemas); omitted `type` keeps the old description-only behavior.
 - **Compaction history archive**: every memory compaction moves the full window into `<session>/archives/`, and the history API concatenates archives, a `context.compacted` marker and the current window so the chat keeps showing pre-compaction messages while the model only sees the compacted window.
-- **Context budget alias**: `@BUDGET` expands to the current context usage (`38% of 500k`) and the default paradigm injects it every 10 loop rounds.
+- **Context budget alias**: `@BUDGET` expands to `当前上下文占用率：38%` and appends a wrap-up/`compact` warning at ≥70%; the default paradigm injects it every 10 loop rounds.
+- **Hard context compaction**: main, subagent and background harness loops share the same 90% check, handoff prompt and system+summary rebuild; raw history is archived before every compaction, and `Memo(compact)` works in background tasks too.
 - **Memo context actions**: `Memo(action="compact")` enters the existing summary loop to rebuild the system prompt and keep only the handoff summary; `Memo(action="get_budget")` returns the `@BUDGET` text.
 - **Project doc repository**: creating a project now seeds `agent_vm/project_memory/<id>/` with `README.md`, `docs/` and `notes/`, initialized as a git repo with an initial commit; new sessions in that project receive the repo path plus `git log` / `git diff` handoff guidance.
 - **Task elapsed API**: `GET /api/tasks/{id}/elapsed` returns task wall-clock time (live while running, accumulated after finishing), and checkpoint directory names sanitize Windows-reserved characters.
@@ -242,7 +243,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **视觉验收 worker**：内置 `visual_worker`（启动时写入 `~/.purrcat/paradigms/`）通过 `mcp_info` hook 加载 chrome-devtools 工具名，然后在桌面 / 600px / 375px 宽度下检查真实页面，报告布局、溢出、控制台与交互问题。
 - **Hook skill/MCP 注入模式**：`skill_info` 与新增的 `mcp_info` 支持 `type: info`（技能描述 / MCP 工具名）或 `type: full`（完整 `SKILL.md` / 工具描述与参数 schema）；省略 `type` 时保持原有的仅描述行为。
 - **压缩历史归档**：每次记忆压缩都会把完整窗口移入 `<session>/archives/`，历史 API 会拼接归档、`context.compacted` 标记与当前窗口，使聊天仍显示压缩前的消息，而模型只看到压缩后的窗口。
-- **上下文预算别名**：`@BUDGET` 展开为当前上下文用量（如 `38% of 500k`），默认范式每 10 轮注入一次。
+- **上下文预算别名**：`@BUDGET` 展开为 `当前上下文占用率：38%`，达到 70% 时追加收尾与 `compact` 警告；默认范式每 10 轮注入一次。
+- **硬性上下文压缩**：main、subagent 与后台 harness 任务共用 90% 阈值、交接提示词与「系统提示 + 摘要」重建逻辑；每次压缩前都会原样归档完整历史，后台任务也支持 `Memo(compact)`。
 - **Memo 上下文动作**：`Memo(action="compact")` 进入现有摘要循环，重建系统提示并只保留交接摘要；`Memo(action="get_budget")` 返回 `@BUDGET` 文本。
 - **项目文档仓库**：创建项目时会初始化 `agent_vm/project_memory/<id>/`，包含 `README.md`、`docs/` 与 `notes/`，并作为 git 仓库完成首次提交；该项目中的新会话会收到仓库路径以及 `git log` / `git diff` 交接指引。
 - **任务耗时 API**：`GET /api/tasks/{id}/elapsed` 返回任务墙钟时间（运行中实时，结束后累计），检查点目录名会清理 Windows 保留字符。

@@ -18,6 +18,7 @@ from src.tool.memo._shared import (
     validate_date_or_minute_format,
 )
 from src.tool.utils.format import error_response, text_response
+from src.utils.context_budget import format_context_notice
 
 _ALLOWED_ACTIONS = ("add", "search", "delete", "compact", "get_budget")
 _ALLOWED_TYPES = ("event", "profile", "short_term")
@@ -54,8 +55,10 @@ def Memo(
                 "上下文压缩",
             )
         if action == "get_budget":
-            budget = kwargs.get("_budget") or "0% of 0k"
-            return text_response(f"当前上下文使用量：{budget}", "上下文预算")
+            return text_response(
+                kwargs.get("_budget") or format_context_notice(0, 0),
+                "上下文预算",
+            )
         if action == "add":
             return _handle_add(
                 record_type=kwargs.get("type"),

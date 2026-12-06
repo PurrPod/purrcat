@@ -153,7 +153,9 @@ on_input_received:
 | `@USERQUERY` | 本轮用户输入 |
 | `@TASKSPACE` | 任务空间（仅 `enable` 含 `worker` 的范式可用；`main` 会校验报错） |
 | `@PLAN` | BrainStorm 总计划（每次调用 BrainStorm 刷新；无计划时返回「暂无 BrainStorm 计划」） |
-| `@BUDGET` | 当前上下文使用率，格式为 `38% of 500k`；无 agent 上下文时返回 `0% of 0k` |
+| `@BUDGET` | 当前上下文占用率；低于 70% 时形如 `当前上下文占用率：38%`，达到 70% 时追加收尾与 `compact` 警告；无 agent 上下文时返回 `当前上下文占用率：0%` |
+
+主 Agent、subagent 与后台 harness 任务在上下文达到模型窗口 90% 时，会在下一次模型请求前强制进入记忆总结，不依赖 `@BUDGET` 警告或 `Memo(add)`；压缩前的历史会原样归档，不会直接丢弃。
 
 ---
 

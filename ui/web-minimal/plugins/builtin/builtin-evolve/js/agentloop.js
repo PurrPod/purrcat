@@ -119,7 +119,7 @@
     { k: '@SYS', d: '实时系统信息（不读文件）', to: '内容可引用 · OS / 主机名 / CPU / GPU / AgentVM 路径' },
     { k: '@USERQUERY', d: '本次收到的 type=user 输入，多条按换行拼接', to: '内容可引用 · 仅带 received_messages 的「收到输入时」钩子' },
     { k: '@PLAN', d: '当前会话最近一次 BrainStorm 落盘的总计划', to: '内容可引用 · 无计划时展开为「暂无 BrainStorm 计划」' },
-    { k: '@BUDGET', d: '当前上下文使用率', to: '内容可引用 · 形如 38% of 500k；无上下文时为 0% of 0k' },
+    { k: '@BUDGET', d: '当前上下文占用率', to: '内容可引用 · 形如 当前上下文占用率：38%；≥70% 时追加收尾与 compact 警告；无上下文时为 0%' },
     { k: '@TASKSPACE', d: '任务空间绝对路径', to: '内容可引用 · 仅 enable 含 worker 的范式；含 main 时校验报错' }
   ];
 

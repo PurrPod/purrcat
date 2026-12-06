@@ -8,6 +8,7 @@ from src.agent.compression import (
     main_warning,
     rebuild_main_history,
     run_summary_attempts,
+    should_auto_compress,
 )
 from src.agent.session_store import SessionStore
 from src.utils.config import get_model_max_token
@@ -51,14 +52,12 @@ def maybe_update_memo(agent, tool_name: str, arguments: dict) -> None:
     _append_memo(agent, {record_type: content})
 
     if record_type == "short_term":
-        max_tokens = get_model_max_token(agent.name)
-        if agent.window_token >= max_tokens:
-            agent._truncate_memory_if_needed(force=True)
+        agent._truncate_memory_if_needed()
 
 
 def truncate_memory_if_needed(agent, force=False, reason="auto") -> None:
     max_tokens = get_model_max_token(agent.name)
-    if not force and agent.window_token < max_tokens:
+    if not force and not should_auto_compress(agent.window_token, max_tokens):
         return
 
     print(
