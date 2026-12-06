@@ -16,10 +16,10 @@ def test_resolve_concurrency_falls_back_to_nested_limits():
 
 
 def test_resolve_concurrency_defaults_and_guards():
-    assert resolve_concurrency({}) == 1
-    assert resolve_concurrency(None) == 1
-    assert resolve_concurrency({"concurrency": 0}) == 1
-    assert resolve_concurrency({"concurrency": "bad"}) == 1
+    assert resolve_concurrency({}) == 3
+    assert resolve_concurrency(None) == 3
+    assert resolve_concurrency({"concurrency": 0}) == 3
+    assert resolve_concurrency({"concurrency": "bad"}) == 3
 
 
 def test_agent_model_uses_configured_concurrency(monkeypatch):

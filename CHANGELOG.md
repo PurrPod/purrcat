@@ -27,9 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Graph/agentloop merges**: `KernelUpgrade(action="merge")` now writes graph and agentloop changes directly without a Yes/No request; skill and sensor merges still require approval. After any successful merge the sandbox workplace directory is removed so the evolution factory no longer lists merged objects.
 - **Skill eval tool usage**: the QA judge prompt now specifies each tool's `name` / `used` / `worked` / `issues` / `evidence`; the l3 UI and completion notice read that schema strictly instead of guessing legacy field names, so script usage is no longer rendered as unused or broken.
 - **Skill merge guard**: merging a skill now fails immediately while its l0/l1/l2 precheck or l3 skill-eval is still running, before any approval request is created; the API returns 409 for the same case.
+- **Concurrency default**: model concurrency now falls back to `3` when `concurrency` is missing, non-numeric, or non-positive; the same default applies to the per-API-key semaphore.
 
 ### Fixed
 
+- **Legacy task cores**: resuming a task whose saved `core` predates the flat model config (for example `openai:deepseek-v4-flash`) now falls back to the configured `main` model and logs a warning instead of crashing while constructing the task model.
+- **Partial task instances**: a task is now registered in the in-memory registry only after graph loading, model creation, and checkpoint restore all succeed. A failed constructor no longer leaves an all-`ready` instance that would rerun already completed nodes on the next instruction injection.
 - **Markdown inline images**: the file-manager Markdown preview now resolves relative, root-relative and `file://` image paths against the opened file's directory and serves them through `/api/filesystem/preview`, so embedded images render instead of showing broken icons.
 - **Native browser vs pinned session**: in tile mode with the session pinned left or right, the built-in browser's native view is now clipped to the strip's visible area (the intersection with its scrolling ancestors), so scrolling a browser tile under the pinned session no longer lets the native view cover it.
 - **Chat image layout**: consecutive local images in chat markdown are grouped into a responsive gallery (thumbnails 140–200px, several per row), and a standalone image is capped at 280px instead of filling the bubble.
@@ -59,9 +62,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Graph/AgentLoop 合并**：`KernelUpgrade(action="merge")` 对 graph 和 agentloop 校验通过后直接写入正式目录，不再发起 Yes/No 审批；skill 与 sensor 仍保留审批。所有类型合并成功后都会删除对应的沙盒工作区，进化工厂不再保留已合并对象。
 - **技能评测工具使用**：QA 裁判提示词现在明确每个工具的 `name` / `used` / `worked` / `issues` / `evidence`；l3 界面和完成通知严格按该 schema 读取，不再猜测旧的字段名，脚本使用情况不会再被误显示为未使用或异常。
 - **技能合并保护**：技能在 l0/l1/l2 预检或 l3 skill-eval 运行期间发起合并会直接失败，不再创建审批请求；同场景下 API 返回 409。
+- **并发默认值**：`concurrency` 缺失、非数字或非正数时默认按 `3` 处理；按 API Key 创建的信号量也使用同一默认值。
 
 ### 修复
 
+- **旧任务模型回退**：恢复 `core` 仍是旧格式（如 `openai:deepseek-v4-flash`）的后台任务时，自动回退到配置的 `main` 模型并输出告警，不再在构造模型时直接崩溃。
+- **半成品任务实例**：任务只有在图加载、模型创建与检查点恢复全部成功后才注册进内存注册表；构造函数失败不会再留下全 `ready` 的实例，避免下一次注入把已完成的节点重新跑一遍。
 - **Markdown 内联图片**：文件管理器的 Markdown 预览会把相对路径、盘根路径与 `file://` 图片按当前文件所在目录解析，并通过 `/api/filesystem/preview` 加载，内嵌图片不再显示为裂图。
 - **固定会话与内置浏览器**：平铺模式下会话固定到左侧或右侧时，内置浏览器的原生视图会裁剪到窗口条可见区域（与滚动祖先取交集），浏览器窗口滚到固定会话下方时不再盖住会话面板。
 - **聊天图片排版**：聊天 Markdown 中连续的多张本地图片会收进响应式画廊（缩略图 140–200px，一行多张），单张图片最大 280px，不再铺满气泡。

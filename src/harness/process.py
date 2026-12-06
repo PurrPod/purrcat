@@ -10,7 +10,7 @@ from typing import Any, List
 
 from src.model.facade import Model
 from src.utils._fs import read_jsonl
-from src.utils.config import DATA_DIR, get_agent_model
+from src.utils.config import DATA_DIR, get_agent_model, get_model_entry
 
 from . import checkpoint as checkpoint_io
 from . import (
@@ -27,6 +27,17 @@ from .enums import NodeState, TaskSource, TaskState
 from .executor import DEFAULT_WORKER_NAME, ExecutorError, resolve_executor
 
 TASK_INSTANCES = {}
+
+
+def _resolve_task_core(core: Any) -> str:
+    """任务使用的模型 id：图中/快照里的 id 有效则沿用，失效则回退默认模型。"""
+    model_id = str(core or "").strip()
+    if model_id and get_model_entry(model_id):
+        return model_id
+    fallback = get_agent_model()
+    if model_id:
+        print(f"[Warn][Task] 模型 {model_id!r} 不存在，回退到默认模型 {fallback!r}")
+    return fallback
 
 
 def safe_task_dir_name(name: str) -> str:
@@ -161,17 +172,19 @@ class Task:
         self._loop = None
         self.init_error = None
 
-        if self.task_id not in TASK_INSTANCES:
-            TASK_INSTANCES[self.task_id] = self
-
         self.load_graph(graph_snapshot=graph_snapshot)
-        self.core = self.graph.get("core") or get_agent_model()
+        self.core = _resolve_task_core(self.graph.get("core"))
         self.model = Model(self.core)
 
         self.reload()
 
         # 🌟 只在创建时保存一次元数据，后续不再修改
         self.save_meta()
+
+        # 初始化成功后才注册：构造中途异常不能留下节点状态未恢复的半成品实例，
+        # 否则下一次注入会基于全 READY 的假状态把已完成节点重新跑一遍。
+        if self.task_id not in TASK_INSTANCES:
+            TASK_INSTANCES[self.task_id] = self
 
     def load_graph(self, graph_snapshot: dict = None):
         """解析 executor；传入快照时直接复用（worker 不依赖 GRAPHS_DIR）。"""
@@ -608,11 +621,13 @@ class Task:
             "create_time", datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         )
 
-        if saved_core and saved_core != task.core:
-            task.core = saved_core
-            from src.model.facade import Model as FacadeModel
+        if saved_core:
+            resolved_core = _resolve_task_core(saved_core)
+            if resolved_core != task.core:
+                task.core = resolved_core
+                from src.model.facade import Model as FacadeModel
 
-            task.model = FacadeModel(task.core)
+                task.model = FacadeModel(task.core)
 
         return task
 

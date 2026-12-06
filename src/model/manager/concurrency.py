@@ -1,5 +1,7 @@
 import threading
 
+DEFAULT_CONCURRENCY = 3
+
 
 class ConcurrencyController:
     _instance = None
@@ -11,7 +13,7 @@ class ConcurrencyController:
                 cls._instance = super().__new__(cls)
                 cls._instance._semaphores = {}
                 cls._instance._semaphores_lock = threading.Lock()
-                cls._instance._default_limit = 1
+                cls._instance._default_limit = DEFAULT_CONCURRENCY
         return cls._instance
 
     def get_semaphore(self, api_key: str, limit: int = None) -> threading.Semaphore:
@@ -31,12 +33,16 @@ class ConcurrencyController:
 _controller = ConcurrencyController()
 
 
-def get_key_semaphore(api_key: str, max_concurrency: int = 1) -> threading.Semaphore:
+def get_key_semaphore(
+    api_key: str, max_concurrency: int = DEFAULT_CONCURRENCY
+) -> threading.Semaphore:
     """便捷函数：获取指定 API Key 的信号量"""
     return _controller.get_semaphore(api_key, max_concurrency)
 
 
-def resolve_concurrency(model_cfg: dict | None, default: int = 1) -> int:
+def resolve_concurrency(
+    model_cfg: dict | None, default: int = DEFAULT_CONCURRENCY
+) -> int:
     """读取模型并发上限：model.json 顶层 concurrency 优先，兼容旧的 limits.concurrency。"""
     if not isinstance(model_cfg, dict):
         return default

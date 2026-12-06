@@ -111,6 +111,56 @@ def test_reload_maps_legacy_graph_name_to_worker_team(tmp_path):
     assert task.worker_kind == "worker-team"
 
 
+def test_load_checkpoint_falls_back_for_legacy_core(tmp_path, monkeypatch):
+    """旧任务快照里的 core 不是有效模型 id 时，回退默认模型而不是报错。"""
+    monkeypatch.setattr("src.harness.process.DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("src.utils.config.GRAPHS_DIR", str(tmp_path / "empty-graphs"))
+    monkeypatch.setattr("src.utils.config.PARADIGMS_DIR", str(tmp_path / "empty"))
+    monkeypatch.setattr(
+        "src.utils.config.get_model_config",
+        lambda: {
+            "main": "m_default",
+            "models": [
+                {
+                    "id": "m_default",
+                    "model": "deepseek-flash",
+                    "api_keys": ["k"],
+                    "base_url": "https://api.deepseek.com",
+                }
+            ],
+        },
+    )
+    created = []
+
+    class _DummyModel:
+        def __init__(self, model_id):
+            created.append(model_id)
+
+    monkeypatch.setattr("src.harness.process.Model", _DummyModel)
+
+    task_dir = tmp_path / "worker_t1"
+    task_dir.mkdir()
+    _write_checkpoint(
+        task_dir,
+        {
+            "task_id": "t1",
+            "name": "worker",
+            "executor": "default_worker",
+            "worker_kind": "worker",
+            "core": "openai:deepseek-v4-flash",
+            "inputs": {"prompt": "do it"},
+            "graph": WORKER_GRAPH,
+        },
+        {"state": "interrupted", "node_state": {"nd_worker_input": "ready"}},
+    )
+
+    task = Task.load_checkpoint(str(task_dir))
+
+    assert task is not None
+    assert task.core == "m_default"
+    assert created and created[0] == "m_default"
+
+
 def test_load_checkpoint_uses_snapshot_without_graphs_dir(tmp_path, monkeypatch):
     """worker 任务不依赖 GRAPHS_DIR 文件存在，重启后仍能重建节点。"""
     monkeypatch.setattr("src.harness.process.DATA_DIR", str(tmp_path))

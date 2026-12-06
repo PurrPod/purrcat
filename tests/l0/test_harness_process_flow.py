@@ -13,6 +13,7 @@ import threading
 
 import pytest
 
+from src.harness import process as process_module
 from src.harness.enums import NodeState, PortState, TaskSource, TaskState
 from src.harness.process import Task, normalize_task_source, task_source_for_ui
 
@@ -427,6 +428,27 @@ def test_run_executes_nodes_in_order_and_saves_each_phase(tmp_path):
         ("save_state", {"a": "completed", "b": "completed"}),
         ("save_state", {"a": "completed", "b": "completed"}),
     ]
+
+
+def test_failed_task_init_does_not_register_partial_instance(monkeypatch):
+    """初始化中途失败（如模型找不到）不能把全 READY 的半成品注册进 TASK_INSTANCES。"""
+    task_id = "poisoned-init"
+
+    def fake_load_graph(self, graph_snapshot=None):
+        self.graph = {"edges": []}
+        self.node_list = {}
+
+    def broken_model(core):
+        raise ValueError(f"cannot init model {core}")
+
+    monkeypatch.setattr(Task, "load_graph", fake_load_graph)
+    monkeypatch.setattr(process_module, "Model", broken_model)
+    try:
+        with pytest.raises(ValueError):
+            process_module.Task("poisoned", {}, task_id=task_id)
+        assert task_id not in process_module.TASK_INSTANCES
+    finally:
+        process_module.TASK_INSTANCES.pop(task_id, None)
 
 
 def test_run_suspends_on_waiting_human_node(tmp_path):
