@@ -65,6 +65,9 @@ def run_agent_loop(agent, interaction_id: int) -> bool:
 
 def finish_turn(agent, turn_ended: bool) -> None:
     agent._set_live_phase("idle")
+    # 轮次收尾兜底：异常/打断路径可能留下未落盘的流式增量
+    agent._live_reasoning = ""
+    agent._live_content = ""
     # 🌟 ACP 总线：一轮交互结束，SSE 消费方据此补 prompt 的 stopReason
     if not turn_ended:
         from src.server.acp.bus import get_bus
@@ -74,6 +77,8 @@ def finish_turn(agent, turn_ended: bool) -> None:
 
 
 def handle_interaction_error(agent, e=None, is_interrupt=False) -> None:
+    agent._live_reasoning = ""
+    agent._live_content = ""
     content_msg = (
         "[Warn.Interrupt] 运行被强制中断。"
         if is_interrupt

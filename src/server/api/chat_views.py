@@ -32,6 +32,7 @@ def build_session_status(status: dict, session_id: str) -> dict:
             "state": "idle",
             "compressing": status.get("compressing", False),
             "live_reasoning": "",
+            "live_content": "",
             "phase": "idle",
         }
     state = status.get("state", "idle")
@@ -47,6 +48,8 @@ def build_session_status(status: dict, session_id: str) -> dict:
         "compressing": status.get("compressing", False),
         # 思考期间透出流式思考内容，思考结束（idle）自动清空
         "live_reasoning": status.get("live_reasoning", "") if is_thinking else "",
+        # 思考期间透出流式正文内容（增量），assistant 消息落盘后由 Agent 侧清空
+        "live_content": status.get("live_content", "") if is_thinking else "",
         # thinking=模型推理中 / processing=工具执行中 / aborting=打断等待收尾 / idle=空闲
         "phase": phase,
     }

@@ -128,6 +128,7 @@ def test_build_session_status_masks_non_current_session():
             "state": "thinking",
             "compressing": True,
             "live_reasoning": "x",
+            "live_content": "y",
             "live_phase": "processing",
         },
         "s1",
@@ -138,6 +139,7 @@ def test_build_session_status_masks_non_current_session():
         "state": "idle",
         "compressing": True,
         "live_reasoning": "",
+        "live_content": "",
         "phase": "idle",
     }
 
@@ -150,6 +152,7 @@ def test_build_session_status_current_session_phases():
             "state": "thinking",
             "compressing": False,
             "live_reasoning": "推理中",
+            "live_content": "正文中",
             "live_phase": "processing",
         },
         "s1",
@@ -159,16 +162,23 @@ def test_build_session_status_current_session_phases():
         "state": "thinking",
         "compressing": False,
         "live_reasoning": "推理中",
+        "live_content": "正文中",
         "phase": "processing",
     }
 
     idle = chat_views.build_session_status(
-        {"session_id": "s1", "state": "idle", "live_reasoning": "旧内容"},
+        {
+            "session_id": "s1",
+            "state": "idle",
+            "live_reasoning": "旧内容",
+            "live_content": "旧正文",
+        },
         "s1",
     )
     assert idle["is_thinking"] is False
     assert idle["phase"] == "idle"
     assert idle["live_reasoning"] == ""
+    assert idle["live_content"] == ""
 
     aborting = chat_views.build_session_status(
         {"session_id": "s1", "state": "aborting"}, "s1"

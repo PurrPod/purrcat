@@ -19,6 +19,7 @@ class StreamHost:
         self.model = model
         self._interaction_id = interaction_id
         self._live_reasoning = ""
+        self._live_content = ""
         self._tool_interrupt_event = threading.Event()
         self.phases: list[str] = []
 
@@ -99,6 +100,48 @@ def test_consume_stream_sorts_interleaved_tool_calls_by_index():
     message, _ = Agent._consume_stream(host, [], None, host._interaction_id)
 
     assert [call.id for call in message.tool_calls] == ["call_a", "call_b"]
+
+
+def test_consume_stream_exposes_live_content_while_streaming():
+    """SPEC-001：正文增量在流中即可读取（供 /status 实时透出）。"""
+
+    class ObservingModel:
+        def __init__(self):
+            self.host = None
+            self.snapshots: list[str] = []
+
+        def chat(self, messages, tools=None, cancel_event=None, stream=False, **kwargs):
+            def gen():
+                yield chunk(delta=delta(content="你"))
+                self.snapshots.append(self.host._live_content)
+                yield chunk(delta=delta(content="好"))
+                self.snapshots.append(self.host._live_content)
+
+            return gen()
+
+    host = StreamHost(ObservingModel())
+    host.model.host = host
+
+    message, _ = Agent._consume_stream(host, [], None, host._interaction_id)
+
+    assert host.model.snapshots == ["你", "你好"]
+    assert message.content == "你好"
+
+
+def test_process_assistant_message_clears_live_content_after_persist():
+    """SPEC-001：正文落盘后清空实时增量，避免与正式消息重复。"""
+    host = SimpleNamespace(
+        session_id="s1",
+        _live_content="正文",
+        _append_history=lambda msg: None,
+    )
+
+    has_tools = Agent._process_assistant_message(
+        host, SimpleNamespace(content="正文", tool_calls=None)
+    )
+
+    assert has_tools is False
+    assert host._live_content == ""
 
 
 def test_stream_failure_falls_back_to_non_stream_once():

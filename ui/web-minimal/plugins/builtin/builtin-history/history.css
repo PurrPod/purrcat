@@ -325,6 +325,8 @@
   .live-btn.collapsed svg { transform: rotate(-90deg); }
   .live-hint { padding: 0 6px 6px; font-size: 12px; color: var(--wm-label-dim, #8b96a3); }
   .live-body { margin-top: 4px; }
+  /* 流式正文：与正式回复同样式，贴着思考块下方实时增长 */
+  .live-content { margin-top: 8px; width: 100%; }
 
   /* 复制按钮：hover 消息时在右上角浮现（对齐完整模式的 ClipboardCopy 交互） */
   .has-copy { position: relative; }

@@ -168,11 +168,12 @@ curl 'http://127.0.0.1:8000/api/sessions/session_xxx/branches'
   "state": "running",
   "compressing": false,
   "live_reasoning": "",
+  "live_content": "",
   "phase": "thinking"
 }
 ```
 
-`phase` 取值：`thinking`（模型推理中）/ `processing`（工具执行中）/ `aborting`（打断等待收尾）/ `idle`（空闲）。当查询的会话不是 Agent 当前挂载会话时，`is_thinking` 为 `false`、`state` 为 `idle`。
+`live_reasoning` / `live_content` 分别是模型本轮流式返回的思考增量与正文增量，仅在该会话处于 `thinking` 阶段时非空；正文在 assistant 消息落盘后清空。`phase` 取值：`thinking`（模型推理中）/ `processing`（工具执行中）/ `aborting`（打断等待收尾）/ `idle`（空闲）。当查询的会话不是 Agent 当前挂载会话时，`is_thinking` 为 `false`、`state` 为 `idle`。
 
 **示例**
 

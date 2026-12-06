@@ -422,6 +422,7 @@ def test_build_session_status_for_current_and_other_sessions():
         "state": "processing",
         "live_phase": "tools",
         "live_reasoning": "why",
+        "live_content": "reply",
         "compressing": True,
     }
 
@@ -430,6 +431,7 @@ def test_build_session_status_for_current_and_other_sessions():
         "state": "processing",
         "compressing": True,
         "live_reasoning": "why",
+        "live_content": "reply",
         "phase": "tools",
     }
     assert chat.build_session_status(thinking, "s2") == {
@@ -437,6 +439,7 @@ def test_build_session_status_for_current_and_other_sessions():
         "state": "idle",
         "compressing": True,
         "live_reasoning": "",
+        "live_content": "",
         "phase": "idle",
     }
     assert (

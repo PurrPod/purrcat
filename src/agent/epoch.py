@@ -44,6 +44,7 @@ def chat_stream(agent, messages, tools, interaction_id):
             raise
         print(f"[Warn][Stream] Streaming call failed; retrying without stream: {e}")
         agent._live_reasoning = ""
+        agent._live_content = ""
         response = agent.model.chat(
             messages=messages, tools=tools, cancel_event=agent._tool_interrupt_event
         )
@@ -51,8 +52,14 @@ def chat_stream(agent, messages, tools, interaction_id):
 
 
 def consume_stream(agent, messages, tools, interaction_id):
-    """消费流式分片并拼装成与非流式等价的 message。"""
+    """消费流式分片并拼装成与非流式等价的 message。
+
+    思考与正文增量实时写入 live_*，供 /status 轮询透出；思考在流结束后清空，
+    正文保留到 assistant 消息落盘（process_assistant_message）后再清空，
+    避免前端在「流结束 → 历史落盘」的间隙闪空。
+    """
     agent._live_reasoning = ""
+    agent._live_content = ""
     response = agent.model.chat(
         messages=messages,
         tools=tools,
@@ -68,6 +75,8 @@ def consume_stream(agent, messages, tools, interaction_id):
         assembler.add(chunk)
         if assembler.reasoning_text:
             agent._live_reasoning = assembler.reasoning_text
+        if assembler.content_text:
+            agent._live_content = assembler.content_text
 
     agent._live_reasoning = ""
     return assembler.build(), assembler.usage
@@ -77,6 +86,8 @@ def process_assistant_message(agent, msg_resp) -> bool:
     assist_msg = build_assistant_message(msg_resp)
     rc = assist_msg.get("reasoning_content")
     agent._append_history(assist_msg)
+    # 正文已落盘，实时增量到此为止（下一拍历史轮询会渲染正式消息）
+    agent._live_content = ""
     # 🌟 ACP 总线：思考/消息事件（与旧 sensor 网关并存，Phase 4 删旧路径）
     from src.server.acp.bus import get_bus
 

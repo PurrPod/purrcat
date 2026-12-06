@@ -54,6 +54,8 @@ class Agent:
         self._compressing = False
         # 🌟 流式思考内容：模型思考增量实时累积于此（仅供 /status 轮询透出，不落盘不进 toolchain）
         self._live_reasoning = ""
+        # 🌟 流式正文内容：模型回复增量实时累积于此，assistant 消息落盘后清空（同样仅供 /status 透出）
+        self._live_content = ""
         # 🌟 当前交互阶段：thinking=模型推理中 / processing=工具执行中 / idle=空闲（供前端切换气泡文案）
         self._live_phase = "idle"
         self._history_lock = threading.RLock()

@@ -30,6 +30,10 @@ class StreamAssembler:
     def reasoning_text(self) -> str:
         return "".join(self._reasoning_parts)
 
+    @property
+    def content_text(self) -> str:
+        return "".join(self._content_parts)
+
     def add(self, chunk: Any) -> None:
         if getattr(chunk, "usage", None):
             self.usage = chunk.usage

@@ -54,6 +54,10 @@ def get_agent_status():
         "live_reasoning": getattr(_manager_instance._agent, "_live_reasoning", "")
         if getattr(_manager_instance, "_agent", None)
         else "",
+        # 🌟 流式正文内容（模型回复增量，assistant 消息落盘后清空）
+        "live_content": getattr(_manager_instance._agent, "_live_content", "")
+        if getattr(_manager_instance, "_agent", None)
+        else "",
         # 🌟 当前交互阶段：thinking=模型推理中 / processing=工具执行中 / idle=空闲
         "live_phase": getattr(_manager_instance._agent, "_live_phase", "idle")
         if getattr(_manager_instance, "_agent", None)

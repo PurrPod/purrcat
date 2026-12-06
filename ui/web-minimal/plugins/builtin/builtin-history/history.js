@@ -2087,7 +2087,7 @@
     rows = Array.isArray(rows) ? rows : [];
     // 同样的输入重建出的 DOM 完全一样，跳过可避免无意义的重建（进而保住选区、滚动位置、hover 态）
     var sig = currentBranchId + '|' + JSON.stringify(show) + '|'
-      + (thinking ? '1:' + live.phase + ':' + live.text.length : '0') + '|' + JSON.stringify(rows);
+      + (thinking ? '1:' + live.phase + ':' + live.text.length + ':' + live.content.length : '0') + '|' + JSON.stringify(rows);
     if (!force && sig === lastSig) { pendingRows = null; return; }
     if (!force && rebuildBlocked()) { pendingRows = rows; return; }   // 等选择结束再重建
     lastSig = sig; pendingRows = null;
@@ -2254,7 +2254,7 @@
   // 后端只在「一条消息真正落地」时才追加进历史（agent._append_history），思考阶段历史里
   // 没有新内容，所以只轮询历史会显得"卡住"、像要等整轮结束才刷新。这里对齐原 UI：
   // 思考期间用 /status 的 live_reasoning + phase 实时渲染流式块（THINKING/PROCESSING/ABORTING）。
-  var live = { text: '', phase: 'idle' };
+  var live = { text: '', content: '', phase: 'idle' };
   var liveOpen = true;   // 展开/收起状态跨轮询保留
 
   var ICON_PAUSE = SVG_HEAD + '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
@@ -2263,6 +2263,7 @@
   function liveTitle() {
     if (live.phase === 'processing') return '工具执行中…';
     if (live.phase === 'aborting') return '中断中…';
+    if (live.content) return '正在回复…';
     return '思考中…';
   }
   function appendLive(stick) {
@@ -2308,7 +2309,15 @@
         body.textContent = live.text;
         wrap.appendChild(body);
       }
-    } else {
+    }
+    // 正文增量：与正式消息同一套 Markdown 渲染，边流边显示
+    if (live.content) {
+      var content = document.createElement('div');
+      content.className = 'md live-content';
+      renderMarkdownWithInlineGenUI(content, live.content);
+      hydrateGenUI(content);
+      wrap.appendChild(content);
+    } else if (!live.text) {
       var hint = document.createElement('div');
       hint.className = 'live-hint';
       hint.textContent = live.phase === 'processing' ? '正在执行工具…' : '正在思考…';
@@ -2625,9 +2634,13 @@
           }
           thinking = t; rerenderActions(); pollHistory = true;
         }
-        // 流式思考内容与交互阶段（思考结束自动清空，改由 assistant 消息的 reasoning_content 渲染）
+        // 流式思考/正文内容与交互阶段（思考结束自动清空，改由 assistant 消息渲染）
+        // 正文增量清空的同一拍强制拉一次历史：assistant 消息已落盘，避免正文闪空
+        var hadLiveContent = !!live.content;
         live.text = t ? String((st && st.live_reasoning) || '') : '';
+        live.content = t ? String((st && st.live_content) || '') : '';
         live.phase = t ? String((st && st.phase) || 'thinking') : 'idle';
+        if (hadLiveContent && !live.content) pollHistory = true;
         setPoll(t ? POLL_FAST : POLL_SLOW);
         // 草稿态轮询低频核对后端是否已把会话转正（后台注入路径不刷新宿主草稿标记）
         if (headerDraft && tick % 6 === 0) reconcileDraft();

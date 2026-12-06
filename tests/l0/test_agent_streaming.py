@@ -84,3 +84,14 @@ def test_assembler_without_reasoning_omits_attribute():
 
     assert message.tool_calls is None
     assert not hasattr(message, "reasoning_content")
+
+
+def test_assembler_exposes_incremental_content_text():
+    """SPEC-001：正文增量边流边可读，供 /status 实时透出。"""
+    assembler = StreamAssembler()
+
+    assembler.add(chunk(delta=delta(content="你")))
+    assert assembler.content_text == "你"
+
+    assembler.add(chunk(delta=delta(content="好")))
+    assert assembler.content_text == "你好"
