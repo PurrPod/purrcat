@@ -294,7 +294,7 @@
     ed.addEventListener('input', function () {
       tab.content = ed.value;
       tab.dirty = tab.content !== tab.saved;
-      if (tab.kind === 'markdown' && tab.previewEl) tab.previewEl.innerHTML = PreviewMarkdown.render(tab.content);
+      if (tab.kind === 'markdown' && tab.previewEl) tab.previewEl.innerHTML = PreviewMarkdown.render(tab.content, tab.path);
       syncToolbar();
     });
     ed.addEventListener('keydown', function (e) {
@@ -318,7 +318,7 @@
     body.innerHTML = '<div class="file-state">加载中…</div>';
     readText(tab, token, function (text) {
       editor.value = text;
-      body.innerHTML = PreviewMarkdown.render(text);
+      body.innerHTML = PreviewMarkdown.render(text, tab.path);
     });
   }
 
@@ -503,7 +503,7 @@
     }
     tab.mode = mode === 'edit' ? 'edit' : 'preview';
     if (tab.kind === 'markdown') {
-      if (tab.mode === 'preview' && tab.previewEl) tab.previewEl.innerHTML = PreviewMarkdown.render(tab.content);
+      if (tab.mode === 'preview' && tab.previewEl) tab.previewEl.innerHTML = PreviewMarkdown.render(tab.content, tab.path);
       syncMarkdownView(tab);
     } else {
       renderTab(tab);
@@ -524,7 +524,7 @@
       tab.saved = text;
       tab.dirty = false;
       tab.loadedText = true;
-      if (tab.kind === 'markdown' && tab.previewEl) tab.previewEl.innerHTML = PreviewMarkdown.render(text);
+      if (tab.kind === 'markdown' && tab.previewEl) tab.previewEl.innerHTML = PreviewMarkdown.render(text, tab.path);
       if (tab.kind === 'html' && tab.mode === 'preview') renderTab(tab);
       syncToolbar();
       toast('已保存');
