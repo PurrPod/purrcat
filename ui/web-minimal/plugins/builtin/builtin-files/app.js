@@ -242,6 +242,12 @@
       .catch(function (e) { toast('打开失败：' + (e && e.message || '')); });
   }
 
+  // Markdown 预览里的网页链接交给内置浏览器：不拦截的话整个插件 iframe 会被导航成目标网页
+  function openWebLink(href) {
+    callAction('browser.openUrl', { url: href })
+      .catch(function (e) { toast('打开失败：' + (e && e.message || '')); });
+  }
+
   function fileUrl(path) {
     return 'file:///' + encodeURI(normalizePath(path).replace(/^\/+/, ''));
   }
@@ -640,6 +646,18 @@
     activate(tab.id);
     if (window.TerminalView) window.TerminalView.mount(view);
   }
+
+  // 预览区所有网页链接统一接管（含 Markdown 自动链接与 HTML 片段），避免插件自身跳走
+  document.addEventListener('click', function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0) return;
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a || a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || '';
+    if (!/^(?:https?:\/\/|\/\/)/i.test(href)) return;
+    ev.preventDefault();
+    try { href = new URL(href, location.href).href; } catch (_) { /* 保留原值 */ }
+    openWebLink(href);
+  });
 
   tabNewBtn.addEventListener('click', newBlankTab);
   if (tabTermBtn) tabTermBtn.addEventListener('click', openTerminal);
