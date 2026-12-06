@@ -75,6 +75,12 @@ version: 3.0.0
 
 派发任务时，`task_name` 只是显示名，会参与任务目录命名：不要包含 `:`、`/`、`\`、`*`、`?`、`"`、`<`、`>`、`|` 等 Windows 非法路径字符，建议用中文、字母、数字和连字符。需要筛选本插件派发的任务时，用任务列表返回的 `source`（`ui:<plugin_id>`），不要把插件 id 拼进 `task_name`。
 
+### 指令注入与任务协作
+
+- 需要注入指令且任务通常没有并行需求时，直接向主 Agent 注入；任务有明显并行可能时，派发任务给 `default_worker` 或特定的 AgentLoop / Graph，它们支持并行独立运行。
+- UI 插件可作为一个独立的工作空间：与本插件有关的数据放在插件根目录的 `data/` 之类的目录里，符合高内聚的工程理念，尽量不要散布到沙盒。
+- 复杂的 UI 插件通常需要搭配不同的 AgentLoop 或 Graph 来完成固定的工作流或注入固定的指令集：动态零碎提示词可以直接在插件里写好模板；通用的系统提示词可以写进特定 AgentLoop，但一般 `default_worker` 已经够用；如果是长 SOP 文档、工具集或说明书，建议新开一个 skill，并在提示词注入中提醒可以参考对应的 skill。
+
 ```js
 window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get', payload: { plugin_id: 'hello-panel' } }, '*');
 ```
@@ -142,3 +148,9 @@ window.parent.postMessage({ type: 'callAction', id: 'r1', actionId: 'config.get'
 | 宿主事件、卸载收尾、原生覆盖 | `references/events.md` |
 | 组件与 token | `templates/libraries/minimalist/` |
 | 后端骨架 | `templates/backend/server/server.js` |
+
+## 9. 什么时候必须写 Skill
+
+注入的提示词为了节省成本只包含必要的元信息，关于系统或任务的说明可以写成一个专用 skill。
+
+在有较长的固定 SOP 和固定化流程时必须要写成 skill 来配合后台任务，skill 的内容可以是 SOP 文档，也可以是一套专用工具脚本与说明，skill 的积淀是一个非常非常重要的过程，也是帮助优化系统、节省时间和 token 成本的手段，所以务必要重视。skill 的创建请使用 KernelUpgrade 工具实现并走完完整的测试流程。

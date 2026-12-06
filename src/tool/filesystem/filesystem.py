@@ -72,7 +72,8 @@ def _read_image(path: str, kwargs: dict):
     if inline:
         return vision_inline([resolved], session_id=kwargs.get("_session_id"))
 
-    result = vision(paths=[resolved], prompt=DEFAULT_IMAGE_PROMPT)
+    prompt = str(kwargs.get("content") or "").strip() or DEFAULT_IMAGE_PROMPT
+    result = vision(paths=[resolved], prompt=prompt)
     return text_response(
         result["analysis_result"],
         f"视觉顾问已分析 {os.path.basename(resolved)}",

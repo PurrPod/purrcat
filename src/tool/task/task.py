@@ -1,6 +1,5 @@
 """Task 工具主入口 - 统一调度任务创建、终止、查询和注入操作"""
 
-import os
 import traceback
 
 from src.tool.task import _shared
@@ -11,8 +10,6 @@ from src.tool.task.task_operations import (
     submit_request_operation,
     get_task_details_operation,
 )
-from src.tool.task.vision import vision, vision_inline
-from src.tool.filesystem.exceptions import FileSystemError, HostPathNotFoundError
 from src.tool.utils.format import error_response, text_response, warning_response
 
 
@@ -57,7 +54,6 @@ def Task(action: str, **kwargs) -> str:
             "kill",
             "submit_request",
             "get_details",
-            "vision",
         ]:
             return error_response(f"无效的操作: {action}", "无效action")
 
@@ -77,8 +73,6 @@ def Task(action: str, **kwargs) -> str:
             return _handle_submit_request(**kwargs)
         if action == "get_details":
             return _handle_get_details(**kwargs)
-        if action == "vision":
-            return _handle_vision(**kwargs)
     except Exception as e:
         traceback.print_exc()
         return error_response(f"任务异常: {str(e)}", "Task执行异常")
@@ -214,71 +208,3 @@ def _handle_get_details(**kwargs) -> str:
         dashboard_text = "\n".join(lines)
 
     return text_response(dashboard_text, "任务详情")
-
-
-def _handle_vision(**kwargs) -> str:
-    """视觉能力：调用方模型开 vision 直注时直接返回图片本体；否则走视觉顾问分析"""
-    attachment_paths = kwargs.get("attachment_paths") or []
-    if not attachment_paths:
-        return error_response(
-            "vision 操作必须提供 attachment_paths 参数（附件路径数组，支持图片/视频/音频）",
-            "参数缺失",
-        )
-
-    # vision 直注模式：调用方模型自身支持视觉（model.json vision=true），
-    # 直接把图片塞回对话（相当于读取图片），无需 prompt 描述、不调视觉顾问
-    if kwargs.pop("_vision_mode", False):
-        session_id = kwargs.get("_session_id")
-        used_bytes = int(kwargs.get("_request_bytes") or 0)
-        limit_bytes = int(kwargs.get("_request_limit_bytes") or 0)
-        # 直注新增体积约等于图片文件大小的 1.4 倍（base64 膨胀）
-        extra_bytes = 0
-        for path in attachment_paths:
-            try:
-                extra_bytes += int(os.path.getsize(path) * 1.4)
-            except OSError:
-                pass
-        if session_id and limit_bytes > 0 and used_bytes + extra_bytes > limit_bytes:
-            print(
-                f"[Debug][Vision] Direct request size ~{(used_bytes + extra_bytes) / 1024 / 1024:.1f}MB "
-                f"exceeds limit {limit_bytes / 1024 / 1024:.1f}MB, using vision advisor"
-            )
-            try:
-                result = vision(
-                    paths=attachment_paths,
-                    prompt=kwargs.get("prompt")
-                    or "请用中文简洁描述这些附件的主要内容（200 字以内），不要推测。",
-                )
-                content = result.get("analysis_result") or str(result)
-                return text_response(
-                    content,
-                    f"请求体积超限，已由视觉顾问分析 {len(attachment_paths)} 个附件",
-                )
-            except Exception as e:
-                return error_response(f"图片读取失败: {e}", "读取失败")
-
-        try:
-            return vision_inline(attachment_paths, session_id=session_id)
-        except FileNotFoundError as e:
-            # require_read 只查权限不查存在性，open() 会抛内建 FileNotFoundError
-            return error_response(
-                f"附件路径不存在: {e}，请先确认文件已生成（如截图需等待工具执行完成）",
-                "路径不存在",
-            )
-        except HostPathNotFoundError as e:
-            return error_response(str(e), "路径不存在")
-        except FileSystemError as e:
-            return error_response(str(e), "附件读取失败")
-
-    try:
-        result = vision(
-            paths=attachment_paths,
-            prompt=kwargs.get("prompt", "请详细描述这些附件。"),
-        )
-        # 直接把顾问的分析结论作为正文返回，让 agent 拿到纯净的顾问回答
-        content = result.get("analysis_result") or str(result)
-        return text_response(content, f"视觉顾问已分析 {len(attachment_paths)} 个附件")
-    except HostPathNotFoundError as e:
-        return error_response(str(e), "路径不存在")
-    except FileSystemError as e:
-        return error_response(str(e), "附件读取失败")

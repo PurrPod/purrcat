@@ -34,12 +34,19 @@ AgentLoop（paradigm）配置文件管理接口。所有配置存放于 `~/.purr
 }
 ```
 
-`default` 为默认范式的 base 名；`pinned` 为新建会话优先使用的范式（未设置时为空串）；`files` 列出目录下 `enable` 含 `main` 的 `.yaml` 文件（默认文件排在首位）；`description` 取 YAML 顶层字段，缺省为空串；`enable: worker` 的 Worker 不在此列表，见 [workers.md](workers.md)。列出前会确保默认 `default.yaml` 与随包模板一致。
+`default` 为默认范式的 base 名；`pinned` 为新建会话优先使用的范式（未设置时为空串）；`files` 默认列出目录下 `enable` 含 `main` 的 `.yaml` 文件（默认文件排在首位）；`description` 取 YAML 顶层字段，缺省为空串。列出前会确保默认 `default.yaml` 与随包模板一致。
+
+**查询参数**
+
+| 参数 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| include_workers | query | bool | 否 | 为 `true` 时额外列出 `enable` 仅含 `worker` 的后台 AgentLoop（如内置 `default_worker`、`visual_worker`），供插件管理编辑；聊天范式选择保持默认过滤 |
 
 **示例**
 
 ```bash
 curl 'http://127.0.0.1:8000/api/paradigms'
+curl 'http://127.0.0.1:8000/api/paradigms?include_workers=true'
 ```
 
 ---

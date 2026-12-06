@@ -23,12 +23,10 @@ graphs/<graph-name>/          # 市场仓库中的单元
 
 `skill_eval` 是随包分发的内置图，模板位于 `src/harness/graph_templates/skill_eval/graph.json`。启动时 `ensure_builtin_graphs` 会把它同步到 `~/.purrcat/graph/skill_eval/graph.json`，逐字比对，缺失或被改动都会用模板修复；要改图请改仓库模板，不要改用户目录副本。进化工厂（新建/升级/合并）、画布保存与市场卸载都会拒绝内置图，画布上显示「内置图 · 只读」；需要自定义时请复制成新名字。同理，用户直接改用户目录里的内置图副本会在下次启动时被覆盖。
 
-派发任务时 `executor` 省略则使用内置 agentloop `default_worker`（`enable: worker`），它只接受一个入参 `prompt`，派发约定：
+派发任务时 `executor` 省略则使用内置 agentloop `default_worker`（`enable: worker`），它只接受一个入参 `prompt`。它的提示词与 `default` 同构，只去掉后台用不了的 `@SOUL` 与 `purrcat-genui` 技能：
 
-1. 需要细化任务时，可选：把任务 spec 写成文件；
-2. `prompt` 写清目标与验收要点；有 spec 时附上其绝对路径（没有也能正常派发）；
-3. 有 spec：worker 读取 spec，把执行计划追加进同一文件，并随进度持续回写；没有 spec：直接按 `prompt` 执行，不自行创建 spec；
-4. 完成时把总结写入专属工作目录的 `summary.txt`，由系统自动通知派发方，无需轮询。
+1. 把目标与验收要点写进 `prompt` 即可；需要细化任务时，可选：把任务 spec 写成文件，并在 `prompt` 中附上其绝对路径；
+2. `summary` 优先读取专属工作目录下的 `summary.txt`，缺失时回退最后一条 assistant 文本。
 
 `skill_eval` 供技能盲测使用，必填入参为 `host_skill_md_path`、`workplace_dir`、`prompt`、`expected_output`、`iteration`（当前测试轮次 N）、`skill_dir`（技能目录沙盒路径），可选 `remark`（用例备注，提示裁判可用工具/测试文件）。输出 `exec_summary`、`skill_review` 与 `eval_result`。图内三个 `agent_loop` 依次协作：
 

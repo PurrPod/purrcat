@@ -18,6 +18,7 @@ def build_skill_guide(skill_name: str, goal: str = "") -> str:
 
 * `./SKILL.md`：(必须) 核心指令，≤500 行 / 5000 tokens。超长内容拆到 references/ 并在文中注明相对路径。
 * `./references/`：(可选) 大篇幅参考材料。
+* `./templates/`：(可选) 输出模板、脚手架等大块文本；SKILL.md 用相对路径引用，不要贴回正文。
 * `./scripts/`：(可选) 可复用的 Python/Bash CLI 脚本；需要出现在进化工厂工具面板时，在 `./scripts/tools.json` 注册（见第 3 节）。
 * `./evals/evals.json`：(必须) Trigger 与盲测用例配置。
 * `./evals/files/`：(可选) 测试附件。
@@ -47,6 +48,8 @@ l0 会硬校验以下规则，任一项不通过测试会直接终止：
 * **模板化输出**：要求特定格式时直接给出 Markdown/JSON 模板。
 * **解释 Why**："Do X because Y tends to cause Z" 比死板的 ALWAYS/NEVER 更可靠。
 * **Gotchas**：把踩过的坑全部沉淀到 `## Gotchas` 章节，这是技能最有价值的部分。
+
+写完后对照第 5 节的 L3 审查口径逐项自检：内容审查员会按通用性、文件结构、表达清晰度打分，并检查注册脚本的 `--help` 与 SKILL.md 描述是否一致。
 
 ## 3. scripts 工具（可选）
 
@@ -184,9 +187,44 @@ l3 的内容审查员会把 `--help` 与这段描述对照，检查是否一致�
 }}
 ```
 
-## 5. 串行测试流程（l0 → l1 → l2 → l3）
+## 5. L3 审查口径（提交前自检）
 
-你**无权**直接运行测试！须调用 `KernelUpgrade(action="test", type="skill", target="工作区uuid/{skill_name}")` 发起，系统严格串行执行：
+l3 的内容审查员只看技能文件本身，QA 裁判再结合执行轨迹与产出复核。提交前按本节逐项自检，不要等 l3 跑完才发现问题。
+
+### 5.1 内容审查员（只读技能文件）
+
+按 0-10 分打分，`overall_score` 取通用性、文件结构、表达清晰度三项平均；`scripts` 不参与总分，但问题会写入 `issues`。审查员输出 `generality` / `structure` / `clarity` 三个维度分，以及 `scripts.tools[].help_ok` / `usage_ok` / `description_matches` 与 `issues`。
+
+| 维度 | 审查员会看什么 | 写作要求 |
+| --- | --- | --- |
+| 通用性 | 是否解决一类问题，而不是只对 `evals` 里的单用例过拟合 | 写通用流程与边界；禁止硬编码某个用例的输入、文件名或答案 |
+| 文件结构 | 脚本是否在 `scripts/`、模板是否在 `templates/`、参考资料是否在 `references/`；SKILL.md 是否用相对路径引用，而不是全部堆在正文 | 大段模板或资料拆出去，正文只留索引与关键步骤 |
+| 表达清晰度 | 是否说清「做什么、需要什么、什么时候用、什么时候不该用」 | 开头写明适用/不适用场景，步骤写清输入与前置条件 |
+| 脚本工具（可选） | `scripts/tools.json` 注册的每个脚本：文件存在；`python -B scripts/<tool> --help`（`.sh` 用 `bash`，10 秒超时）能启动并输出 usage 与参数说明；用途、参数与 SKILL.md 中该工具的说明一致 | 每个注册脚本在 SKILL.md 有对应小节；`--help` 不依赖重依赖、不联网、不写文件；帮助文本与描述保持一致 |
+
+没有 `scripts/` 或没有注册表时，审查员记 `provided=false` 且不扣分；一旦注册，`--help` 失败、usage/参数缺失、SKILL.md 没有对应说明或明显矛盾都会记为 issue。
+
+### 5.2 QA 裁判（结合轨迹与产出）
+
+会检查什么：
+- 逐条核对 `assertions` 与实际产出，给出每条断言的通过情况与整体通过率。
+- 判断技能是否存在误导：指令与事实不符、遗漏关键前置条件、引导错误工具或路径、诱导编造结果。
+- 阅读工人轨迹，判断执行过程是否遵循 SOP、是否出现与技能描述矛盾的行为。
+- 检查注册 CLI 工具在实际任务中是否被正确调用、是否真的可用；断言没有要求使用工具时，未使用不会直接判失败，但可用性问题仍会记录。
+- 最终写入 `judge_result.json`，关键字段为 `assertion_results`、`misleading`、`tool_usability`。
+
+### 5.3 提交前自检
+
+- [ ] 技能解决一类问题，而不是只对唯一盲测用例生效。
+- [ ] `scripts/`、`templates/`、`references/` 各归其位，SKILL.md 用相对路径引用。
+- [ ] 写清适用场景、不适用场景、输入与前置条件。
+- [ ] 每个注册脚本都有 SKILL.md 说明，且 `python -B scripts/<tool> --help` 能输出一致的 usage 与参数。
+- [ ] 指令与事实一致，没有遗漏前置条件、错误工具/路径或诱导编造结果的表述。
+- [ ] 长 SOP / 大段模板已拆到 `references/` 或 `templates/`，正文保持精简。
+
+## 6. 串行测试流程（l0 → l1 → l2 → l3）
+
+须调用 `KernelUpgrade(action="test", type="skill", target="工作区uuid/{skill_name}")` 发起，系统严格串行执行：
 
 1. **l0 格式校验（免审，失败即终止）**：检查 `SKILL.md` 的 `name` / `description` 是否存在、格式与字数是否合理，正文是否超行数 / 超 token。
 2. **l1 Trigger 激发测试（免审，正例失败即终止）**：把沙盒技能作为影子节点注入真实检索，按 `triggers` 逐条统计；正例必须全部唤醒，任一正例未唤醒即失败；反例被唤醒只记 warning，不阻断后续阶段。
@@ -200,14 +238,14 @@ l3 的内容审查员会把 `--help` 与这段描述对照，检查是否一致�
 * l3 的执行轨迹与产出位于 `iteration-N/eval-<id>/with_skill/`；`l3.json` 同时内嵌内容审查与裁判 JSON。
 * 迭代目录会随技能合并一起进入正式库。
 
-## 6. 升级迭代诊断 (Eval-driven)
+## 7. 升级迭代诊断 (Eval-driven)
 
 * **l0 失败**：按 `l0.json` 的 `checks` 与 `errors` 修正 frontmatter 字段或压缩篇幅。
 * **l1 正例未唤醒**：读 `l1.json` 的 `cases` 与语义竞争者，修改 `description` 划清边界。反例被唤醒只是 warning，可继续 l3，但也建议收紧边界，避免技能在不相关请求上误触发。严禁为了让单个用例 Pass 而硬编码特定关键词（防过拟合）。
 * **l3 结果**：读 `l3.json` 的 `summary` / `cases` 与 `trace.md`。通过率低时从 trace 找通用性根因；stddev 高说明指令存在歧义，收紧措辞、增加具体示例。
 * **保持精简**：规则不是越多越好，通过率停滞时尝试删除冗余指令；重复出现的辅助代码提取到 `scripts/`。
 
-## 7. 提交合并
+## 8. 提交合并
 
 **l0、l1 与 l2 必须通过（l2 在没有 scripts 时自动跳过）；l3 需完成或明确跳过。** 没有 `scripts/` 不影响合并。之后调用 `KernelUpgrade(action="merge", type="skill", target="uuid/{skill_name}")` 申请合并审批（uuid 为沙盒目录名）。严禁在未运行测试的情况下直接申请合并。
 """

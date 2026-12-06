@@ -7,30 +7,54 @@ from src.harness.executor import DEFAULT_WORKER_NAME, resolve_executor
 from src.utils import paradigm_api
 
 
-def test_default_worker_template_declares_worker_and_spec_workflow():
+def test_default_worker_template_mirrors_default_without_main_only_bits():
     text = paradigm_api.builtin_worker_text()
 
     assert "enable: worker" in text
-    assert "on_build_system_prompt" in text
-    assert "执行计划" in text
-    assert "执行进度" in text
-    assert "summary.txt" in text
-    assert "不要编造或新建 Spec 文件" in text
+    assert "@RULES" in text
+    assert "@MEMORY" in text
+    assert "@MEMO5" in text
+    assert "@SYS" in text
+    assert "@BUDGET" in text
+    assert "chrome-devtools" in text
+    assert "Memo" in text
+    # 后台 Worker 用不了的：人格与 UI 可视化技能
+    assert "@SOUL" not in text
+    assert "purrcat-genui" not in text
+    # 不再要求 Spec 工作流与 summary.txt 落盘
+    assert "执行计划" not in text
+    assert "执行进度" not in text
+    assert "summary.txt" not in text
 
 
-def test_ensure_builtin_worker_seeds_once(tmp_path, monkeypatch):
+def test_ensure_builtin_worker_syncs_template(tmp_path, monkeypatch):
     monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
 
     first = paradigm_api.ensure_builtin_worker_paradigm()
     path = tmp_path / f"{DEFAULT_WORKER_NAME}.yaml"
     assert path.is_file()
 
-    # 用户改过的副本不被覆盖
+    # 内置 worker 由系统维护：用户改过的副本会被模板覆盖
     path.write_text("name: mine\nenable: worker\n", encoding="utf-8")
     paradigm_api.ensure_builtin_worker_paradigm()
-    assert path.read_text(encoding="utf-8") == "name: mine\nenable: worker\n"
+    assert path.read_text(encoding="utf-8") == paradigm_api.builtin_worker_text()
 
     assert first == str(path)
+
+
+def test_list_paradigms_can_include_workers(tmp_path, monkeypatch):
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    paradigm_api.ensure_builtin_worker_paradigm()
+
+    chat_names = [item["name"] for item in paradigm_api.list_paradigms()]
+    all_names = [
+        item["name"] for item in paradigm_api.list_paradigms(include_workers=True)
+    ]
+
+    assert DEFAULT_WORKER_NAME not in chat_names
+    assert "visual_worker" not in chat_names
+    assert DEFAULT_WORKER_NAME in all_names
+    assert "visual_worker" in all_names
 
 
 def test_list_paradigms_exposes_yaml_description(tmp_path, monkeypatch):

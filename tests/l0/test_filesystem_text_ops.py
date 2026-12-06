@@ -228,6 +228,30 @@ def test_read_image_without_vision_uses_advisor(monkeypatch, tmp_path):
     assert "这是一张界面截图" in result["content"]
 
 
+def test_read_image_advisor_uses_content_as_prompt(monkeypatch, tmp_path):
+    """read 图片走视觉顾问时，content 作为顾问提示词。"""
+    from src.tool.filesystem import filesystem
+
+    target = tmp_path / "shot.png"
+    target.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 16)
+    monkeypatch.setattr(filesystem, "require_read", lambda _path: str(target))
+    calls = {}
+
+    def fake_vision(paths, prompt):
+        calls["paths"] = paths
+        calls["prompt"] = prompt
+        return {"analysis_result": "按钮有错位"}
+
+    monkeypatch.setattr("src.tool.task.vision.vision", fake_vision)
+
+    result = filesystem._read_image(
+        str(target), {"_vision_mode": False, "content": "只看按钮是否错位"}
+    )
+
+    assert calls == {"paths": [str(target)], "prompt": "只看按钮是否错位"}
+    assert "按钮有错位" in result["content"]
+
+
 def test_match_glob_supports_double_star_and_basename():
     """glob：** 跨层级，不含 / 时按文件名匹配任意层级。"""
     assert _shared.match_glob("src/a.py", "**/*.py")

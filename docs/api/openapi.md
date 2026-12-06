@@ -1842,13 +1842,20 @@ Dreaming 开关、上次执行时间与运行状态。
 
 **标题**：List Paradigms Api
 
-列出 paradigms 目录下所有可编辑文件，并返回新会话优先使用的固定项。
+列出 paradigms 目录下的文件，并返回新会话优先使用的固定项。
+
+#### 参数
+
+| 名称 | 位置 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- | --- |
+| include_workers | query | boolean | 否 | 是否包含 enable 仅含 worker 的后台 AgentLoop（插件管理用） |
 
 #### 响应
 
 | 状态码 | 描述 | Schema |
 | --- | --- | --- |
 | 200 | Successful Response | object |
+| 422 | Validation Error | HTTPValidationError |
 
 ### `POST /api/paradigms/pin`
 

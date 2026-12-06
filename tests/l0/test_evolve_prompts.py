@@ -19,7 +19,7 @@ def _sha(text: str) -> str:
 def test_guide_outputs_are_byte_identical():
     # 指南内容变更需同步此哈希；哈希即逐字锁。
     assert _sha(generate_skill_guide("demo")) == (
-        "a975736ff49aed142b2912ab03997b41a13052e63849a06e24829f64efd211c0"
+        "f37b112c4cf2b21d071ddc8d7fb4b7b9108f241ef7b4149b211959fefdbd5ba5"
     )
 
 

@@ -7,7 +7,7 @@ FILESYSTEM_TOOL_SCHEMA = {
             "目录浏览：list 类似 ls，仅列出单层内容（类型、大小、修改时间），不递归；查看子目录请再次调用并指定其路径。\n"
             "文件级管理：移动/重命名(move)、复制(copy)与安全删除(delete)。\n"
             "强大的代码操作能力：读取(read)、编辑(edit)、复写(write)、文本搜索(search)与文件模式匹配(glob)。\n"
-            "read 支持图片：png/jpg/jpeg/gif/webp 在当前模型支持视觉时直接注入对话，否则交由视觉顾问分析。\n"
+            "read 支持图片：png/jpg/jpeg/gif/webp 在当前模型支持视觉时直接注入对话，否则交由视觉顾问分析；走顾问时可用 content 传入提示词。\n"
             "支持防冲突校验。任何编辑或删除错误均可通过 action='undo' 将文件安全回滚至上一状态。\n"
             "search/glob 会跳过二进制文件与符号链接目录，并在结果中说明跳过数量；glob 只匹配文件，pattern 以 / 结尾会提示改用 list。\n"
             "特殊能力：Read 操作内置了 MarkItDown，你可以直接使用 read 操作读取 .pdf, .docx, .xlsx, .pptx 等富文本和表格文件，它们会被自动解析为 Markdown 文本返回！"
@@ -62,7 +62,7 @@ FILESYSTEM_TOOL_SCHEMA = {
                 },
                 "content": {
                     "type": "string",
-                    "description": "仅 write 使用。用于创建新文件或完全覆盖写入的完整内容。",
+                    "description": "仅 write 或 read 图片时使用。write 时作为创建/覆盖写入的完整内容；read 图片且走视觉顾问时作为顾问提示词（不传则使用默认描述提示）。",
                 },
                 "pattern": {
                     "type": "string",

@@ -6,7 +6,7 @@ POST 会整体覆盖写回，天然承担“新建”与“保存”两种语义
 
 from typing import Any, Dict
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from src.utils import paradigm_api as pa
@@ -22,10 +22,19 @@ class PinParadigmReq(BaseModel):
 
 
 @router.get("")
-def list_paradigms_api() -> Dict[str, Any]:
-    """列出 paradigms 目录下所有可编辑文件，并返回新会话优先使用的固定项。"""
+def list_paradigms_api(
+    include_workers: bool = Query(
+        default=False,
+        description="是否包含 enable 仅含 worker 的后台 AgentLoop（插件管理用）",
+    ),
+) -> Dict[str, Any]:
+    """列出 paradigms 目录下的文件，并返回新会话优先使用的固定项。
+
+    默认只返回 enable 含 main 的聊天范式；include_workers=true 时带上 worker，
+    供插件管理编辑内置 worker。
+    """
     try:
-        files = pa.list_paradigms()
+        files = pa.list_paradigms(include_workers=include_workers)
     except Exception as e:  # pragma: no cover
         raise HTTPException(status_code=500, detail=str(e)) from e
     return {

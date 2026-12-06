@@ -96,7 +96,6 @@ def test_with_system_arguments_injects_per_tool_fields_without_mutating_input():
         request_bytes=10,
         request_limit_bytes=20,
     )
-    task_no_vision = with_system_arguments("Task", original, session_id="s1")
     filesystem = with_system_arguments(
         "FileSystem",
         original,
@@ -115,13 +114,7 @@ def test_with_system_arguments_injects_per_tool_fields_without_mutating_input():
     assert original == {"cmd": "ls"}
     assert bash == {"cmd": "ls", "session_id": "s1"}
     assert other == {"cmd": "ls", "session_id": "s1"}
-    assert task == {
-        "cmd": "ls",
-        "_session_id": "s1",
-        "_request_bytes": 10,
-        "_request_limit_bytes": 20,
-    }
-    assert task_no_vision == {"cmd": "ls"}
+    assert task == {"cmd": "ls"}
     assert filesystem == {
         "cmd": "ls",
         "_session_id": "s1",

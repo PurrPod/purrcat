@@ -21,7 +21,7 @@
   {
     "kind": "worker",
     "name": "default_worker",
-    "description": "默认通用后台 Worker",
+    "description": "默认后台 Worker（与 default 同构）",
     "model": "openai:deepseek-v4-flash",
     "schema": {
       "prompt": {

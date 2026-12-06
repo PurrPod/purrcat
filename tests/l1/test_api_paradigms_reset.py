@@ -58,6 +58,21 @@ def test_save_default_paradigm_rejected(tmp_path, monkeypatch) -> None:
         paradigm_api.save_paradigm("default", {"name": "custom"})
 
 
+def test_list_paradigms_api_can_include_workers(tmp_path, monkeypatch) -> None:
+    """插件管理需要看到 worker；聊天选择仍只列 main。"""
+    monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))
+    paradigm_api.ensure_builtin_worker_paradigm()
+
+    chat_files = _client().get("/api/paradigms").json()["files"]
+    all_files = _client().get("/api/paradigms?include_workers=true").json()["files"]
+
+    chat_names = [f["name"] for f in chat_files]
+    all_names = [f["name"] for f in all_files]
+    assert "default_worker" not in chat_names
+    assert "default_worker" in all_names
+    assert "visual_worker" in all_names
+
+
 def test_pin_paradigm_roundtrip(tmp_path, monkeypatch) -> None:
     """SPEC-066：固定项落盘，列表回传 pinned，新建会话优先读取。"""
     monkeypatch.setattr(paradigm_api, "PARADIGMS_DIR", str(tmp_path))

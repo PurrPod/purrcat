@@ -189,7 +189,7 @@
   /* ---------------- 数据 ---------------- */
   async function loadFileList() {
     try {
-      var data = await EV.api.get('/api/paradigms');
+      var data = await EV.api.get('/api/paradigms?include_workers=1');
       state.files = (data && data.files) || [];
       if (data && data.default) state.defaultName = data.default;
     } catch (e) {

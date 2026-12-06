@@ -1107,7 +1107,7 @@
           return { name: g.name || '', desc: g.description || g.desc || '' };
         });
       } else if (id === 'agentloop') {
-        var para = await EV.api.get('/api/paradigms');
+        var para = await EV.api.get('/api/paradigms?include_workers=1');
         out = ((para && para.files) || []).map(function (f) {
           return { name: f.name || String(f), desc: f.description || (f.is_default ? '默认 Agent Loop 范式' : ''), is_default: !!f.is_default };
         });

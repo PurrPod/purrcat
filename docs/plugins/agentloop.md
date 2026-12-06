@@ -50,7 +50,7 @@ hooks:
 | `loop_end_max_retry` | 否 | `on_loop_end` 检查未通过时的最大重试轮数，默认 1，须 `>= 0` |
 | `hooks` | 是 | 阶段 → hook 列表的映射 |
 
-`enable` 含 `main` 的 YAML 才出现在主聊天范式列表、可被会话热切换；含 `worker` 的可作为后台任务派发（`executor` + `worker_kind=worker`），但不出现在聊天范式选择里。内置 `default_worker` 即 `enable: worker`，省略 `executor` 时任务默认派发给它；另有内置 `visual_worker`，自带 chrome-devtools MCP 工具名注入，用于真实浏览器里的视觉验收。
+`enable` 含 `main` 的 YAML 出现在主聊天范式列表、可被会话热切换；含 `worker` 的可作为后台任务派发（`executor` + `worker_kind=worker`），但不出现在聊天范式选择里（插件管理的 AgentLoop 列表会带上它们，便于查看与编辑）。内置 `default_worker` 即 `enable: worker`，提示词与 `default` 同构（去掉后台不可用的 `@SOUL` 与 `purrcat-genui` 技能），省略 `executor` 时任务默认派发给它；另有内置 `visual_worker`，自带 chrome-devtools MCP 工具名注入，用于真实浏览器里的视觉验收。内置 worker 与 `default.yaml` 一样由系统维护，启动时与随包模板不一致会直接覆盖。
 
 进化工厂的 AgentLoop 编辑页右下角有一张设置卡片，可直接编辑 `model`、`enable`（多选）和 `description`；其余顶层字段保持原样。
 

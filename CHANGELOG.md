@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Embedding source probing**: when no source is configured explicitly, the download probes `hf-mirror.com` and `huggingface.co` first and tries the faster one first; unreachable sources stay at the end instead of being dropped.
 - **Sandbox image source probing**: the sandbox pull now reads each registry's manifest and downloads the first bytes of a layer before ranking `ghcr.io` and Docker Hub, so a source that serves manifests but stalls on blobs is treated as unavailable; the NJU GHCR mirror was dropped after it kept serving manifests while timing out on layer blobs; a custom registry from Settings > Deploy stays first without probing.
-- **Image reads**: `FileSystem(read)` now routes png/jpg/jpeg/gif/webp through the vision path — inline injection when the active model supports vision (copies kept under the session `attachment/` directory) and vision-advisor analysis otherwise; chat history keeps the clickable file-name step for image reads.
+- **Image reads**: `FileSystem(read)` now routes png/jpg/jpeg/gif/webp through the vision path — inline injection when the active model supports vision (copies kept under the session `attachment/` directory) and vision-advisor analysis otherwise; pass `content` on the `read` action to give the advisor a custom prompt; chat history keeps the clickable file-name step for image reads.
 - **Streaming file reads**: plain-text reads stream only the requested line window instead of loading the whole file; files above 10 MB skip the total-line count and report `has_more`; binary/rich-text files are sniffed from an 8 KB header and capped at 50 MB before MarkItDown conversion.
 - **Path-filtered search**: `FileSystem(search)` accepts a `glob` filter such as `**/*.py`; traversal now prunes only known build/cache directories instead of every dot-directory, so `.github/` and `.gitignore` are searchable; the 50-hit truncation notice now reports truncation without inflating the match count; long matched lines are clipped around the hit, files fall back from UTF-8 to GB18030, skipped binary files and symlink directories are reported by count, and each regex call has a timeout to stop catastrophic backtracking.
 - **Glob traversal**: `action=glob` prunes the same ignored directories (including `.next`, `coverage`, `out`, `bin`, `obj`), reports when the 100-file result is truncated, normalizes a leading `./`, and shares the `**` matching semantics with search (`*` alone matches the file name at any depth); supports `{a,b}` brace expansion, literal `[` via `[[]`, rejects directory-style trailing slashes with a `list` hint, and reports skipped symlink directories by count.
@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Removed
 
 - **MCP evolution factory**: `KernelUpgrade` no longer supports `type="mcp"`; the MCP factory, test pipeline, `mcp_merge` request type, evolution-factory UI tab, docs and specs are removed. MCP runtime (`CallMCP`, `Fetch(source="mcp")`, `mcp_config.json`, hot reload) and existing MCP artifacts are unchanged; local deterministic tools now live in skill `scripts/` CLI tools.
+- **Task vision action**: the `Task` tool no longer exposes `action="vision"` or the `attachment_paths` / `prompt` parameters; image reading and advisor prompts now go through `FileSystem(action="read")`.
 
 **中文**
 
@@ -47,7 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **嵌入下载源探测**：未显式配置下载源时，先探测 `hf-mirror.com` 与 `huggingface.co` 并优先使用延迟更低的源；探测失败的源排在末尾继续尝试，而不是直接丢弃。
 - **沙盒镜像源探测**：拉取沙盒镜像前先读取各 registry 的镜像清单并下载一小段 layer，确认清单与层数据都可取后再按延迟排序，只返回清单但层数据超时的源视为不可用；南大 GHCR 镜像因清单正常但层数据持续超时已移除；探测失败的源排在末尾兜底。设置页配置的自定义镜像源保持第一且不探测。
-- **read 图片**：`FileSystem(read)` 支持 png/jpg/jpeg/gif/webp；当前模型支持视觉时直接注入对话（图片副本存入会话 `attachment/`），否则交给视觉顾问分析；聊天历史仍显示可点击的文件名步骤。
+- **read 图片**：`FileSystem(read)` 支持 png/jpg/jpeg/gif/webp；当前模型支持视觉时直接注入对话（图片副本存入会话 `attachment/`），否则交给视觉顾问分析；`read` 可用 `content` 传入顾问提示词。聊天历史仍显示可点击的文件名步骤。
 - **read 流式读取**：纯文本只流式读取请求的行窗口，不再整文件载入内存；超过 10MB 的文件不统计总行数，改为返回 `has_more`；二进制/富文本先嗅探 8KB 文件头，超过 50MB 时不再尝试 MarkItDown 转换。
 - **search 路径过滤**：`FileSystem(search)` 新增 `glob` 参数（如 `**/*.py`）；遍历只跳过已知构建/缓存目录，不再一刀切跳过所有点目录，`.github/`、`.gitignore` 可被搜索；50 条截断提示不再计入匹配数；超长命中行只返回命中位置附近的片段；文件读取从 UTF-8 回退到 GB18030；跳过的二进制文件与符号链接目录会按数量提示；单次正则匹配带超时，避免灾难性回溯卡死。
 - **glob 遍历**：`action="glob"` 使用相同的目录剪枝（新增 `.next`、`coverage`、`out`、`bin`、`obj`），超过 100 条时明确提示截断，支持开头的 `./` 归一化，并与 search 共用 `**` 语义（不含 `/` 时按任意层级的文件名匹配）；支持 `{a,b}` 展开，字面 `[` 用 `[[]`；目录式尾斜杠会提示改用 list，跳过的符号链接目录会按数量提示。
@@ -75,6 +76,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### 移除
 
 - **MCP 进化工厂**：`KernelUpgrade` 不再支持 `type="mcp"`；MCP 工厂、测试流水线、`mcp_merge` 请求、进化工厂 UI 标签、文档与 spec 一并移除。MCP 运行时（`CallMCP`、`Fetch(source="mcp")`、`mcp_config.json`、热加载）与存量 MCP 工件保持不变；本地确定性工具改由 skill `scripts/` CLI 工具承载。
+- **Task 视觉动作**：`Task` 工具不再提供 `action="vision"` 及 `attachment_paths` / `prompt` 参数；读取图片与顾问提示词统一走 `FileSystem(action="read")`。
 
 ## [1.2.0]
 
@@ -87,7 +89,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **API field semantics**: every request-body field in `src/server/api` now carries `Field(description=...)`, so `GET /openapi.json` and the generated docs explain each parameter; a new L3 contract test fails when a request field lacks a description.
 - **Unified executor dispatch**: `Task` dispatches by `executor` + `worker_kind` — a graph (`worker-team`, multi-agent) or an `enable: worker` agentloop (`worker`, single agent); agentloops are synthesized into a fixed single-node graph in memory (never written to `GRAPHS_DIR`) and listed together with graphs via `Task(action="list_workers")` and `GET /api/workers`.
 - **Worker agentloops**: AgentLoop YAML accepts `enable` (`main` / `worker`, single or list; default `main`) and `model`; only `main` loops appear in the chat paradigm list, and worker loops can be resumed from the `meta.json` graph snapshot without depending on graph files.
-- **`default_worker` agentloop**: the built-in `default` graph is replaced by the `enable: worker` agentloop `default_worker`, which keeps the spec-optional workflow; omitting `executor` dispatches to it.
+- **`default_worker` agentloop**: the built-in `default_worker` (`enable: worker`) mirrors the `default` hook set minus `@SOUL` and the `purrcat-genui` skill, so background tasks follow the same loop; omitting `executor` dispatches to it.
+- **Worker management**: `GET /api/paradigms?include_workers=true` exposes worker-only loops to the plugin manager while the chat paradigm selector keeps filtering them; built-in `default_worker` / `visual_worker` are synced from their bundled templates on startup instead of only being seeded when missing.
 - **Visual acceptance worker**: built-in `visual_worker` (seeded into `~/.purrcat/paradigms/`) uses the `mcp_info` hook to load chrome-devtools tool names, then inspects real pages at desktop / 600px / 375px widths and reports layout, overflow, console and interaction issues.
 - **Hook skill/MCP injection modes**: `skill_info` and the new `mcp_info` accept `type: info` (skill descriptions / MCP tool names) or `type: full` (whole `SKILL.md` / tool descriptions plus parameter schemas); omitted `type` keeps the old description-only behavior.
 - **Compaction history archive**: every memory compaction moves the full window into `<session>/archives/`, and the history API concatenates archives, a `context.compacted` marker and the current window so the chat keeps showing pre-compaction messages while the model only sees the compacted window.
@@ -232,7 +235,8 @@ A release centered on GenUI and the agent runtime: interactive charts with hover
 - **API 字段语义**：`src/server/api` 中每个请求体字段都带上 `Field(description=...)`，`GET /openapi.json` 与生成文档会解释每个参数；新增 L3 契约测试，请求字段缺少描述时直接失败。
 - **统一执行器调度**：`Task` 按 `executor` + `worker_kind` 分发——graph（`worker-team`，多 Agent）或 `enable: worker` 的 agentloop（`worker`，单 Agent）；agentloop 在内存中合成为固定的单节点 graph（不写入 `GRAPHS_DIR`），并通过 `Task(action="list_workers")` 与 `GET /api/workers` 和 graph 一起列出。
 - **Worker agentloop**：AgentLoop YAML 支持 `enable`（`main` / `worker`，单个或列表，默认 `main`）与 `model`；只有 `main` 循环出现在聊天范式列表，worker 循环可从 `meta.json` 的 graph 快照恢复，不依赖 graph 文件。
-- **`default_worker` agentloop**：内置 `default` graph 替换为 `enable: worker` 的 `default_worker`，保留 spec 可选工作流；省略 `executor` 时分发到它。
+- **`default_worker` agentloop**：内置 `default_worker`（`enable: worker`）复用 `default` 的 hook 结构，只去掉后台用不了的 `@SOUL` 与 `purrcat-genui` 技能；省略 `executor` 时分发到它。
+- **Worker 管理**：`GET /api/paradigms?include_workers=true` 为插件管理返回仅 worker 的 AgentLoop，聊天范式选择仍保持过滤；内置 `default_worker` / `visual_worker` 启动时与随包模板同步覆盖，不再只在缺失时播种。
 - **视觉验收 worker**：内置 `visual_worker`（启动时写入 `~/.purrcat/paradigms/`）通过 `mcp_info` hook 加载 chrome-devtools 工具名，然后在桌面 / 600px / 375px 宽度下检查真实页面，报告布局、溢出、控制台与交互问题。
 - **Hook skill/MCP 注入模式**：`skill_info` 与新增的 `mcp_info` 支持 `type: info`（技能描述 / MCP 工具名）或 `type: full`（完整 `SKILL.md` / 工具描述与参数 schema）；省略 `type` 时保持原有的仅描述行为。
 - **压缩历史归档**：每次记忆压缩都会把完整窗口移入 `<session>/archives/`，历史 API 会拼接归档、`context.compacted` 标记与当前窗口，使聊天仍显示压缩前的消息，而模型只看到压缩后的窗口。

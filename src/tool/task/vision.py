@@ -82,8 +82,8 @@ def _get_vision_config():
 def vision_inline(paths: list, session_id: str | None = None) -> dict:
     """vision 直注模式：直接读取图片附件构造 OpenAI 多模态 content 列表。
 
-    调用方模型自身支持视觉（model.json 配置 vision=true）时，Task 的 vision
-    action 不再走视觉顾问模型+prompt 分析，而是把图片本体直接塞回对话历史
+    调用方模型自身支持视觉（model.json 配置 vision=true）时，FileSystem 的 read
+    图片不再走视觉顾问模型+prompt 分析，而是把图片本体直接塞回对话历史
     （相当于读取图片），prompt 参数无需填写。
     仅支持 API 实际接受的位图格式（png/jpg/jpeg/gif/webp）。
 

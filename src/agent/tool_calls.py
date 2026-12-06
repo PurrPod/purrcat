@@ -132,12 +132,8 @@ def with_system_arguments(
     prepared = dict(arguments)
     if tool_name in ("Bash", "Memo"):
         prepared["session_id"] = session_id
-    if tool_name == "Task" and vision:
-        prepared["_session_id"] = session_id
-        prepared["_request_bytes"] = request_bytes
-        prepared["_request_limit_bytes"] = request_limit_bytes
     if tool_name == "FileSystem" and vision:
-        # read 图片需要与 Task vision 相同的会话附件与请求体积信息
+        # read 图片需要会话附件与请求体积信息
         prepared["_session_id"] = session_id
         prepared["_request_bytes"] = request_bytes
         prepared["_request_limit_bytes"] = request_limit_bytes

@@ -976,8 +976,7 @@
         else c.planOps++;
       } else if (n === 'task') {
         var ta = String(st.args.action || '').toLowerCase();
-        if (ta === 'vision') c.images += (Array.isArray(st.args.attachment_paths) ? st.args.attachment_paths.length : 0) || 1;
-        else if (ta === 'add') c.subtasks++;
+        if (ta === 'add') c.subtasks++;
         else c.taskOps++;
       } else if (n === 'kernelupgrade') c.kernel++;
       else if (n === 'callmcp') c.mcpCalls++;
@@ -1566,7 +1565,6 @@
 
   function taskLabel(action) {
     switch (action) {
-      case 'vision': return '查看图片';
       case 'add': return '派发子任务';
       case 'list_graphs': return '查看可用工作流';
       case 'list_tasks': return '查看任务列表';
@@ -1605,11 +1603,7 @@
     var detail = '';
     var parts = [];
     var info = st.result ? resultInfo(st.result) : null;
-    if (action === 'vision') {
-      var atts = Array.isArray(st.args.attachment_paths) ? st.args.attachment_paths : [];
-      label = '查看了 ' + atts.length + ' 张图片';
-      parts = atts.map(function (p) { return baseName(p); });
-    } else if (action === 'add') {
+    if (action === 'add') {
       detail = String(st.args.name || '');
       if (detail) parts.push('任务：' + detail);
       if (st.args.graph_name) parts.push('工作流：' + st.args.graph_name);
@@ -1621,8 +1615,7 @@
       if (info && info.text) parts.push(info.text);
       else parts.push(JSON.stringify(st.args, null, 2));
     }
-    return detailStep(st, key, action === 'vision' ? ICON_IMAGE : ICON_BRANCH, label, detail,
-      parts.join(action === 'vision' ? '\n' : '\n\n'));
+    return detailStep(st, key, ICON_BRANCH, label, detail, parts.join('\n\n'));
   }
   function renderPlanStep(st, key) {
     var action = String(st.args.action || '').toLowerCase();

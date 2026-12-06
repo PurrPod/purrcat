@@ -4,7 +4,7 @@ TASK_TOOL_SCHEMA = {
     "type": "function",
     "function": {
         "name": "Task",
-        "description": "统一任务操作工具，支持：1.列出可用 Worker(list_workers) 2.查询当前任务列表(list_tasks) 3.创建任务(add) 4.终止任务(kill) 5.向任务节点注入人工指令(submit_request) 6.查询任务的交互节点列表及状态(get_details) 7.视觉能力(vision)：若系统未开启视觉直注，作为视觉顾问接收图片/视频/音频附件进行分析（前端/矢量图/PPT 错位乱码质检）；若已开启视觉直注（当前模型自身支持视觉），直接读取图片注入对话，无需 prompt。8.默认后台 worker：action=add 省略 executor 时使用内置 default_worker（enable: worker 的 agentloop）；executor 既可以是 graph（worker-team，多 Agent 协作），也可以是 agentloop（worker，单 Agent）。可以先把任务 spec 写成文件并在 prompt 中给出其绝对路径（可选），没有 spec 时 worker 直接按 prompt 执行。",
+        "description": "统一任务操作工具，支持：1.列出可用 Worker(list_workers) 2.查询当前任务列表(list_tasks) 3.创建任务(add) 4.终止任务(kill) 5.向任务节点注入人工指令(submit_request) 6.查询任务的交互节点列表及状态(get_details) 7.默认后台 worker：action=add 省略 executor 时使用内置 default_worker（enable: worker 的 agentloop）；executor 既可以是 graph（worker-team，多 Agent 协作），也可以是 agentloop（worker，单 Agent）。可以先把任务 spec 写成文件并在 prompt 中给出其绝对路径（可选），没有 spec 时 worker 直接按 prompt 执行。",
         "parameters": {
             "type": "object",
             "properties": {
@@ -18,7 +18,6 @@ TASK_TOOL_SCHEMA = {
                         "kill",
                         "submit_request",
                         "get_details",
-                        "vision",
                     ],
                 },
                 "name": {
@@ -49,15 +48,6 @@ TASK_TOOL_SCHEMA = {
                 "content": {
                     "type": "string",
                     "description": "追加或提交的具体人工指令内容（action=submit_request 时必填）",
-                },
-                "attachment_paths": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "仅 action=vision 使用。附件路径数组：视觉直注模式下仅支持图片；视觉顾问模式下支持图片/视频/音频联合分析。支持沙盒路径（以 /agent_vm/ 开头）与宿主机本地路径。",
-                },
-                "prompt": {
-                    "type": "string",
-                    "description": "仅 action=vision 且系统未开启视觉直注时使用。视觉顾问的提示词指令，明确告诉顾问要看/听什么、关心哪种问题（如按钮识别/错位/乱码/音视频内容理解）、要建议还是只要描述，prompt 越具体诊断越准。若当前模型已开启视觉直注（vision=true），图片会直接注入对话，无需填写 prompt。",
                 },
             },
             "required": ["action"],

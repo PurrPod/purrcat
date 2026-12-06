@@ -57,9 +57,9 @@ PROCESS_ISOLATED_TOOLS = {
 }
 
 # 系统注入参数：模型不可见，由 Agent / Harness / dispatch 自动补齐。
-# 注入点：agent.py（Bash 的 session_id、Task 的 _session_id/_request_bytes/
+# 注入点：agent.py（Bash 的 session_id、FileSystem 的 _session_id/_request_bytes/
 # _request_limit_bytes、BrainStorm / CallMCP 的 _tool_call_id）、harness/agent_node.py
-# （session_id、_is_sub_branch）、dispatch_tool（Task 的 _vision_mode）。
+# （session_id、_is_sub_branch）、dispatch_tool（FileSystem 的 _vision_mode）。
 SYSTEM_INJECTED_ARGUMENTS = frozenset(
     {
         "session_id",
@@ -161,9 +161,9 @@ def dispatch_tool(
     try:
         tool_name_lower = tool_name.lower()
 
-        # vision 直注模式下，告知 Task / FileSystem 调用方支持视觉
-        # （Task 的 vision 与 FileSystem 的 read 图片直接返回图片本体）
-        if vision_mode and tool_name_lower in ("task", "filesystem"):
+        # vision 直注模式下，告知 FileSystem 调用方支持视觉
+        # （read 图片直接返回图片本体）
+        if vision_mode and tool_name_lower == "filesystem":
             arguments["_vision_mode"] = True
 
         target_func = resolve_tool(tool_name)

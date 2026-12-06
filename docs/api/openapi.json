@@ -4802,8 +4802,22 @@
     },
     "/api/paradigms": {
       "get": {
-        "description": "列出 paradigms 目录下所有可编辑文件，并返回新会话优先使用的固定项。",
+        "description": "列出 paradigms 目录下的文件，并返回新会话优先使用的固定项。\n\n默认只返回 enable 含 main 的聊天范式；include_workers=true 时带上 worker，\n供插件管理编辑内置 worker。",
         "operationId": "list_paradigms_api_api_paradigms_get",
+        "parameters": [
+          {
+            "description": "是否包含 enable 仅含 worker 的后台 AgentLoop（插件管理用）",
+            "in": "query",
+            "name": "include_workers",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "是否包含 enable 仅含 worker 的后台 AgentLoop（插件管理用）",
+              "title": "Include Workers",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4816,6 +4830,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Paradigms Api",

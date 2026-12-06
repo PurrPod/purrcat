@@ -86,14 +86,23 @@ def builtin_worker_text(filename: str = "DEFAULT_WORKER.yaml") -> str:
 
 
 def ensure_builtin_worker_paradigms() -> list[str]:
-    """缺失时把内置 worker 播种到 paradigms 目录，已存在则不覆盖。"""
+    """确保内置 worker 与随包模板一致，返回其路径。
+
+    内置 worker 由系统维护：启动时内容不一致直接覆盖，避免旧模板长期驻留。
+    需要自定义 worker 请改用其它文件名。
+    """
     os.makedirs(PARADIGMS_DIR, exist_ok=True)
     paths = []
     for name, filename in BUILTIN_WORKERS:
         target = os.path.join(PARADIGMS_DIR, f"{name}.yaml")
-        if not os.path.exists(target):
+        content = builtin_worker_text(filename)
+        existing = None
+        if os.path.exists(target):
+            with open(target, "r", encoding="utf-8") as f:
+                existing = f.read()
+        if existing != content:
             with open(target, "w", encoding="utf-8") as f:
-                f.write(builtin_worker_text(filename))
+                f.write(content)
             print(f"[Info][Init] Builtin worker paradigm synced: {target}")
         paths.append(target)
     return paths
