@@ -33,6 +33,7 @@ from src.evolve import (
     skill_improve_init,
     skill_request_handle,
 )
+from src.evolve.skill.eval_state import is_skill_test_running
 from src.utils.config import (
     AGENT_VM_DIR,
     GRAPHS_DIR,
@@ -619,6 +620,12 @@ def handle_request(
                 "message": "已将拒绝意见抛回沙盒，Agent可读取并继续调整。",
             }
 
+        if module_type == "skill" and is_skill_test_running(workplace_id):
+            raise HTTPException(
+                status_code=409,
+                detail="该技能正在运行 skill-eval，暂不能合并；请等待测试结束后重试。",
+            )
+
         if module_type == "sensor":
             msg = sensor_request_handle(w_path, name, is_approved)
         elif module_type == "agentloop":
@@ -630,6 +637,8 @@ def handle_request(
         else:
             raise HTTPException(status_code=400, detail=f"未知模块类型：{module_type}")
         return {"status": "success", "message": msg}
+    except HTTPException:
+        raise
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"处理合并请求失败: {str(e)}")

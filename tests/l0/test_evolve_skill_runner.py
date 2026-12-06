@@ -608,6 +608,20 @@ def test_merge_copies_iterations_into_formal_skill(tmp_path, monkeypatch):
     assert "无需重启" in result
 
 
+def test_skill_merge_blocked_while_eval_running(tmp_path, monkeypatch):
+    """skill-eval 运行中：skill_request_handle 报错且不动正式目录。"""
+    monkeypatch.setattr(factory, "SKILL_DIR", str(tmp_path / "skills"))
+    monkeypatch.setattr(factory, "is_skill_test_running", lambda wid: True)
+    workplace = tmp_path / "skill_workplace" / "wid"
+    (workplace / "demo").mkdir(parents=True)
+    (workplace / "demo" / "SKILL.md").write_text(VALID_SKILL_MD, encoding="utf-8")
+
+    with pytest.raises(RuntimeError):
+        factory.skill_request_handle(str(workplace), "demo", True)
+
+    assert not (tmp_path / "skills" / "demo").exists()
+
+
 def test_factory_writes_trace_to_skill_and_no_goal(tmp_path, monkeypatch):
     monkeypatch.setattr(factory, "AGENT_VM_DIR", str(tmp_path / "vm"))
     monkeypatch.setattr(factory, "SKILL_DIR", str(tmp_path / "skills"))
@@ -651,7 +665,22 @@ def test_l3_text_reports_review_and_requires_reading_advice():
                     "judge": {
                         "task_success": True,
                         "issues": ["文档参数未覆盖"],
-                        "tool_usability": {"issues": ["--json 空转"]},
+                        "tool_usability": {
+                            "checked": True,
+                            "tools": [
+                                {
+                                    "name": "scripts/ingest.py",
+                                    "used": True,
+                                    "worked": True,
+                                },
+                                {
+                                    "name": "scripts/render.py",
+                                    "used": True,
+                                    "worked": False,
+                                },
+                            ],
+                            "issues": ["--json 空转"],
+                        },
                     },
                 }
             ],
@@ -662,6 +691,45 @@ def test_l3_text_reports_review_and_requires_reading_advice():
 
     assert "用例 2/2 通过" in text
     assert "7.5/10" in text
+    assert "工具使用：2/2 个被调用" in text
+    assert "异常：scripts/render.py" in text
     assert "补适用边界" in text
     assert "先读报告" in text
     assert "不等于没有质量问题" in text
+
+
+def test_l3_text_flags_tool_schema_mismatch():
+    """裁判用了错误字段名时，通知必须明确报告，而不是猜字段或静默忽略。"""
+    from src.evolve.skill import evaluator
+
+    result = {
+        "iteration": 1,
+        "iteration_dir": "/tmp/skill/evals/iterations/iteration-1",
+        "l3": {
+            "status": "completed",
+            "cases_total": 1,
+            "cases_passed": 1,
+            "summary": {"with_skill": {"pass_rate": {"mean": 1.0}}},
+            "cases": [
+                {
+                    "skill_review": {},
+                    "judge": {
+                        "tool_usability": {
+                            "checked": True,
+                            "tools": [
+                                {
+                                    "name": "scripts/ingest.py",
+                                    "called": True,
+                                    "usable": True,
+                                }
+                            ],
+                        }
+                    },
+                }
+            ],
+        },
+    }
+
+    text = evaluator._l3_text("demo", result)
+
+    assert "缺少 used/worked 字段" in text

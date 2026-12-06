@@ -11,6 +11,7 @@ from datetime import datetime
 
 from src.evolve.common.paths import remove_workplace_dir
 from src.evolve.common.templates import goal_summary, write_guide
+from src.evolve.skill.eval_state import is_skill_test_running
 from src.utils.config import SKILL_DIR, AGENT_VM_DIR
 
 # 引入新的生成器
@@ -149,6 +150,12 @@ def skill_request_handle(
     if not is_approved:
         return (
             f"人类拒绝了 {skill_name} 的进化/合并请求，已保留当前工作区供你继续调整。"
+        )
+
+    workplace_id = os.path.basename(os.path.normpath(workplace_root))
+    if is_skill_test_running(workplace_id):
+        raise RuntimeError(
+            f"技能 '{skill_name}' 的 skill-eval 仍在运行，暂不能合并；请等待测试结束后重试。"
         )
 
     source_dir = os.path.join(workplace_root, skill_name)

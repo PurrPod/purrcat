@@ -927,12 +927,19 @@
       if (toolUse.checked || usedTools.length || toolIssues.length) {
         inner.push('<h3>工具实际使用</h3>');
         if (usedTools.length) {
-          inner.push(rTable(['工具名称', '是否使用', '是否可用', '问题'], usedTools.map(function (t) {
+          var schemaOk = usedTools.every(function (t) {
+            return typeof t.used === 'boolean' && typeof t.worked === 'boolean';
+          });
+          if (!schemaOk) inner.push(rNote('裁判工具结果缺少 used/worked 字段，报告不符合 schema，请重跑 l3。'));
+          inner.push(rTable(['工具名称', '是否使用', '是否可用', '问题', '说明'], usedTools.map(function (t) {
+            var used = t.used === true;
+            var worked = t.worked === true;
             return [
               '<span class="mono">' + rEsc(t.name || '') + '</span>',
-              rBadge(t.used ? '已使用' : '未使用', t.used ? 'ok' : ''),
-              rBadge(t.worked ? '可用' : '异常', t.worked ? 'ok' : 'err'),
-              rEsc(Array.isArray(t.issues) && t.issues.length ? t.issues.join('；') : '')
+              rBadge(t.used == null ? '未记录' : (used ? '已使用' : '未使用'), used ? 'ok' : ''),
+              rBadge(t.worked == null ? '未记录' : (worked ? '可用' : '异常'), worked ? 'ok' : (t.worked === false ? 'err' : '')),
+              rEsc(Array.isArray(t.issues) && t.issues.length ? t.issues.join('；') : ''),
+              rEsc(t.evidence || '')
             ];
           })));
         } else {

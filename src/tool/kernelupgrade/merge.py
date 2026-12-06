@@ -10,6 +10,7 @@ import os
 from src.tool.utils.format import error_response, text_response
 from src.tool.request.request_operations import submit_request
 from src.utils.config import AGENT_VM_DIR
+from src.evolve.skill.eval_state import is_skill_test_running
 from .shared import MERGE_REQUEST_TYPES, parse_workplace_target
 
 # 合并前必须齐备的产物（缺一即会在审批通过后合并失败，故本地先拦截）。
@@ -92,6 +93,12 @@ def merge_module(t: str, target: str) -> dict:
             "路径格式错误",
         )
     workplace_id, obj_name = pair
+    if t == "skill" and is_skill_test_running(workplace_id):
+        return error_response(
+            f"技能 '{obj_name}' 的 skill-eval 仍在运行，暂不能合并；"
+            "请等待测试结束后重试。",
+            "无法合并",
+        )
     audit_error = _audit(t, workplace_id, obj_name)
     if audit_error:
         return error_response(audit_error, "无法合并")

@@ -11,6 +11,7 @@ from src.utils.config import AGENT_VM_DIR
 
 from src.evolve.common.report import now_iso as _now_iso
 from src.evolve.skill import runner
+from src.evolve.skill.eval_state import eval_thread_name, precheck_thread_name
 from src.evolve.skill.trace import find_skill_dir, merge_trace
 
 
@@ -111,7 +112,9 @@ def _l3_advice(l3: dict) -> list[str]:
 
     review_issues = list(review.get("issues") or [])
     judge_issues = list(judge.get("issues") or [])
-    tool_issues = list((judge.get("tool_usability") or {}).get("issues") or [])
+    tool_data = judge.get("tool_usability") or {}
+    tool_issues = list(tool_data.get("issues") or [])
+    tool_items = [t for t in (tool_data.get("tools") or []) if isinstance(t, dict)]
     lines: list[str] = []
 
     score = review.get("overall_score")
@@ -123,6 +126,22 @@ def _l3_advice(l3: dict) -> list[str]:
         lines.append(
             f"QA 裁判：task_success={str(bool(judge.get('task_success'))).lower()}"
         )
+    if tool_items:
+        schema_ok = all(
+            isinstance(t.get("used"), bool) and isinstance(t.get("worked"), bool)
+            for t in tool_items
+        )
+        if not schema_ok:
+            lines.append("工具使用：裁判报告缺少 used/worked 字段，无法判断。")
+        else:
+            used = [t for t in tool_items if t.get("used")]
+            broken = [
+                str(t.get("name") or "") for t in tool_items if t.get("worked") is False
+            ]
+            tool_line = f"工具使用：{len(used)}/{len(tool_items)} 个被调用"
+            if broken:
+                tool_line += f"，异常：{'、'.join(broken)}"
+            lines.append(tool_line)
 
     top = _top_unique(review_issues + judge_issues + tool_issues)
     if top:
@@ -209,7 +228,7 @@ def run_skill_precheck_background(
             _push(text)
 
     threading.Thread(
-        target=_bg_task, daemon=True, name=f"SkillPrecheck_{workplace_id}"
+        target=_bg_task, daemon=True, name=precheck_thread_name(workplace_id)
     ).start()
 
 
@@ -243,7 +262,7 @@ def run_skill_eval_background(
             )
 
     threading.Thread(
-        target=_bg_task, daemon=True, name=f"SkillEval_{workplace_id}"
+        target=_bg_task, daemon=True, name=eval_thread_name(workplace_id)
     ).start()
 
 
