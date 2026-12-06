@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Preview folder action**: `preview.openFolder` is now accepted as a `callAction` id alongside `preview.openFile`, so plugins can open directories without guessing the event-only name.
 - **l3 merge guidance**: the l3 completion notice now includes review score, QA verdict and top issues, and tells the agent to read the report suggestions before merging.
 - **UI plugin guide**: the default minimalist tokens are mandatory unless the user asks for a style; task lifecycle guidance now requires persisting `task_id`, polling `/api/tasks/{id}/state`, refreshing history, and treating `result.json` as an artifact rather than the status source.
+- **Sub-agent branch metrics**: each sub-agent branch now persists `window_token` and `consumed_tokens` in `meta.json`; the branch menu shows cumulative token usage and current context usage (percent of the model limit) per branch, and the `/api/sessions/{session_id}/branches` response documents both fields.
 
 ### Changed
 
@@ -56,6 +57,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **目录打开动作**：`preview.openFolder` 现在也可作为 `callAction` 的 actionId 使用（与 `preview.openFile` 等价），插件可以直接打开目录，不必再猜它只是事件名。
 - **l3 合并提示**：l3 完成通知新增内容审查得分、QA 结论与主要问题，并明确提醒 Agent 合并前先读报告建议。
 - **UI 插件指南**：默认 minimalist 语义 token 改为强制要求（除非用户明确指定风格）；任务生命周期新增 `task_id` 持久化、`/api/tasks/{id}/state` 轮询、历史页刷新，以及“`result.json` 只是产物、不是状态源”的约定。
+- **子代理分支指标**：每个子代理分支在 `meta.json` 中记录 `window_token` 与 `consumed_tokens`；分支菜单按分支展示累计 token 消耗与当前上下文占用率（占模型上限的百分比），`/api/sessions/{session_id}/branches` 的响应字段同步补充。
 
 ### 变更
 

@@ -75,6 +75,13 @@
   }
   .rec-item:hover { background: var(--wm-bg-hover, #e9edf1); color: var(--wm-label, #16191d); }
   .rec-item.active { background: var(--wm-bg-hover, #e9edf1); color: var(--wm-label, #16191d); font-weight: 500; }
+  /* 分支菜单：第一行分支名，第二行累计消耗与上下文占用率 */
+  .rec-item.branch-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; }
+  .rec-item.branch-item .branch-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec-item.branch-item .branch-meta {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 11px; font-weight: 400; color: var(--wm-label-dim, #6a6a6a);
+  }
   .rec-empty { padding: 6px 8px; font-size: 12px; color: var(--wm-label-dim, #6a6a6a); }
 
   /* 子代理分支视图：不再占用顶部一行，收敛为右侧机器人图标（见 renderBranchBar） */

@@ -187,6 +187,7 @@ def test_save_sub_branch_keeps_main_file_and_records_topology(sessions):
         branch_id="b1",
         deliverable=["/agent_vm/a.txt"],
         action="写文件",
+        window_token=34,
         consumed_tokens=5,
     )
 
@@ -200,6 +201,7 @@ def test_save_sub_branch_keeps_main_file_and_records_topology(sessions):
     assert meta["branches"]["b1"]["deliverable"] == ["/agent_vm/a.txt"]
     assert meta["branches"]["b1"]["action"] == "写文件"
     assert meta["branches"]["b1"]["consumed_tokens"] == 5
+    assert meta["branches"]["b1"]["window_token"] == 34
     # 子分支落盘不得覆盖主干的 index 消息数
     assert _read_json(index_path)["session_a"]["messages_count"] == len(main_history)
 
@@ -232,6 +234,19 @@ def test_consumed_tokens_are_preserved_when_not_explicitly_passed(sessions):
 
     assert SessionStore.get_session_window_token("session_a") == 8
     assert SessionStore.get_session_consumed_tokens("session_a")["main"] == 45
+
+
+def test_sub_branch_token_metrics_persist_and_preserve_on_omission(sessions):
+    sessions
+    SessionStore.save_session(
+        "session_a", [], branch_id="b1", window_token=20, consumed_tokens=11
+    )
+    # 子分支再次保存时只更新上下文占用，累计消耗不能被清零
+    SessionStore.save_session("session_a", [], branch_id="b1", window_token=6)
+
+    meta = _read_json(sessions[0] / "session_a" / "meta.json")
+    assert meta["branches"]["b1"]["window_token"] == 6
+    assert meta["branches"]["b1"]["consumed_tokens"] == 11
 
 
 def test_create_branch_links_parent_and_copies_history(sessions, monkeypatch):

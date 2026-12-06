@@ -2390,6 +2390,7 @@
   var compressBusy = false;
   var branchBusy = false;
   var branches = {};        // 当前会话的分支元数据（main + 子代理分支）
+  var lastMaxToken = 0;     // 当前模型的上下文上限，用于分支占用率
   var currentBranchId = 'main';   // 当前查看的分支视图（对齐完整模式的 MAIN / b1 …）
   // 仅重绘动作行（不整段重建历史，避免打断滚动位置与折叠展开态）
   function rerenderActions() {
@@ -2428,9 +2429,22 @@
     ids.forEach(function (bId) {
       var item = document.createElement('button');
       item.type = 'button';
-      item.className = 'rec-item' + (bId === currentBranchId ? ' active' : '');
-      item.textContent = branchLabel(bId);
-      item.title = bId;
+      var info = branches[bId] || {};
+      var consumed = Number(info.consumed_tokens) || 0;
+      var used = Number(info.window_token) || 0;
+      var pct = lastMaxToken > 0 ? Math.round(used * 100 / lastMaxToken) : 0;
+      item.className = 'rec-item branch-item' + (bId === currentBranchId ? ' active' : '');
+      var name = document.createElement('span');
+      name.className = 'branch-name';
+      name.textContent = branchLabel(bId);
+      var meta = document.createElement('span');
+      meta.className = 'branch-meta';
+      meta.textContent = '消耗 ' + fmtShort(consumed) + ' · 上下文 '
+        + (lastMaxToken > 0 ? pct + '%' : fmtShort(used));
+      item.appendChild(name);
+      item.appendChild(meta);
+      item.title = bId + '\n累计消耗 ' + consumed + ' tokens\n当前上下文 ' + used
+        + (lastMaxToken > 0 ? ' / ' + lastMaxToken + ' (' + pct + '%)' : '');
       item.addEventListener('click', function () { switchBranch(bId); });
       menu.appendChild(item);
     });
@@ -3068,12 +3082,13 @@
   function refreshCtx() {
     // 无「正在查看」的会话（草稿态 / 无会话）：圆环置空。
     // 否则不带 session_id 请求会拿到后端当前挂载会话的实时用量，误显示上一个会话的额度。
-    if (!viewedSessionId) { renderCtx(0, 0, 0, 0, 0); return; }
+    if (!viewedSessionId) { lastMaxToken = 0; renderCtx(0, 0, 0, 0, 0); return; }
     // 传入正在查看的会话：宿主点击会话不会切换后端 Agent，故由后端按会话读取落盘用量；
     // 若该会话正是 Agent 当前会话，后端会返回实时内存值（对话中即时刷新）。
     fetch('/api/agent/token?session_id=' + encodeURIComponent(viewedSessionId))
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        lastMaxToken = Number(d && d.max_token) || 0;
         renderCtx(
           d && d.window_token, d && d.max_token,
           d && d.consumed_total, d && d.consumed_main, d && d.consumed_sub

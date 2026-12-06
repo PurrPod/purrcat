@@ -140,6 +140,7 @@ class SubAgentRunner:
             branch_id=self.internal_branch_id,
             deliverable=self.deliverable_paths,
             action=self.action,
+            window_token=self.window_token,
             consumed_tokens=self.consumed_tokens,
         )
 

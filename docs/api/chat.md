@@ -126,10 +126,21 @@ curl 'http://127.0.0.1:8000/api/sessions/session_xxx?branch_id=main'
 **响应**
 
 ```json
-{ "main": { "status": "active" } }
+{
+  "main": {
+    "status": "active",
+    "window_token": 12345,
+    "consumed_tokens": 45678
+  },
+  "b1": {
+    "status": "completed",
+    "window_token": 3210,
+    "consumed_tokens": 12000
+  }
+}
 ```
 
-分支 id 为键、元数据（含 `status`）为值；会话不存在或读取异常时回退为 `{"main": {"status": "active"}}`。
+分支 id 为键、元数据为值。`status` 表示分支状态；`window_token` 为该分支最近一次模型响应的上下文占用；`consumed_tokens` 为该分支累计消耗的 token。会话不存在或读取异常时回退为 `{"main": {"status": "active"}}`。
 
 **示例**
 

@@ -601,6 +601,7 @@ class SessionStore:
                     "deliverable": deliverable,
                     "action": action,
                     "updated_at": timestamp,
+                    "window_token": window_token,
                     "consumed_tokens": consumed_tokens
                     if consumed_tokens is not None
                     else prev_sub.get("consumed_tokens", 0),
