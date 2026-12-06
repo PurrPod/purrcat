@@ -24,7 +24,7 @@ def test_default_paradigm_injects_full_memo_and_loop_start_hint():
     assert "收到用户输入，" in text
     assert "请调用purrcat-genui技能进行可视化展示" in text
     assert "适当利用worker并行执行" in text
-    assert "并在必要时及时整理project记忆方便随时任务交接" in text
+    assert "如果被指派了项目，必须前往对应的项目笔记库内进行进度或笔记更新" in text
 
 
 def test_model_config_is_flat_models_list_with_locked_ids():
