@@ -9,7 +9,7 @@
   动作的必填参数齐备；`file_operation.action` 取值合法；`tool_use_check.name` 属于原生工具白名单
   （MCP 工具请走 `CallMCP`）；`@引用` 符号已登记（含 `@MEMO` / `@MEMO3` / `@BUDGET`）。
 - **功能**：`loop_end_max_retry` 必须是非负整数；`enable` 只能是 `main` / `worker`（或二者组成的数组）；
-  `model` 若填写必须是字符串（是否存在于 task 段模型清单在派发时校验）；`file_operation` 具备可用的 `path`；
+  `model` 若填写必须是字符串（是否存在于 `models` 模型清单在派发时校验）；`file_operation` 具备可用的 `path`；
   `command_run.args` 必须是字符串数组；`delay` 与 `interval` 只能二选一。
   顶层 `path`、`expect`、`command_on` 均已移除；前两者会 warn，`command_on` 会作为未知动作报 error。
   `max_count` 写在 `on_loop_end` 之外的阶段会 warn（该位置不生效）。

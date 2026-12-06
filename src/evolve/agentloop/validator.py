@@ -198,7 +198,7 @@ def validate_agentloop_doc(doc, expected_name=None):
             "model 为模型名字符串",
             isinstance(model, str),
             "warn",
-            f"当前 {model!r}；应为 model.json task 段中的模型名",
+            f"当前 {model!r}；应为 model.json models 列表中的模型 id",
         )
 
     # ---- 关键词汇 + 功能校验（hooks）----

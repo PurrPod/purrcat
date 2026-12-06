@@ -47,8 +47,9 @@ def extract_usage_fields(usage) -> dict:
     }
 
 
-def empty_bucket(model_name: str, masked_key: str) -> dict:
+def empty_bucket(model_name: str, masked_key: str, model_id: str | None = None) -> dict:
     return {
+        "model_id": model_id or model_name,
         "model": model_name,
         "api_key": masked_key,
         "calls": 0,
@@ -65,8 +66,10 @@ def apply_delta(bucket: dict, fields: dict, duration: float) -> None:
 
 
 def merge_into_disk(disk_data: list, items: dict) -> list:
-    """把内存增量按 `model|api_key` 合并进磁盘账本，返回新列表。"""
-    disk_map = {f"{d['model']}|{d['api_key']}": d for d in disk_data}
+    """把内存增量按 `model_id|api_key` 合并进磁盘账本，返回新列表。"""
+    disk_map = {
+        f"{d.get('model_id') or d['model']}|{d['api_key']}": d for d in disk_data
+    }
     for hash_key, delta in items.items():
         if hash_key in disk_map:
             target = disk_map[hash_key]

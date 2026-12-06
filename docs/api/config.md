@@ -16,17 +16,26 @@
 
 ```json
 {
-  "main": {
-    "openai:deepseek-flash": {
+  "main": "m_default",
+  "vision": "m_default",
+  "models": [
+    {
+      "id": "m_default",
+      "sdk": "openai",
+      "model": "deepseek-flash",
       "api_keys": [""],
       "base_url": "https://api.deepseek.com",
-      "max_token": 500000
+      "rpm": 60,
+      "tpm": 1000000,
+      "concurrency": 3,
+      "max_token": 500000,
+      "vision": true
     }
-  },
-  "task": {},
-  "vision": {}
+  ]
 }
 ```
+
+`main` / `vision` 是锁定模型 `id` 的顶层字段：`main` 为主 Agent 与后台任务的默认模型，`vision` 为视觉顾问，两者都必须指向 `models` 中的条目；指向失效时自动回退（`main` → 第一项，`vision` → 第一个可用的 `vision=true`）。列表顺序只用于展示。`id` 是配置内唯一标识，允许不同 `id` 使用相同 `model`；`model` 是实际发给 API 的模型名。
 
 **示例**
 
@@ -44,7 +53,7 @@ curl 'http://127.0.0.1:8000/api/config/model'
 
 | 参数 | 位置 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| `config` | body | object | 是 | 完整模型配置对象，整体覆盖写入，含 `main` / `task` / `vision` 等分段 |
+| `config` | body | object | 是 | 完整模型配置对象，整体覆盖写入，含 `main` / `vision` 锁定 id 与平铺的 `models` 列表 |
 
 **响应**
 
@@ -59,7 +68,7 @@ curl 'http://127.0.0.1:8000/api/config/model'
 ```bash
 curl -X PUT 'http://127.0.0.1:8000/api/config/model' \
   -H 'Content-Type: application/json' \
-  -d '{"main":{"openai:deepseek-v4-flash":{"base_url":"https://api.deepseek.com","max_token":500000}}}'
+  -d '{"main":"m_default","vision":"m_default","models":[{"id":"m_default","sdk":"openai","model":"deepseek-flash","api_keys":["sk-..."],"base_url":"https://api.deepseek.com","max_token":500000,"vision":true}]}'
 ```
 
 ---

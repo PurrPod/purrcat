@@ -6,7 +6,6 @@ from openai import OpenAI
 
 from src.tool.filesystem.exceptions import ImageReadError
 from src.tool.filesystem.utils import require_read
-from src.utils.config import get_model_config
 
 VISION_SYSTEM_PROMPT = """你是视觉顾问，按附件场景给出专业分析：
 
@@ -57,29 +56,25 @@ def _encode_media(file_path: str) -> dict:
 
 
 def _get_vision_config():
-    """从配置文件获取 vision 配置"""
-    model_config = get_model_config()
-    vision_config = model_config.get("vision", {})
+    """取锁定的视觉顾问；id 失效时由配置层回退到第一个可用视觉模型"""
+    from src.utils.config import get_model_entry, get_vision_model_id
 
-    if not vision_config:
-        raise ImageReadError("未配置 vision 模型，请在 model.json 中配置 vision 项")
+    model_id = get_vision_model_id()
+    if not model_id:
+        raise ImageReadError("模型列表无可用的视觉模型")
 
-    model_name, model_info = next(iter(vision_config.items()))
-
-    api_keys = model_info.get("api_keys", [])
+    entry = get_model_entry(model_id)
+    api_keys = entry.get("api_keys", [])
     if isinstance(api_keys, str):
         api_keys = [api_keys]
-
-    if not api_keys:
-        raise ImageReadError("vision 配置中缺少 api_keys")
-
-    base_url = model_info.get("base_url")
-    if not base_url:
-        raise ImageReadError("vision 配置中缺少 base_url")
+    valid_keys = [k for k in api_keys if isinstance(k, str) and k.strip()]
+    base_url = entry.get("base_url")
+    if not valid_keys or not base_url:
+        raise ImageReadError("模型列表无可用的视觉模型")
 
     return {
-        "model_name": model_name,
-        "api_key": api_keys[0],
+        "model_name": str(entry.get("model") or model_id),
+        "api_key": valid_keys[0],
         "base_url": base_url,
     }
 
@@ -202,11 +197,7 @@ def vision(paths: list, prompt: str) -> dict:
             timeout=120,
         )
 
-        actual_model = (
-            vision_config["model_name"].split(":", 1)[1]
-            if ":" in vision_config["model_name"]
-            else vision_config["model_name"]
-        )
+        actual_model = vision_config["model_name"]
 
         # 不设 max_tokens：思考型模型的思考与正文共享输出预算，人为设小会把预算
         # 全耗在思考上导致正文为空；输出上限交给服务端按模型能力自行控制

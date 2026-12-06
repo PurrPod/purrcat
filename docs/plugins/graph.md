@@ -47,7 +47,7 @@ graphs/<graph-name>/          # 市场仓库中的单元
   "version": "2.0",
   "name": "my_graph",
   "description": "One-line English description.",
-  "core": "openai:deepseek-v4-flash",
+  "core": "m_default",
   "global_schema": { "prompt": { "type": "string", "required": true, "description": "用户任务描述" } },
   "nodes": [ ... ],
   "edges": [ ... ]
@@ -59,7 +59,7 @@ graphs/<graph-name>/          # 市场仓库中的单元
 | `name` | 是 | 安装标识，必须与文件夹名一致 |
 | `description` | 是 | 一句话描述 |
 | `version` | 否 | Graph 规范版本（当前 `"2.0"`）|
-| `core` | 否 | 该图执行所用模型，缺省 `openai:deepseek-v4-flash` |
+| `core` | 否 | 该图执行所用模型的 `id`（`model.json` 的 `models` 列表），缺省取列表默认模型 |
 | `global_schema` | 否 | 全局输入变量的类型声明与必填校验；驱动前端表单 + 运行时参数校验 |
 | `nodes` | 否 | 节点定义数组 |
 | `edges` | 否 | 连边定义数组 |

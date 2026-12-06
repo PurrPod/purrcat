@@ -36,8 +36,13 @@ SOUL_MD_TEMPLATE = """## 性格
 
 def model_config_dict() -> dict:
     return {
-        "main": {
-            "openai:deepseek-flash": {
+        "main": "m_default",
+        "vision": "m_default",
+        "models": [
+            {
+                "id": "m_default",
+                "sdk": "openai",
+                "model": "deepseek-flash",
                 "api_keys": [""],
                 "base_url": "https://api.deepseek.com",
                 "rpm": 60,
@@ -46,24 +51,7 @@ def model_config_dict() -> dict:
                 "max_token": 500000,
                 "vision": True,
             }
-        },
-        "task": {
-            "openai:deepseek-flash": {
-                "api_keys": [""],
-                "base_url": "https://api.deepseek.com",
-                "rpm": 60,
-                "tpm": 1000000,
-                "concurrency": 3,
-                "max_token": 500000,
-                "vision": True,
-            }
-        },
-        "vision": {
-            "openai:deepseek-flash": {
-                "api_keys": [""],
-                "base_url": "https://api.deepseek.com",
-            }
-        },
+        ],
     }
 
 

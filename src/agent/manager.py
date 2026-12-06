@@ -422,7 +422,7 @@ class AgentManager:
             if hasattr(self._agent, "model") and self._agent.model:
                 self._agent.model.unbind()
 
-            # 2. 重新初始化 AgentModel（其内部会重新调用 get_model_config() 读盘）
+            # 2. 重新初始化 AgentModel（其内部会重新读取 model.json 的默认模型）
             try:
                 self._agent.name = get_agent_model()
                 self._agent.model = AgentModel(self._agent.session_id)

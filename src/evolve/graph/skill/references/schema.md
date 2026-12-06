@@ -17,7 +17,7 @@
   "version": "2.0",
   "name": "<name>",
   "description": "One-line English description.",
-  "core": "openai:deepseek-v4-flash",
+  "core": "m_default",
   "global_schema": { "prompt": { "type": "string", "required": true, "description": "用户任务描述" } },
   "nodes": [ ... ],
   "edges": [ ... ]
@@ -29,7 +29,7 @@
 | `name` | 是 | 必须与文件夹名一致 |
 | `description` | 是 | 一句话描述 |
 | `version` | 建议 | 规范版本（当前 `"2.0"`）|
-| `core` | 否 | 该图执行所用模型，缺省 `openai:deepseek-v4-flash` |
+| `core` | 否 | 该图执行所用模型的 `id`（`model.json` 的 `models` 列表），缺省取列表默认模型 |
 | `global_schema` | 否 | 全局输入变量声明 `{ 变量名: { type, required, description } }`，驱动前端表单与运行时校验 |
 | `nodes` | 否 | 节点定义数组 |
 | `edges` | 否 | 连边定义数组 |

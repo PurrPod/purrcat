@@ -521,12 +521,6 @@
   }
 
   // ui/web-minimal/src/host/config-center.ts
-  var MODEL_CATS = [
-    // 三个模型角色：title/jsonKey
-    { key: "main", title: "\u6838\u5FC3\u6A21\u578B" },
-    { key: "task", title: "\u540E\u53F0\u6A21\u578B" },
-    { key: "vision", title: "\u89C6\u89C9\u987E\u95EE" }
-  ];
   var DEPLOY_ITEMS = ["uv", "node", "git", "sandbox", "embedding"];
   var DEPLOY_LABEL = { uv: "uv", node: "node", git: "git", sandbox: "Docker \u6C99\u76D2", embedding: "embedding" };
   var DEPLOY_DESC = { uv: "Python \u4F9D\u8D56\u4E0E\u8FD0\u884C\u73AF\u5883", node: "\u524D\u7AEF\u5BBF\u4E3B\u4E0E\u63D2\u4EF6\u6784\u5EFA", git: "\u9879\u76EE\u4ED3\u5E93\u4E0E\u7248\u672C\u7BA1\u7406", sandbox: "Docker \u9694\u79BB\u6267\u884C\u73AF\u5883", embedding: "\u672C\u5730\u5411\u91CF\u5316\u6A21\u578B" };
@@ -990,17 +984,29 @@
     card.appendChild(head);
     return { head, right, left, titleRow: trow };
   }
-  function modelList(data, cat) {
-    return data && data[cat] && typeof data[cat] === "object" ? Object.keys(data[cat]) : [];
+  function modelEntries(data) {
+    if (!data || !Array.isArray(data.models)) return [];
+    return data.models.filter(function(m) {
+      return m && typeof m === "object";
+    });
   }
-  function modelFormOf(entry, entryKey) {
+  function newModelId(existing) {
+    const used = {};
+    existing.forEach(function(m) {
+      if (m && m.id) used[String(m.id)] = true;
+    });
+    let id = "";
+    do {
+      id = "m_" + Math.random().toString(36).slice(2, 8);
+    } while (used[id]);
+    return id;
+  }
+  function modelFormOf(entry) {
     const e = entry || {};
-    const idx = entryKey.indexOf(":");
-    const sdk = idx >= 0 ? entryKey.slice(0, idx) : "openai";
-    const modelName = idx >= 0 ? entryKey.slice(idx + 1) : entryKey;
     return {
-      sdk: sdk || "openai",
-      modelName,
+      id: e.id ? String(e.id) : "",
+      sdk: e.sdk || "openai",
+      modelName: e.model || "",
       apiKey: Array.isArray(e.api_keys) && e.api_keys[0] ? e.api_keys[0] : "",
       baseUrl: e.base_url || "",
       rpm: e.rpm != null ? String(e.rpm) : "60",
@@ -1021,22 +1027,92 @@
     f.appendChild(input);
     grid.appendChild(f);
   }
-  function renderModelCards(main, key) {
-    cfgData(key).then(function(data) {
-      MODEL_CATS.forEach(function(cat) {
-        const card = cfgCard(main);
-        const head = cfgCardHead(card, cat.title, "model");
-        if (!data[cat.key] || typeof data[cat.key] !== "object") data[cat.key] = {};
-        const keys = modelList(data, cat.key);
-        (keys.length ? keys : [""]).forEach(function(entryKey) {
-          renderModelForm(card, key, data, cat.key, entryKey, head.right);
+  function renderModelPickers(parent, key, data) {
+    const card = cfgCard(parent);
+    cfgCardHead(card, "\u9ED8\u8BA4\u6A21\u578B", "model", "\u9501\u5B9A id");
+    const body = HOST.document.createElement("div");
+    body.className = "cfg-card-body";
+    const grid = HOST.document.createElement("div");
+    grid.className = "cfg-grid";
+    const models = modelEntries(data);
+    const mainSel = HOST.document.createElement("select");
+    const visionSel = HOST.document.createElement("select");
+    [mainSel, visionSel].forEach(function(sel) {
+      sel.className = "cfg-input";
+      const auto = HOST.document.createElement("option");
+      auto.value = "";
+      auto.textContent = sel === visionSel ? "\u81EA\u52A8\uFF08\u7B2C\u4E00\u4E2A\u53EF\u7528\u89C6\u89C9\u6A21\u578B\uFF09" : "\u81EA\u52A8\uFF08\u7B2C\u4E00\u9879\uFF09";
+      sel.appendChild(auto);
+      models.forEach(function(m) {
+        if (sel === visionSel && !m.vision) return;
+        const o = HOST.document.createElement("option");
+        o.value = String(m.id || "");
+        o.textContent = String(m.model || m.id || "\u672A\u547D\u540D\u6A21\u578B") + " (" + String(m.id || "") + ")";
+        sel.appendChild(o);
+      });
+      const current = String((sel === mainSel ? data.main : data.vision) || "");
+      if (current && current !== "" && !models.some(function(m) {
+        return String(m.id || "") === current;
+      })) {
+        const o = HOST.document.createElement("option");
+        o.value = current;
+        o.textContent = current + "\uFF08\u4E0D\u5B58\u5728\uFF09";
+        sel.appendChild(o);
+      }
+      sel.value = current;
+      sel.addEventListener("change", function() {
+        data.main = mainSel.value;
+        data.vision = visionSel.value;
+        putCfg(key, data).catch(function(e) {
+          HOST.alert("\u4FDD\u5B58\u5931\u8D25\uFF1A" + (e && e.message || ""));
         });
       });
     });
+    [[mainSel, "\u4E3B\u6A21\u578B\uFF08main\uFF09"], [visionSel, "\u89C6\u89C9\u987E\u95EE\uFF08vision\uFF09"]].forEach(function(pair) {
+      const f = HOST.document.createElement("div");
+      f.className = "cfg-field";
+      const lb = HOST.document.createElement("label");
+      lb.className = "cfg-label";
+      lb.textContent = pair[1];
+      f.appendChild(lb);
+      f.appendChild(pair[0]);
+      grid.appendChild(f);
+    });
+    body.appendChild(grid);
+    card.appendChild(body);
   }
-  function renderModelForm(card, key, data, cat, entryKey, act) {
+  function renderModelCards(main, key) {
+    cfgData(key).then(function(data) {
+      if (!Array.isArray(data.models)) data.models = [];
+      renderModelPickers(main, key, data);
+      let shown = 0;
+      data.models.forEach(function(entry, index) {
+        if (!entry || typeof entry !== "object") return;
+        shown += 1;
+        const card = cfgCard(main);
+        const head = cfgCardHead(card, String(entry.model || "\u672A\u547D\u540D\u6A21\u578B"), "model", String(entry.id || ""));
+        renderModelForm(card, key, data, index, head.right);
+      });
+      if (!shown) {
+        const card = cfgCard(main);
+        const head = cfgCardHead(card, "\u65B0\u6A21\u578B", "model", "\u672A\u4FDD\u5B58");
+        renderModelForm(card, key, data, -1, head.right);
+        return;
+      }
+      const add = HOST.document.createElement("button");
+      add.className = "btn cfg-save";
+      add.textContent = "\u65B0\u589E\u6A21\u578B";
+      add.addEventListener("click", function() {
+        const cardToAdd = cfgCard(main);
+        const head = cfgCardHead(cardToAdd, "\u65B0\u6A21\u578B", "model", "\u672A\u4FDD\u5B58");
+        renderModelForm(cardToAdd, key, data, -1, head.right);
+      });
+      main.appendChild(add);
+    });
+  }
+  function renderModelForm(card, key, data, index, act) {
     const main = card.parentNode;
-    const f = modelFormOf((data[cat] || {})[entryKey], entryKey);
+    const f = modelFormOf(index >= 0 ? data.models[index] : null);
     const body = HOST.document.createElement("div");
     body.className = "cfg-card-body";
     const grid = HOST.document.createElement("div");
@@ -1044,10 +1120,18 @@
     const mk = HOST.document.createElement("input");
     mk.type = "text";
     mk.value = f.modelName;
+    mk.placeholder = "deepseek-flash";
     mk.addEventListener("input", function() {
       f.modelName = mk.value;
     });
-    modelField(grid, "\u6A21\u578B\u540D (key \u540E\u7F00)", mk);
+    modelField(grid, "\u6A21\u578B\u540D", mk);
+    if (f.id) {
+      const idInput = HOST.document.createElement("input");
+      idInput.type = "text";
+      idInput.value = f.id;
+      idInput.readOnly = true;
+      modelField(grid, "ID\uFF08\u552F\u4E00\u6807\u8BC6\uFF09", idInput);
+    }
     const ak = HOST.document.createElement("input");
     ak.type = "password";
     ak.value = f.apiKey;
@@ -1066,34 +1150,30 @@
       f.baseUrl = bu.value;
     });
     modelField(grid, "BASE URL", bu);
-    if (cat !== "vision") {
-      [["rpm", "RPM"], ["tpm", "TPM"], ["concurrency", "\u5E76\u53D1\u6570"], ["maxToken", "MAX TOKEN"]].forEach(function(pair) {
-        const e2 = HOST.document.createElement("input");
-        e2.type = "number";
-        e2.value = f[pair[0]];
-        e2.addEventListener("input", function() {
-          f[pair[0]] = e2.value;
-        });
-        modelField(grid, pair[1], e2);
+    [["rpm", "RPM"], ["tpm", "TPM"], ["concurrency", "\u5E76\u53D1\u6570"], ["maxToken", "MAX TOKEN"]].forEach(function(pair) {
+      const e2 = HOST.document.createElement("input");
+      e2.type = "number";
+      e2.value = f[pair[0]];
+      e2.addEventListener("input", function() {
+        f[pair[0]] = e2.value;
       });
-    }
+      modelField(grid, pair[1], e2);
+    });
     body.appendChild(grid);
-    if (cat !== "vision") {
-      const swRow = HOST.document.createElement("div");
-      swRow.className = "cfg-field switch-row";
-      const swl = HOST.document.createElement("label");
-      swl.textContent = "\u89C6\u89C9\u76F4\u6CE8\uFF08\u628A\u56FE\u7247\u76F4\u63A5\u6CE8\u5165\u4E0A\u4E0B\u6587\uFF09";
-      swRow.appendChild(swl);
-      const sw = HOST.document.createElement("label");
-      sw.className = "switch";
-      sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
-      sw.querySelector("input").checked = f.vision;
-      sw.querySelector("input").addEventListener("change", function(e2) {
-        f.vision = e2.target.checked;
-      });
-      swRow.appendChild(sw);
-      body.appendChild(swRow);
-    }
+    const swRow = HOST.document.createElement("div");
+    swRow.className = "cfg-field switch-row";
+    const swl = HOST.document.createElement("label");
+    swl.textContent = "\u89C6\u89C9\u80FD\u529B\uFF08\u53EF\u4F5C\u4E3A\u89C6\u89C9\u987E\u95EE\uFF0C\u8BFB\u53D6\u56FE\u7247\u65F6\u76F4\u6CE8\u4E0A\u4E0B\u6587\uFF09";
+    swRow.appendChild(swl);
+    const sw = HOST.document.createElement("label");
+    sw.className = "switch";
+    sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
+    sw.querySelector("input").checked = f.vision;
+    sw.querySelector("input").addEventListener("change", function(e2) {
+      f.vision = e2.target.checked;
+    });
+    swRow.appendChild(sw);
+    body.appendChild(swRow);
     const save = HOST.document.createElement("button");
     save.className = "btn cfg-save";
     save.textContent = "\u4FDD\u5B58";
@@ -1103,17 +1183,23 @@
         HOST.alert("\u8BF7\u586B\u5199\u6A21\u578B\u540D");
         return;
       }
-      const newKey = (f.sdk || "openai") + ":" + nm;
-      const obj = { api_keys: [f.apiKey.trim()], base_url: f.baseUrl.trim() };
-      if (cat !== "vision") {
-        obj.rpm = Number(f.rpm) || 60;
-        obj.tpm = Number(f.tpm) || 1e6;
-        obj.concurrency = Number(f.concurrency) || 3;
-        obj.max_token = Number(f.maxToken) || 5e5;
-        obj.vision = f.vision;
+      const obj = {
+        id: f.id || newModelId(modelEntries(data)),
+        sdk: f.sdk || "openai",
+        model: nm,
+        api_keys: [f.apiKey.trim()],
+        base_url: f.baseUrl.trim(),
+        rpm: Number(f.rpm) || 60,
+        tpm: Number(f.tpm) || 1e6,
+        concurrency: Number(f.concurrency) || 3,
+        max_token: Number(f.maxToken) || 5e5,
+        vision: f.vision
+      };
+      if (index >= 0 && Array.isArray(data.models) && data.models[index]) data.models[index] = obj;
+      else {
+        if (!Array.isArray(data.models)) data.models = [];
+        data.models.push(obj);
       }
-      if (entryKey && newKey !== entryKey) delete data[cat][entryKey];
-      data[cat][newKey] = obj;
       putCfg(key, data).then(function() {
         rerenderConfig(main, key);
         HOST.alert("\u6A21\u578B\u5DF2\u4FDD\u5B58\u5E76\u70ED\u91CD\u8F7D\u3002");

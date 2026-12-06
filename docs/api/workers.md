@@ -43,7 +43,7 @@
 
 - `kind`：`worker`（agentloop，单 Agent）或 `worker-team`（graph，多 Agent）。
 - `name`：派发时传给 `/api/tasks/run` 的 `executor`。
-- `model`：worker 取 agentloop 的 `model`（缺省为 task 段默认模型）；worker-team 取 graph 的 `core`。
+- `model`：worker 取 agentloop 的 `model`（缺省为模型列表默认模型）；worker-team 取 graph 的 `core`。两者都是 `model.json` 中的模型 `id`。
 - `schema`：`inputs` 校验用的参数表；worker 固定只有 `prompt`。
 
 **示例**

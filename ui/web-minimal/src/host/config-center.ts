@@ -5,12 +5,6 @@ import { closeSettingsMenus, deployPollT, renderSoulEditor, setDeployPollT } fro
 import { HOST } from './state.js';
 
   // ---- 原配置中心逐标签页复刻（卡片 + 裸 JSON 双模式）----
-  export const MODEL_CATS = [ // 三个模型角色：title/jsonKey
-    { key: 'main', title: '核心模型' },
-    { key: 'task', title: '后台模型' },
-    { key: 'vision', title: '视觉顾问' },
-  ];
-  export const MODEL_SDKS = ['openai'];
   export const DEPLOY_ITEMS = ['uv', 'node', 'git', 'sandbox', 'embedding'];
   export const DEPLOY_LABEL: Record<string, string> = { uv: 'uv', node: 'node', git: 'git', sandbox: 'Docker 沙盒', embedding: 'embedding' };
   const DEPLOY_DESC: Record<string, string> = { uv: 'Python 依赖与运行环境', node: '前端宿主与插件构建', git: '项目仓库与版本管理', sandbox: 'Docker 隔离执行环境', embedding: '本地向量化模型' };
@@ -485,19 +479,26 @@ import { HOST } from './state.js';
     return { head: head, right: right, left: left, titleRow: trow };
   }
 
-  // ---- model：三角色卡片（每个角色直接平铺展示编辑表单，无展开/收起）----
-  export function modelList(data: Record<string, any>, cat: string) {
-    return (data && data[cat] && typeof data[cat] === 'object') ? Object.keys(data[cat]) : [];
+  // ---- model：平铺模型列表（每项一张表单，列表顺序即优先级）----
+  export function modelEntries(data: Record<string, any>): any[] {
+    if (!data || !Array.isArray(data.models)) return [];
+    return data.models.filter(function (m: any) { return m && typeof m === 'object'; });
   }
-  // 由已有条目构造编辑表单（无条目时给出空白表单，模型名留空）
-  export function modelFormOf(entry: any, entryKey: string): Record<string, any> {
+  // id 只在配置内唯一；允许不同 id 使用同一个 model 名
+  export function newModelId(existing: any[]): string {
+    const used: Record<string, boolean> = {};
+    existing.forEach(function (m: any) { if (m && m.id) used[String(m.id)] = true; });
+    let id = '';
+    do { id = 'm_' + Math.random().toString(36).slice(2, 8); } while (used[id]);
+    return id;
+  }
+  // 由已有条目构造编辑表单（无条目时给出空白表单）
+  export function modelFormOf(entry: any): Record<string, any> {
     const e = entry || {};
-    const idx = entryKey.indexOf(':');
-    const sdk = idx >= 0 ? entryKey.slice(0, idx) : 'openai';
-    const modelName = idx >= 0 ? entryKey.slice(idx + 1) : entryKey;
     return {
-      sdk: sdk || 'openai',
-      modelName: modelName,
+      id: e.id ? String(e.id) : '',
+      sdk: e.sdk || 'openai',
+      modelName: e.model || '',
       apiKey: (Array.isArray(e.api_keys) && e.api_keys[0]) ? e.api_keys[0] : '',
       baseUrl: e.base_url || '',
       rpm: e.rpm != null ? String(e.rpm) : '60',
@@ -518,68 +519,146 @@ import { HOST } from './state.js';
     f.appendChild(input);
     grid.appendChild(f);
   }
-  export function renderModelCards(main: HTMLElement, key: string) {
-    cfgData(key).then(function (data) {
-      MODEL_CATS.forEach(function (cat) {
-        const card = cfgCard(main);
-        const head = cfgCardHead(card, cat.title, 'model');
-        if (!data[cat.key] || typeof data[cat.key] !== 'object') data[cat.key] = {};
-        const keys = modelList(data, cat.key);
-        // 无已配置条目时也平铺一个空白表单，直接填写即可
-        (keys.length ? keys : ['']).forEach(function (entryKey) {
-          renderModelForm(card, key, data, cat.key, entryKey, head.right);
-        });
-      });
-    });
-  }
-  // 角色下的单个模型表单：直接平铺展示，保存后写回并热重载
-  export function renderModelForm(card: HTMLElement, key: string, data: Record<string, any>, cat: string, entryKey: string, act: HTMLElement) {
-    const main = card.parentNode as HTMLElement;   // 所属配置页容器，保存成功后整页重绘
-    const f = modelFormOf((data[cat] || {})[entryKey], entryKey);
+  // 顶部两个锁定下拉：main（主模型）与 vision（视觉顾问），值都是模型 id
+  export function renderModelPickers(parent: HTMLElement, key: string, data: Record<string, any>) {
+    const card = cfgCard(parent);
+    cfgCardHead(card, '默认模型', 'model', '锁定 id');
     const body = HOST.document.createElement('div');
     body.className = 'cfg-card-body';
     const grid = HOST.document.createElement('div');
     grid.className = 'cfg-grid';
-    const mk = HOST.document.createElement('input'); mk.type = 'text'; mk.value = f.modelName; mk.addEventListener('input', function () { f.modelName = mk.value; });
-    modelField(grid, '模型名 (key 后缀)', mk);
+    const models = modelEntries(data);
+    const mainSel = HOST.document.createElement('select');
+    const visionSel = HOST.document.createElement('select');
+    [mainSel, visionSel].forEach(function (sel) {
+      sel.className = 'cfg-input';
+      const auto = HOST.document.createElement('option');
+      auto.value = '';
+      auto.textContent = sel === visionSel ? '自动（第一个可用视觉模型）' : '自动（第一项）';
+      sel.appendChild(auto);
+      models.forEach(function (m: any) {
+        if (sel === visionSel && !m.vision) return;
+        const o = HOST.document.createElement('option');
+        o.value = String(m.id || '');
+        o.textContent = String(m.model || m.id || '未命名模型') + ' (' + String(m.id || '') + ')';
+        sel.appendChild(o);
+      });
+      // 当前锁定值失效时仍展示出来，避免下拉静默跳到自动
+      const current = String((sel === mainSel ? data.main : data.vision) || '');
+      if (current && current !== '' && !models.some(function (m: any) { return String(m.id || '') === current; })) {
+        const o = HOST.document.createElement('option');
+        o.value = current;
+        o.textContent = current + '（不存在）';
+        sel.appendChild(o);
+      }
+      sel.value = current;
+      sel.addEventListener('change', function () {
+        data.main = mainSel.value;
+        data.vision = visionSel.value;
+        putCfg(key, data).catch(function (e) { HOST.alert('保存失败：' + (e && e.message || '')); });
+      });
+    });
+    [[mainSel, '主模型（main）'], [visionSel, '视觉顾问（vision）']].forEach(function (pair) {
+      const f = HOST.document.createElement('div');
+      f.className = 'cfg-field';
+      const lb = HOST.document.createElement('label');
+      lb.className = 'cfg-label';
+      lb.textContent = pair[1] as string;
+      f.appendChild(lb);
+      f.appendChild(pair[0] as HTMLElement);
+      grid.appendChild(f);
+    });
+    body.appendChild(grid);
+    card.appendChild(body);
+  }
+  export function renderModelCards(main: HTMLElement, key: string) {
+    cfgData(key).then(function (data) {
+      if (!Array.isArray(data.models)) data.models = [];
+      renderModelPickers(main, key, data);
+      let shown = 0;
+      data.models.forEach(function (entry: any, index: number) {
+        if (!entry || typeof entry !== 'object') return;
+        shown += 1;
+        const card = cfgCard(main);
+        const head = cfgCardHead(card, String(entry.model || '未命名模型'), 'model', String(entry.id || ''));
+        renderModelForm(card, key, data, index, head.right);
+      });
+      // 空列表直接给一张空白表单，有列表时提供「新增模型」
+      if (!shown) {
+        const card = cfgCard(main);
+        const head = cfgCardHead(card, '新模型', 'model', '未保存');
+        renderModelForm(card, key, data, -1, head.right);
+        return;
+      }
+      const add = HOST.document.createElement('button');
+      add.className = 'btn cfg-save';
+      add.textContent = '新增模型';
+      add.addEventListener('click', function () {
+        const cardToAdd = cfgCard(main);
+        const head = cfgCardHead(cardToAdd, '新模型', 'model', '未保存');
+        renderModelForm(cardToAdd, key, data, -1, head.right);
+      });
+      main.appendChild(add);
+    });
+  }
+  // 单个模型表单：编辑按 id 原地更新，新增时生成 id 后 push
+  export function renderModelForm(card: HTMLElement, key: string, data: Record<string, any>, index: number, act: HTMLElement) {
+    const main = card.parentNode as HTMLElement;   // 所属配置页容器，保存成功后整页重绘
+    const f = modelFormOf(index >= 0 ? data.models[index] : null);
+    const body = HOST.document.createElement('div');
+    body.className = 'cfg-card-body';
+    const grid = HOST.document.createElement('div');
+    grid.className = 'cfg-grid';
+    const mk = HOST.document.createElement('input'); mk.type = 'text'; mk.value = f.modelName; mk.placeholder = 'deepseek-flash'; mk.addEventListener('input', function () { f.modelName = mk.value; });
+    modelField(grid, '模型名', mk);
+    if (f.id) {
+      const idInput = HOST.document.createElement('input'); idInput.type = 'text'; idInput.value = f.id; idInput.readOnly = true;
+      modelField(grid, 'ID（唯一标识）', idInput);
+    }
     const ak = HOST.document.createElement('input'); ak.type = 'password'; ak.value = f.apiKey; ak.placeholder = 'sk-...'; ak.spellcheck = false; ak.addEventListener('input', function () { f.apiKey = ak.value; });
     modelField(grid, 'API KEY', ak);
     const bu = HOST.document.createElement('input'); bu.type = 'text'; bu.value = f.baseUrl; bu.placeholder = 'https://api.deepseek.com'; bu.spellcheck = false; bu.addEventListener('input', function () { f.baseUrl = bu.value; });
     modelField(grid, 'BASE URL', bu);
-    if (cat !== 'vision') {
-      [['rpm', 'RPM'], ['tpm', 'TPM'], ['concurrency', '并发数'], ['maxToken', 'MAX TOKEN']].forEach(function (pair) {
-        const e2 = HOST.document.createElement('input'); e2.type = 'number'; e2.value = f[pair[0]]; e2.addEventListener('input', function () { f[pair[0]] = e2.value; });
-        modelField(grid, pair[1], e2);
-      });
-    }
+    [['rpm', 'RPM'], ['tpm', 'TPM'], ['concurrency', '并发数'], ['maxToken', 'MAX TOKEN']].forEach(function (pair) {
+      const e2 = HOST.document.createElement('input'); e2.type = 'number'; e2.value = f[pair[0]]; e2.addEventListener('input', function () { f[pair[0]] = e2.value; });
+      modelField(grid, pair[1], e2);
+    });
     body.appendChild(grid);
-    if (cat !== 'vision') {
-      const swRow = HOST.document.createElement('div');
-      swRow.className = 'cfg-field switch-row';
-      const swl = HOST.document.createElement('label');
-      swl.textContent = '视觉直注（把图片直接注入上下文）';
-      swRow.appendChild(swl);
-      const sw = HOST.document.createElement('label');
-      sw.className = 'switch';
-      sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
-      sw.querySelector('input')!.checked = f.vision; // innerHTML 刚写入，input 必然存在
-      sw.querySelector('input')!.addEventListener('change', function (e2) { f.vision = (e2.target as HTMLInputElement).checked; }); // 同上：innerHTML 刚写入，input 必然存在
-      swRow.appendChild(sw);
-      body.appendChild(swRow);
-    }
+    const swRow = HOST.document.createElement('div');
+    swRow.className = 'cfg-field switch-row';
+    const swl = HOST.document.createElement('label');
+    swl.textContent = '视觉能力（可作为视觉顾问，读取图片时直注上下文）';
+    swRow.appendChild(swl);
+    const sw = HOST.document.createElement('label');
+    sw.className = 'switch';
+    sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
+    sw.querySelector('input')!.checked = f.vision; // innerHTML 刚写入，input 必然存在
+    sw.querySelector('input')!.addEventListener('change', function (e2) { f.vision = (e2.target as HTMLInputElement).checked; }); // 同上：innerHTML 刚写入，input 必然存在
+    swRow.appendChild(sw);
+    body.appendChild(swRow);
     const save = HOST.document.createElement('button');
     save.className = 'btn cfg-save';
     save.textContent = '保存';
     save.addEventListener('click', function () {
       const nm = f.modelName.trim();
       if (!nm) { HOST.alert('请填写模型名'); return; }
-      const newKey = (f.sdk || 'openai') + ':' + nm;
-      const obj: Record<string, any> = { api_keys: [f.apiKey.trim()], base_url: f.baseUrl.trim() };
-      if (cat !== 'vision') {
-        obj.rpm = Number(f.rpm) || 60; obj.tpm = Number(f.tpm) || 1000000; obj.concurrency = Number(f.concurrency) || 3; obj.max_token = Number(f.maxToken) || 500000; obj.vision = f.vision;
+      const obj: Record<string, any> = {
+        id: f.id || newModelId(modelEntries(data)),
+        sdk: f.sdk || 'openai',
+        model: nm,
+        api_keys: [f.apiKey.trim()],
+        base_url: f.baseUrl.trim(),
+        rpm: Number(f.rpm) || 60,
+        tpm: Number(f.tpm) || 1000000,
+        concurrency: Number(f.concurrency) || 3,
+        max_token: Number(f.maxToken) || 500000,
+        vision: f.vision,
+      };
+      if (index >= 0 && Array.isArray(data.models) && data.models[index]) data.models[index] = obj;
+      else {
+        if (!Array.isArray(data.models)) data.models = [];
+        data.models.push(obj);
       }
-      if (entryKey && newKey !== entryKey) delete data[cat][entryKey];
-      data[cat][newKey] = obj;
       putCfg(key, data).then(function () { rerenderConfig(main, key); HOST.alert('模型已保存并热重载。'); }).catch(function (e) { HOST.alert('保存失败：' + (e && e.message || '')); });
     });
     (act || card).appendChild(save);

@@ -19,27 +19,27 @@ def add_task_operation(
             source=TaskSource.AGENT,
         )
 
-        model_name = single_task.core
-        from src.utils.config import get_model_config
+        model_id = single_task.core
+        from src.utils.config import get_models
 
-        # 工作流图由 task 段模型驱动（AgentNode/agent_loop 均读 get_model_config()["task"]），
-        # 校验也应在 task 段，而非 main（main 是聊天主 Agent 的模型段）。
-        models = get_model_config().get("task", {})
+        # 工作流图由模型列表中的模型驱动（AgentNode/agent_loop 均按 id 取模型），
+        # 校验也应按 id 在列表内查找。
+        models = get_models()
+        model_info = next((item for item in models if item.get("id") == model_id), None)
 
-        if model_name not in models:
+        if model_info is None:
             return (
                 None,
-                f"任务创建失败：图配置的驱动模型 '{model_name}' 未在系统中找到配置。",
+                f"任务创建失败：图配置的驱动模型 '{model_id}' 未在系统中找到配置。",
             )
 
-        model_info = models[model_name]
         api_keys = model_info.get("api_keys") or [model_info.get("api_key")]
         valid_api_keys = [key for key in api_keys if key and key.strip()]
 
         if not valid_api_keys:
             return (
                 None,
-                f"任务创建失败：图配置的驱动模型 '{model_name}' 未配置有效的 api-key。",
+                f"任务创建失败：图配置的驱动模型 '{model_id}' 未配置有效的 api-key。",
             )
 
         def _run_task():

@@ -158,7 +158,7 @@ class SubAgentRunner:
         """🌟 SubAgent 专属记忆总结压缩机制（异步阻塞式拦截与严格校验）"""
         from src.tool import AGENT_TOOL_SCHEMA
 
-        max_tokens = get_model_max_token(self.model.model_name or None)
+        max_tokens = get_model_max_token(self.model.model_id or None)
         if not force and self.window_token < max_tokens:
             return
 
@@ -326,7 +326,7 @@ class SubAgentRunner:
                 if tool_name == "Memo":
                     args["_budget"] = format_context_budget(
                         self.window_token,
-                        get_model_max_token(self.model.model_name or None),
+                        get_model_max_token(self.model.model_id or None),
                     )
 
                 result = await asyncio.to_thread(

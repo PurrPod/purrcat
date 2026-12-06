@@ -1,5 +1,7 @@
 # SPEC-009：模型配置读取的统一入口
 
+> Obsolete：模型配置已改为平铺 `models` 列表并按 `id` 读取，见 SPEC-069。
+
 ## 背景
 
 `main.<model>` 的读取散落在 Agent、SubAgent、Manager、ModelFacade，`max_token` 默认值 500000 被重复硬编码，API Key 选择逻辑在初始化与热重载中各写一遍。

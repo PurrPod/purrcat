@@ -13,34 +13,35 @@ from src.utils import config
 def model_config(monkeypatch):
     def fake_get_model_config():
         return {
-            "main": {
-                "m-a": {"base_url": "u", "max_token": 1234},
-                "m-b": {"max_token": "not-a-number"},
-            },
-            "task": {},
+            "models": [
+                {"id": "m-a", "model": "alpha", "base_url": "u", "max_token": 1234},
+                {"id": "m-b", "model": "beta", "max_token": "not-a-number"},
+            ]
         }
 
     monkeypatch.setattr(config, "get_model_config", fake_get_model_config)
     return fake_get_model_config
 
 
-def test_get_main_model_config_by_name(model_config):
-    assert config.get_main_model_config("m-a") == {
+def test_get_model_entry_by_id(model_config):
+    assert config.get_model_entry("m-a") == {
+        "id": "m-a",
+        "model": "alpha",
         "base_url": "u",
         "max_token": 1234,
     }
 
 
-def test_get_main_model_config_defaults_to_first_entry(model_config):
-    assert config.get_main_model_config()["base_url"] == "u"
+def test_get_model_entry_defaults_to_first_entry(model_config):
+    assert config.get_model_entry()["id"] == "m-a"
 
 
-def test_get_main_model_config_handles_missing_and_bad_shapes(monkeypatch):
-    monkeypatch.setattr(config, "get_model_config", lambda: {"main": "oops"})
-    assert config.get_main_model_config("x") == {}
+def test_get_model_entry_handles_missing_and_bad_shapes(monkeypatch):
+    monkeypatch.setattr(config, "get_model_config", lambda: {"models": "oops"})
+    assert config.get_model_entry("x") == {}
 
     monkeypatch.setattr(config, "get_model_config", lambda: {})
-    assert config.get_main_model_config() == {}
+    assert config.get_model_entry() == {}
 
 
 def test_get_model_max_token_reads_int_and_falls_back(model_config):
@@ -50,23 +51,32 @@ def test_get_model_max_token_reads_int_and_falls_back(model_config):
     assert config.get_model_max_token("missing", default=9) == 9
 
 
-def test_get_agent_model_uses_first_key_or_default(monkeypatch):
-    """SPEC-022 AC-4：main 结构异常时回落到内置模型名。"""
+def test_get_agent_model_uses_locked_main_or_first_id(monkeypatch):
+    """主模型由顶层 main 锁定；缺失/失效时回退列表第一项。"""
     monkeypatch.setattr(
-        config, "get_model_config", lambda: {"main": {"m-a": {}, "m-b": {}}}
+        config,
+        "get_model_config",
+        lambda: {"main": "m-b", "models": [{"id": "m-a"}, {"id": "m-b"}]},
+    )
+    assert config.get_agent_model() == "m-b"
+
+    monkeypatch.setattr(
+        config,
+        "get_model_config",
+        lambda: {"main": "missing", "models": [{"id": "m-a"}, {"id": "m-b"}]},
     )
     assert config.get_agent_model() == "m-a"
 
-    for payload in ({}, {"main": {}}, {"main": []}, {"main": "oops"}):
+    for payload in ({}, {"models": []}, {"models": "oops"}, {"models": [{}]}):
         monkeypatch.setattr(config, "get_model_config", lambda p=payload: p)
-        assert config.get_agent_model() == "openai:deepseek-v4-flash"
+        assert config.get_agent_model() == ""
 
 
 def test_get_model_max_token_rejects_non_numeric_values(monkeypatch):
-    """SPEC-022 AC-4：None / 小数串等无法转 int 时回落默认值。"""
+    """None / 小数串等无法转 int 时回落默认值。"""
     for value in (None, "12.5", [1]):
         monkeypatch.setattr(
-            config, "get_main_model_config", lambda name, v=value: {"max_token": v}
+            config, "get_model_entry", lambda model_id, v=value: {"max_token": v}
         )
         assert config.get_model_max_token() == 500000
 
@@ -100,6 +110,114 @@ def test_config_getters_return_empty_when_files_missing(tmp_path, monkeypatch):
     assert config.get_sensor_config() == {}
     assert config.get_file_config() == {}
     assert config.get_mcp_config() == {}
+
+
+def test_vision_config_uses_locked_vision_id(monkeypatch):
+    """顶层 vision 锁定顾问；即使它不是列表里第一个可用视觉模型。"""
+    from src.tool.task.vision import _get_vision_config
+
+    monkeypatch.setattr(
+        config,
+        "get_model_config",
+        lambda: {
+            "vision": "c",
+            "models": [
+                {"id": "a", "model": "no-vision"},
+                {
+                    "id": "b",
+                    "model": "v1",
+                    "vision": True,
+                    "api_keys": ["k1"],
+                    "base_url": "u",
+                },
+                {
+                    "id": "c",
+                    "model": "v2",
+                    "vision": True,
+                    "api_keys": ["k2"],
+                    "base_url": "u",
+                },
+            ],
+        },
+    )
+
+    assert _get_vision_config() == {
+        "model_name": "v2",
+        "api_key": "k2",
+        "base_url": "u",
+    }
+
+
+def test_vision_config_falls_back_when_locked_id_is_invalid(monkeypatch):
+    from src.tool.task.vision import _get_vision_config
+
+    monkeypatch.setattr(
+        config,
+        "get_model_config",
+        lambda: {
+            "vision": "missing",
+            "models": [
+                {
+                    "id": "b",
+                    "model": "v1",
+                    "vision": True,
+                    "api_keys": ["k"],
+                    "base_url": "u",
+                }
+            ],
+        },
+    )
+
+    assert _get_vision_config()["model_name"] == "v1"
+
+
+def test_vision_config_picks_first_available_entry(monkeypatch):
+    """视觉顾问 = 列表中第一个 vision=true 且 key/base_url 可用的模型。"""
+    from src.tool.task.vision import _get_vision_config
+
+    monkeypatch.setattr(
+        config,
+        "get_model_config",
+        lambda: {
+            "models": [
+                {"id": "a", "model": "no-vision"},
+                {
+                    "id": "b",
+                    "model": "v1",
+                    "vision": True,
+                    "api_keys": [""],
+                    "base_url": "u",
+                },
+                {
+                    "id": "c",
+                    "model": "v2",
+                    "vision": True,
+                    "api_keys": ["k"],
+                    "base_url": "u",
+                },
+            ]
+        },
+    )
+
+    assert _get_vision_config() == {
+        "model_name": "v2",
+        "api_key": "k",
+        "base_url": "u",
+    }
+
+
+def test_vision_config_reports_when_no_usable_model(monkeypatch):
+    from src.tool.filesystem.exceptions import ImageReadError
+    from src.tool.task.vision import _get_vision_config
+
+    monkeypatch.setattr(
+        config,
+        "get_model_config",
+        lambda: {"models": [{"id": "a", "model": "text-only"}]},
+    )
+
+    with pytest.raises(ImageReadError, match="模型列表无可用的视觉模型"):
+        _get_vision_config()
 
 
 def test_read_settings_and_data_root_fallbacks(tmp_path, monkeypatch):

@@ -76,7 +76,7 @@ def managed_configs() -> List[ConfigSpec]:
             "model",
             MODEL_CONFIG_PATH,
             initial_templates.model_config_dict,
-            required=("main", "task", "vision"),
+            required=("models",),
         ),
         ConfigSpec(
             "sensor",

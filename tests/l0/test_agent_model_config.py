@@ -19,10 +19,16 @@ def test_apply_model_config_sets_vision_and_fields():
 
     model._apply_model_config(
         "m1",
-        {"base_url": "http://x", "api_keys": ["k"], "vision": True},
+        {
+            "model": "deepseek-flash",
+            "base_url": "http://x",
+            "api_keys": ["k"],
+            "vision": True,
+        },
     )
 
-    assert model.model_name == "m1"
+    assert model.model_id == "m1"
+    assert model.model_name == "deepseek-flash"
     assert model.base_url == "http://x"
     assert model.api_key == "k"
     assert model.vision is True

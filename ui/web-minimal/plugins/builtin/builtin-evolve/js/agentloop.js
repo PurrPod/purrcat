@@ -1116,12 +1116,17 @@
   function ensureModelNames() {
     if (state.modelNames) return Promise.resolve(state.modelNames);
     return EV.api.get('/api/config/model').then(function (cfg) {
-      var names = Object.keys((cfg && cfg.task) || {});
-      if (!names.length) names = Object.keys((cfg && cfg.main) || {});
+      var models = (cfg && Array.isArray(cfg.models)) ? cfg.models : [];
+      var names = models.filter(function (m) { return m && m.id; }).map(function (m) { return String(m.id); });
       state.modelNames = names;
+      state.modelLabels = {};
+      models.forEach(function (m) {
+        if (m && m.id) state.modelLabels[String(m.id)] = String(m.model || m.id);
+      });
       return names;
     }).catch(function () {
       state.modelNames = [];
+      state.modelLabels = {};
       return [];
     });
   }
@@ -1129,19 +1134,21 @@
   function renderMetaCard() {
     var card = EV.el('div', 'meta-card');
 
-    // 模型：model.json 的 task 段（为空时退回 main 段）
+    // 模型：model.json 平铺模型列表（value 为 id，展示模型名）
     var modelRow = EV.el('div', 'meta-row');
     modelRow.appendChild(EV.el('label', null, '模型'));
     var modelSel = EV.el('select', 'select');
     function fillModels() {
       var current = String(state.rootMeta.model || '');
       var names = state.modelNames || [];
+      var labels = state.modelLabels || {};
       modelSel.innerHTML = '';
       var def = EV.el('option', null, '默认模型');
       def.value = '';
       modelSel.appendChild(def);
       names.forEach(function (n) {
-        var o = EV.el('option', null, n);
+        var label = labels[n] ? labels[n] + ' (' + n + ')' : n;
+        var o = EV.el('option', null, label);
         o.value = n;
         modelSel.appendChild(o);
       });

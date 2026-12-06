@@ -10,7 +10,7 @@ from typing import Any, List
 
 from src.model.facade import Model
 from src.utils._fs import read_jsonl
-from src.utils.config import DATA_DIR
+from src.utils.config import DATA_DIR, get_agent_model
 
 from . import checkpoint as checkpoint_io
 from . import (
@@ -165,7 +165,7 @@ class Task:
             TASK_INSTANCES[self.task_id] = self
 
         self.load_graph(graph_snapshot=graph_snapshot)
-        self.core = self.graph.get("core") or "openai:deepseek-v4-flash"
+        self.core = self.graph.get("core") or get_agent_model()
         self.model = Model(self.core)
 
         self.reload()

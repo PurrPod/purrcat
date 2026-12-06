@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Flat model config**: `model.json` now uses a single `models` list keyed by `id` instead of the `main` / `task` / `vision` sections. Top-level `main` and `vision` fields lock the default model and vision-advisor ids; if either id is missing or stale, `main` falls back to the first entry and `vision` to the first usable `vision=true` entry, with a warning. List order is display-only. Duplicate model names are allowed because `id` is the identity; `model` is the raw API model name. No migration is provided for the old structure.
 - **Graph/agentloop merges**: `KernelUpgrade(action="merge")` now writes graph and agentloop changes directly without a Yes/No request; skill and sensor merges still require approval. After any successful merge the sandbox workplace directory is removed so the evolution factory no longer lists merged objects.
 - **Skill eval tool usage**: the QA judge prompt now specifies each tool's `name` / `used` / `worked` / `issues` / `evidence`; the l3 UI and completion notice read that schema strictly instead of guessing legacy field names, so script usage is no longer rendered as unused or broken.
 - **Skill merge guard**: merging a skill now fails immediately while its l0/l1/l2 precheck or l3 skill-eval is still running, before any approval request is created; the API returns 409 for the same case.
@@ -54,6 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### 变更
 
+- **模型配置平铺化**：`model.json` 从 `main` / `task` / `vision` 三段改为单一 `models` 列表，以 `id` 作为唯一身份。顶层 `main` / `vision` 锁定主模型与视觉顾问的 id；指向失效时 `main` 回退第一项、`vision` 回退第一个可用的 `vision=true` 模型，并输出告警。列表顺序仅用于展示。允许不同 `id` 使用同名 `model`；`model` 是实际发给 API 的模型名。旧结构不做迁移。
 - **Graph/AgentLoop 合并**：`KernelUpgrade(action="merge")` 对 graph 和 agentloop 校验通过后直接写入正式目录，不再发起 Yes/No 审批；skill 与 sensor 仍保留审批。所有类型合并成功后都会删除对应的沙盒工作区，进化工厂不再保留已合并对象。
 - **技能评测工具使用**：QA 裁判提示词现在明确每个工具的 `name` / `used` / `worked` / `issues` / `evidence`；l3 界面和完成通知严格按该 schema 读取，不再猜测旧的字段名，脚本使用情况不会再被误显示为未使用或异常。
 - **技能合并保护**：技能在 l0/l1/l2 预检或 l3 skill-eval 运行期间发起合并会直接失败，不再创建审批请求；同场景下 API 返回 409。

@@ -41,18 +41,37 @@ def test_agent_model_uses_configured_concurrency(monkeypatch):
     assert captured["limit"] == 3
 
 
+def test_task_model_resolves_by_id_and_keeps_duplicate_model_names(monkeypatch):
+    entries = {
+        "m1": {"id": "m1", "model": "same", "api_keys": ["k1"], "base_url": "http://x"},
+        "m2": {"id": "m2", "model": "same", "api_keys": ["k2"], "base_url": "http://y"},
+    }
+    monkeypatch.setattr(
+        "src.model.facade.model.get_model_entry", lambda model_id: entries[model_id]
+    )
+    monkeypatch.setattr(
+        "src.model.facade.model.get_key_semaphore", lambda api_key, limit: None
+    )
+    monkeypatch.setattr("src.model.facade.model.LLMClient", lambda **kwargs: object())
+
+    first = Model("m1")
+    second = Model("m2")
+
+    assert first.model_id == "m1" and second.model_id == "m2"
+    assert first.model_name == second.model_name == "same"
+    assert first.base_url == "http://x" and second.base_url == "http://y"
+
+
 def test_task_model_uses_configured_concurrency(monkeypatch):
     captured = {}
     monkeypatch.setattr(
-        "src.model.facade.model.get_model_config",
-        lambda: {
-            "task": {
-                "m": {
-                    "api_keys": ["k"],
-                    "base_url": "http://x",
-                    "concurrency": 4,
-                }
-            }
+        "src.model.facade.model.get_model_entry",
+        lambda model_id: {
+            "id": model_id,
+            "model": "same-name",
+            "api_keys": ["k"],
+            "base_url": "http://x",
+            "concurrency": 4,
         },
     )
     monkeypatch.setattr(

@@ -2,7 +2,7 @@ from src.model.core.llm_client import LLMClient
 from src.model.manager.concurrency import get_key_semaphore, resolve_concurrency
 from src.model.manager.key_manager import key_manager
 from src.model.manager.usage_tracer import usage_tracer
-from src.utils.config import get_main_model_config, get_model_config
+from src.utils.config import get_main_model_config, get_model_entry
 import time
 
 
@@ -14,17 +14,18 @@ class Model:
     """提供给业务层的轻量级入口，只维护上下文状态"""
 
     def __init__(
-        self, model_name: str, task_id: str = None, recovered_key_prefix: str = None
+        self, model_id: str, task_id: str = None, recovered_key_prefix: str = None
     ):
-        if not model_name:
-            raise ValueError("model_name 不能为空")
+        if not model_id:
+            raise ValueError("model_id 不能为空")
 
-        self.model_name = model_name
+        self.model_id = model_id
         self.task_id = task_id or "default_task"
-        models_config = get_model_config().get("task", {})
-        if model_name not in models_config:
-            raise ValueError(f"配置中找不到 task 模型 '{model_name}'")
-        model_info = models_config[model_name]
+        model_info = get_model_entry(model_id)
+        if not model_info:
+            raise ValueError(f"配置中找不到模型 '{model_id}'")
+        # model 字段是真正发给 API 的裸模型名；id 才是配置内唯一身份
+        self.model_name = str(model_info.get("model") or model_id)
         api_keys = model_info.get("api_keys") or [model_info.get("api_key")]
         valid_keys = [k for k in api_keys if k and k.strip()]
         self.base_url = model_info.get("base_url")
@@ -98,6 +99,7 @@ class Model:
                     api_key=self.api_key,
                     usage=final_usage,
                     duration=duration,
+                    model_id=self.model_id,
                 )
 
             return _stream_generator()
@@ -111,6 +113,7 @@ class Model:
                 api_key=self.api_key,
                 usage=usage,
                 duration=duration,
+                model_id=self.model_id,
             )
             return response
 
@@ -129,7 +132,7 @@ class Model:
 
 
 class AgentModel(Model):
-    """全局 Agent 的专属大模型客户端，从 main 字段读取唯一 API"""
+    """全局 Agent 的专属大模型客户端，使用模型列表第一项（默认模型）"""
 
     @staticmethod
     def _pick_api_key(model_cfg: dict) -> str | None:
@@ -141,8 +144,9 @@ class AgentModel(Model):
         valid_keys = [k for k in api_keys if k and k.strip()]
         return valid_keys[0] if valid_keys else None
 
-    def _apply_model_config(self, model_name: str, model_cfg: dict) -> None:
-        self.model_name = model_name
+    def _apply_model_config(self, model_id: str, model_cfg: dict) -> None:
+        self.model_id = model_id
+        self.model_name = str(model_cfg.get("model") or model_id)
         self.base_url = model_cfg.get("base_url")
         self.api_key = self._pick_api_key(model_cfg)
         # 🌟 vision 直注开关：主 Agent 模型支持视觉时，工具输出图片直接注入对话
@@ -151,11 +155,11 @@ class AgentModel(Model):
     def __init__(self, task_id: str = None):
         from src.utils.config import get_agent_model
 
-        model_name = get_agent_model()
-        model_cfg = get_main_model_config(model_name)
+        model_id = get_agent_model()
+        model_cfg = get_main_model_config(model_id)
 
         self.task_id = task_id or "default_task"
-        self._apply_model_config(model_name, model_cfg)
+        self._apply_model_config(model_id, model_cfg)
 
         # 🌟 惰性初始化：全新安装尚未配置 API Key 时不再抛异常（曾导致后端
         # 启动即崩、桌面端白屏）。后端正常启动，用户在配置中心填写并保存后，
@@ -190,13 +194,13 @@ class AgentModel(Model):
 
         from src.utils.config import get_agent_model
 
-        model_name = get_agent_model()
-        model_cfg = get_main_model_config(model_name)
+        model_id = get_agent_model()
+        model_cfg = get_main_model_config(model_id)
         api_key = self._pick_api_key(model_cfg)
         base_url = model_cfg.get("base_url")
 
         if api_key and base_url:
-            self._apply_model_config(model_name, model_cfg)
+            self._apply_model_config(model_id, model_cfg)
             self._init_client(model_cfg)
             return
 

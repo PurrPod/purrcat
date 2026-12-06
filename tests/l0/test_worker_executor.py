@@ -41,10 +41,10 @@ def dirs(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "src.utils.config.get_model_config",
         lambda: {
-            "task": {
-                "openai:task-default": {"api_keys": ["k"]},
-                "openai:worker-special": {"api_keys": ["k"]},
-            }
+            "models": [
+                {"id": "task-default", "model": "default", "api_keys": ["k"]},
+                {"id": "worker-special", "model": "special", "api_keys": ["k"]},
+            ]
         },
     )
     return graphs, paradigms
@@ -102,7 +102,7 @@ def test_resolve_worker_builds_fixed_synthetic_graph(dirs):
     resolved = resolve_executor("helper")
 
     assert resolved["kind"] == "worker"
-    assert resolved["core"] == "openai:task-default"
+    assert resolved["core"] == "task-default"
     graph = resolved["graph"]
     assert graph["name"] == "helper"
     assert list(graph["global_schema"]) == ["prompt"]
@@ -159,7 +159,7 @@ def test_resolve_worker_team_reads_graph_file_unchanged(dirs):
 
     assert resolved["kind"] == "worker-team"
     assert resolved["graph"] == payload
-    assert resolved["core"] == payload.get("core", "openai:task-default")
+    assert resolved["core"] == payload.get("core", "task-default")
 
 
 def test_resolve_rejects_agentloop_without_worker_enable(dirs):
@@ -202,19 +202,19 @@ def test_worker_model_override_and_missing_model_error(dirs):
     _write_yaml(
         paradigms,
         "special",
-        "name: special\nenable: worker\nmodel: openai:worker-special\n",
+        "name: special\nenable: worker\nmodel: worker-special\n",
     )
     _write_yaml(
         paradigms,
         "broken",
-        "name: broken\nenable: worker\nmodel: openai:missing\n",
+        "name: broken\nenable: worker\nmodel: missing\n",
     )
 
-    assert resolve_executor("special")["core"] == "openai:worker-special"
+    assert resolve_executor("special")["core"] == "worker-special"
 
     with pytest.raises(ExecutorError) as exc:
         resolve_executor("broken")
-    assert "openai:missing" in str(exc.value)
+    assert "missing" in str(exc.value)
 
 
 def test_default_worker_is_used_when_executor_omitted(dirs):

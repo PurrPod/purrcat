@@ -239,32 +239,97 @@ def get_mcp_config() -> Dict[str, Any]:
     return _read_json_if_exists(MCP_CONFIG_PATH)
 
 
+def _model_list(raw: Any) -> list[Dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    return [item for item in raw if isinstance(item, dict)]
+
+
+def _model_id(entry: Dict[str, Any]) -> str:
+    return str(entry.get("id") or "")
+
+
+def _find_model(models: list[Dict[str, Any]], model_id: Any) -> Dict[str, Any] | None:
+    if not isinstance(model_id, str) or not model_id:
+        return None
+    for item in models:
+        if _model_id(item) == model_id:
+            return item
+    return None
+
+
+def _valid_api_keys(entry: Dict[str, Any]) -> list[str]:
+    keys = entry.get("api_keys") or [entry.get("api_key")]
+    return [k for k in keys if isinstance(k, str) and k.strip()]
+
+
+def _vision_usable(entry: Dict[str, Any]) -> bool:
+    return (
+        bool(entry.get("vision"))
+        and bool(_valid_api_keys(entry))
+        and bool(entry.get("base_url"))
+    )
+
+
+def get_models() -> list[Dict[str, Any]]:
+    """model.json 的平铺模型列表；结构异常时返回空列表。"""
+    return _model_list(get_model_config().get("models"))
+
+
 def get_agent_model() -> str:
-    model_config = get_model_config()
-    main = model_config.get("main", {})
-    if isinstance(main, dict) and main:
-        return next(iter(main.keys()))
-    return "openai:deepseek-v4-flash"
+    """锁定的主模型 id；main 缺失或失效时回退列表第一项。"""
+    data = get_model_config()
+    models = _model_list(data.get("models"))
+    if not models:
+        return ""
+    main_id = data.get("main")
+    if _find_model(models, main_id) is not None:
+        return str(main_id)
+    if main_id not in (None, ""):
+        print(f"[Warn][Config] main 指向的模型 {main_id!r} 不存在，回退到列表第一项")
+    return _model_id(models[0])
 
 
-def get_main_model_config(model_name: str | None = None) -> Dict[str, Any]:
-    """取 model.json 中 main.<模型> 的配置。
+def get_vision_model_id() -> str:
+    """锁定的视觉顾问 id；vision 缺失或失效时回退第一个可用的 vision 模型。"""
+    data = get_model_config()
+    models = _model_list(data.get("models"))
+    selected = data.get("vision")
+    entry = _find_model(models, selected)
+    if entry is not None and _vision_usable(entry):
+        return _model_id(entry)
+    if selected not in (None, ""):
+        print(
+            f"[Warn][Config] vision 指向的模型 {selected!r} 不可用，"
+            "回退到第一个可用的视觉模型"
+        )
+    for item in models:
+        if _vision_usable(item):
+            return _model_id(item)
+    return ""
 
-    model_name 为空时取 main 下的第一个模型（与 get_agent_model 保持一致）。
-    配置缺失或结构异常时返回空 dict。
+
+def get_model_entry(model_id: str | None = None) -> Dict[str, Any]:
+    """按 id 取模型条目；model_id 为空时取第一项。
+
+    配置缺失、结构异常或 id 不存在时返回空 dict。
     """
-    main = get_model_config().get("main", {})
-    if not isinstance(main, dict) or not main:
-        return {}
-    if model_name is None:
-        model_name = next(iter(main.keys()), None)
-    cfg = main.get(model_name, {}) if model_name else {}
-    return cfg if isinstance(cfg, dict) else {}
+    models = get_models()
+    if model_id is None:
+        return models[0] if models else {}
+    return _find_model(models, model_id) or {}
 
 
-def get_model_max_token(model_name: str | None = None, default: int = 500000) -> int:
+def get_main_model_config(model_id: str | None = None) -> Dict[str, Any]:
+    """兼容旧调用名：按模型 id 取配置；不传 id 时取锁定的主模型。"""
+    if model_id is None:
+        model_id = get_agent_model()
+    return get_model_entry(model_id)
+
+
+def get_model_max_token(model_id: str | None = None, default: int = 500000) -> int:
     """上下文窗口上限；未配置时回落到默认值。"""
-    value = get_main_model_config(model_name).get("max_token", default)
+    value = get_model_entry(model_id).get("max_token", default)
     try:
         return int(value)
     except (TypeError, ValueError):

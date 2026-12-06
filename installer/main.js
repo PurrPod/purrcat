@@ -246,13 +246,12 @@ function readExistingModel() {
   try {
     const file = path.join(os.homedir(), '.purrcat', 'model.json');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const main = data && data.main ? data.main : {};
-    const key = Object.keys(main)[0];
-    if (!key) return null;
-    const entry = main[key] || {};
+    const models = data && Array.isArray(data.models) ? data.models : [];
+    const entry = models.find((item) => item && item.id) || null;
+    if (!entry) return null;
     return {
-      key,
-      model: key.includes(':') ? key.split(':').slice(1).join(':') : key,
+      key: entry.id,
+      model: entry.model || entry.id,
       baseUrl: entry.base_url || '',
       apiKey: (entry.api_keys && entry.api_keys[0]) || entry.api_key || '',
     };
@@ -846,7 +845,6 @@ ipcMain.handle('installer:save-model', async (event, payload) => {
   if (!apiKey || !modelRaw || !baseRaw) return { ok: false, errorCode: 'missing' };
 
   const model = modelRaw.includes(':') ? modelRaw.split(':').slice(1).join(':') : modelRaw;
-  const key = `openai:${model}`;
 
   try {
     const dir = path.join(os.homedir(), '.purrcat');
@@ -860,25 +858,34 @@ ipcMain.handle('installer:save-model', async (event, payload) => {
       existing = {};
     }
 
+    const models = Array.isArray(existing.models) ? existing.models.slice() : [];
+    const entry = {
+      sdk: 'openai',
+      model,
+      api_keys: [apiKey],
+      base_url: baseRaw,
+      rpm: 60,
+      tpm: 1000000,
+      concurrency: 3,
+      max_token: 500000,
+      vision: true,
+    };
+    if (models.length) {
+      const first = models[0] && typeof models[0] === 'object' ? models[0] : {};
+      models[0] = { ...first, ...entry, id: first.id || 'm_default', sdk: first.sdk || 'openai' };
+    } else {
+      models.push({ ...entry, id: 'm_default' });
+    }
+
     const next = {
       ...existing,
-      main: {
-        [key]: {
-          api_keys: [apiKey],
-          base_url: baseRaw,
-          rpm: 60,
-          tpm: 1000000,
-          concurrency: 3,
-          max_token: 500000,
-          vision: true,
-        },
-      },
-      task: existing.task && typeof existing.task === 'object' ? existing.task : {},
-      vision: existing.vision && typeof existing.vision === 'object' ? existing.vision : {},
+      main: typeof existing.main === 'string' && existing.main ? existing.main : models[0].id,
+      vision: typeof existing.vision === 'string' && existing.vision ? existing.vision : models[0].id,
+      models,
     };
 
     await fsp.writeFile(file, JSON.stringify(next, null, 2), 'utf8');
-    return { ok: true, key };
+    return { ok: true, key: models[0].id };
   } catch (error) {
     return { ok: false, message: error.message };
   }

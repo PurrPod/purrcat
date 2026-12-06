@@ -13,7 +13,7 @@
 name: <name>                      # 安装标识，必须与本文件名一致
 description: 一句话中文描述
 enable: main                       # main（聊天范式）/ worker（后台派发），可为数组
-model: openai:deepseek-v4-flash    # 可选：worker 派发时使用的 task 段模型
+model: m_default    # 可选：worker 派发时使用的模型 id
 loop_end_max_retry: 1              # on_loop_end 检查未通过时的最大重试轮数（默认 1）
 hooks:                             # 阶段 → hook 列表（必填、非空）
   on_build_system_prompt:
@@ -42,7 +42,7 @@ hooks:                             # 阶段 → hook 列表（必填、非空）
 | `name` | 是 | 安装标识，与文件名一致 |
 | `description` | 建议 | 一句话描述 |
 | `enable` | 否 | `main` / `worker`，可为数组（如 `[main, worker]`），缺省 `main` |
-| `model` | 否 | Worker 派发时使用的模型名，须存在于 `model.json` 的 task 段；缺省用 task 段默认模型 |
+| `model` | 否 | Worker 派发时使用的模型 `id`，须存在于 `model.json` 的 `models` 列表；缺省用列表默认模型 |
 | `loop_end_max_retry` | 否 | `on_loop_end` 检查未通过时的最大重试轮数，默认 1，须 `>= 0` |
 | `hooks` | 是 | 阶段 → hook 列表的映射，非空 |
 

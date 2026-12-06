@@ -27,17 +27,18 @@ def test_default_paradigm_injects_full_memo_and_loop_start_hint():
     assert "并在必要时及时整理project记忆方便随时任务交接" in text
 
 
-def test_model_config_covers_main_task_and_vision():
+def test_model_config_is_flat_models_list_with_locked_ids():
     config = initial_templates.model_config_dict()
 
-    assert set(config) == {"main", "task", "vision"}
-    assert config["main"]["openai:deepseek-flash"]["base_url"] == (
-        "https://api.deepseek.com"
-    )
-    assert config["vision"]["openai:deepseek-flash"]["base_url"] == (
-        "https://api.deepseek.com"
-    )
-    assert "vision" not in config["vision"]["openai:deepseek-flash"]
+    assert set(config) == {"main", "vision", "models"}
+    assert config["main"] == "m_default"
+    assert config["vision"] == "m_default"
+    first = config["models"][0]
+    assert first["id"] == "m_default"
+    assert first["sdk"] == "openai"
+    assert first["model"] == "deepseek-flash"
+    assert first["base_url"] == "https://api.deepseek.com"
+    assert first["vision"] is True
 
 
 def test_generate_all_configs_is_idempotent(tmp_path, monkeypatch):

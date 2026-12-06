@@ -25,7 +25,6 @@ DEFAULT_WORKER_NAME = BUILTIN_WORKER_NAME
 WORKER_KIND_WORKER = "worker"
 WORKER_KIND_TEAM = "worker-team"
 MODES = (MODE_MAIN, MODE_WORKER)
-FALLBACK_MODEL = "openai:deepseek-v4-flash"
 
 WORKER_PROMPT_DESCRIPTION = (
     "任务简报：必须自包含，写清目标与验收要点；如已写 Spec，可附上其绝对路径（可选）"
@@ -52,24 +51,26 @@ def _paradigm_file(name: str) -> str:
     return os.path.join(_paradigms_dir(), f"{name}.yaml")
 
 
-def _task_models() -> dict:
+def _task_models() -> list[dict]:
     try:
-        from src.utils.config import get_model_config
+        from src.utils.config import get_models
 
-        models = get_model_config().get("task", {})
+        models = get_models()
     except Exception:
-        models = {}
-    return models if isinstance(models, dict) else {}
+        models = []
+    return models
 
 
-def _default_task_model(models: dict | None = None) -> str:
-    """task 段默认模型：优先取配了有效 key 的第一项，否则取第一项。"""
+def _default_task_model(models: list[dict] | None = None) -> str:
+    """默认模型 = 配置中锁定的 main；无有效 main 时取第一项。"""
+    from src.utils.config import get_agent_model
+
+    main_id = get_agent_model()
+    if main_id:
+        return main_id
     models = _task_models() if models is None else models
-    for name, info in models.items():
-        keys = (info or {}).get("api_keys") or [(info or {}).get("api_key")]
-        if any(key and str(key).strip() for key in keys):
-            return name
-    return next(iter(models), "") or FALLBACK_MODEL
+    first = models[0] if models else {}
+    return str(first.get("id") or "")
 
 
 def _read_graph(name: str) -> dict | None:
@@ -253,9 +254,9 @@ def _resolve_worker(name: str) -> dict:
     models = _task_models()
     model = str(data.get("model") or "").strip()
     if model:
-        if models and model not in models:
+        if models and not any(str(item.get("id") or "") == model for item in models):
             raise ExecutorError(
-                f"agentloop '{name}' 指定的模型 '{model}' 不在 task 段模型清单中。"
+                f"agentloop '{name}' 指定的模型 '{model}' 不在模型列表中。"
             )
         core = model
     else:

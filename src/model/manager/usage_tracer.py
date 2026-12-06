@@ -33,7 +33,7 @@ class ModelUsageTracer:
         self._data_lock = threading.Lock()
 
         # 内存中暂存的增量数据 (Delta)
-        # 格式：{ "2026-06-10": { "model_name|masked_key": { "calls": 0, "total_tokens": 0 ...} } }
+        # 格式：{ "2026-06-10": { "model_id|masked_key": { "calls": 0, "total_tokens": 0 ...} } }
         self._pending_deltas = {}
 
         self._last_flush = time.time()
@@ -45,21 +45,29 @@ class ModelUsageTracer:
     def _mask_api_key(self, api_key: str) -> str:
         return mask_api_key(api_key)
 
-    def record(self, model_name: str, api_key: str, usage, duration: float):
+    def record(
+        self,
+        model_name: str,
+        api_key: str,
+        usage,
+        duration: float,
+        model_id: str | None = None,
+    ):
         """完全对齐 OpenAI SDK v1.x，并深度提取缓存与思考 Token"""
         if not usage:
             return
 
         date_str = today_str()
         masked_key = self._mask_api_key(api_key)
-        hash_key = f"{model_name}|{masked_key}"
+        identity = model_id or model_name
+        hash_key = f"{identity}|{masked_key}"
         fields = extract_usage_fields(usage)
 
         with self._data_lock:
             day = self._pending_deltas.setdefault(date_str, {})
             bucket = day.get(hash_key)
             if bucket is None:
-                bucket = day[hash_key] = empty_bucket(model_name, masked_key)
+                bucket = day[hash_key] = empty_bucket(model_name, masked_key, model_id)
             apply_delta(bucket, fields, duration)
 
             if time.time() - self._last_flush > self._flush_interval:
