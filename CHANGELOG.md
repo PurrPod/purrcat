@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Markdown inline images**: the file-manager Markdown preview now resolves relative, root-relative and `file://` image paths against the opened file's directory and serves them through `/api/filesystem/preview`, so embedded images render instead of showing broken icons.
 - **Native browser vs pinned session**: in tile mode with the session pinned left or right, the built-in browser's native view is now clipped to the strip's visible area (the intersection with its scrolling ancestors), so scrolling a browser tile under the pinned session no longer lets the native view cover it.
+- **Chat image layout**: consecutive local images in chat markdown are grouped into a responsive gallery (thumbnails 140–200px, several per row), and a standalone image is capped at 280px instead of filling the bubble.
 
 ### Removed
 
@@ -61,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Markdown 内联图片**：文件管理器的 Markdown 预览会把相对路径、盘根路径与 `file://` 图片按当前文件所在目录解析，并通过 `/api/filesystem/preview` 加载，内嵌图片不再显示为裂图。
 - **固定会话与内置浏览器**：平铺模式下会话固定到左侧或右侧时，内置浏览器的原生视图会裁剪到窗口条可见区域（与滚动祖先取交集），浏览器窗口滚到固定会话下方时不再盖住会话面板。
+- **聊天图片排版**：聊天 Markdown 中连续的多张本地图片会收进响应式画廊（缩略图 140–200px，一行多张），单张图片最大 280px，不再铺满气泡。
 
 ### 移除
 

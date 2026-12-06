@@ -107,6 +107,28 @@
       '<div class="genui-body">' + (alt ? esc(alt) : '') + '加载中…</div></div>';
   }
 
+  // 连续的多张图片收进画廊容器，交给 CSS 按宽度自适应分列，避免每张独占整行
+  function groupImages(root) {
+    var nodes = Array.prototype.slice.call(root.querySelectorAll('.media-image'));
+    var i = 0;
+    while (i < nodes.length) {
+      var run = [nodes[i]];
+      var next = nodes[i].nextElementSibling;
+      while (next && next.classList.contains('media-image')) {
+        run.push(next);
+        next = next.nextElementSibling;
+      }
+      if (run.length > 1 && run[0].parentNode) {
+        var wrap = document.createElement('div');
+        wrap.className = 'media-gallery';
+        run[0].parentNode.insertBefore(wrap, run[0]);
+        run.forEach(function (n) { wrap.appendChild(n); });
+      }
+      i += run.length;
+    }
+    return root;
+  }
+
   // 把 Markdown 渲染结果里的 <img> 换成内嵌媒体：本地图片/音视频、.genui 占位卡
   function decorate(root) {
     if (!root || !root.querySelectorAll || typeof document === 'undefined') return root;
@@ -130,6 +152,7 @@
         parent.replaceChild(node, img);
       }
     });
+    groupImages(root);
     return root;
   }
 
