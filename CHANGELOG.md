@@ -24,6 +24,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - **Graph/agentloop merges**: `KernelUpgrade(action="merge")` now writes graph and agentloop changes directly without a Yes/No request; skill and sensor merges still require approval. After any successful merge the sandbox workplace directory is removed so the evolution factory no longer lists merged objects.
+- **Skill eval tool usage**: the QA judge prompt now specifies each tool's `name` / `used` / `worked` / `issues` / `evidence`; the l3 UI and completion notice read that schema strictly instead of guessing legacy field names, so script usage is no longer rendered as unused or broken.
+- **Skill merge guard**: merging a skill now fails immediately while its l0/l1/l2 precheck or l3 skill-eval is still running, before any approval request is created; the API returns 409 for the same case.
+
+### Fixed
+
+- **Markdown inline images**: the file-manager Markdown preview now resolves relative, root-relative and `file://` image paths against the opened file's directory and serves them through `/api/filesystem/preview`, so embedded images render instead of showing broken icons.
+- **Native browser vs pinned session**: in tile mode with the session pinned left or right, the built-in browser's native view is now clipped to the strip's visible area (the intersection with its scrolling ancestors), so scrolling a browser tile under the pinned session no longer lets the native view cover it.
 
 ### Removed
 
@@ -47,6 +54,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### 变更
 
 - **Graph/AgentLoop 合并**：`KernelUpgrade(action="merge")` 对 graph 和 agentloop 校验通过后直接写入正式目录，不再发起 Yes/No 审批；skill 与 sensor 仍保留审批。所有类型合并成功后都会删除对应的沙盒工作区，进化工厂不再保留已合并对象。
+- **技能评测工具使用**：QA 裁判提示词现在明确每个工具的 `name` / `used` / `worked` / `issues` / `evidence`；l3 界面和完成通知严格按该 schema 读取，不再猜测旧的字段名，脚本使用情况不会再被误显示为未使用或异常。
+- **技能合并保护**：技能在 l0/l1/l2 预检或 l3 skill-eval 运行期间发起合并会直接失败，不再创建审批请求；同场景下 API 返回 409。
+
+### 修复
+
+- **Markdown 内联图片**：文件管理器的 Markdown 预览会把相对路径、盘根路径与 `file://` 图片按当前文件所在目录解析，并通过 `/api/filesystem/preview` 加载，内嵌图片不再显示为裂图。
+- **固定会话与内置浏览器**：平铺模式下会话固定到左侧或右侧时，内置浏览器的原生视图会裁剪到窗口条可见区域（与滚动祖先取交集），浏览器窗口滚到固定会话下方时不再盖住会话面板。
 
 ### 移除
 
