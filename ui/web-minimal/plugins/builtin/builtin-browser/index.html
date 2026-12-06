@@ -319,6 +319,34 @@
     } catch (_) { /* 跨域拿不到 frameElement：退回让宿主补偏移 */ }
     return null;
   }
+  // 原生视图不受 DOM 裁剪：平铺模式下窗口滚到固定会话下方时，若仍按 iframe
+  // 原始矩形上报 bounds，原生网页会盖住固定的会话面板。这里取 iframe 所有
+  // overflow 裁剪祖先与宿主视口的交集，只把可见部分交给主进程。
+  function clipBox(fe) {
+    var pdoc = fe.ownerDocument;
+    var pwin = pdoc && pdoc.defaultView;
+    var fr = fe.getBoundingClientRect();
+    var box = { left: fr.left, top: fr.top, right: fr.right, bottom: fr.bottom };
+    var el = fe.parentElement;
+    while (pwin && el && el !== pdoc.body && el !== pdoc.documentElement) {
+      var cs = pwin.getComputedStyle(el);
+      if (/(auto|scroll|hidden|clip)/.test(cs.overflowX + ' ' + cs.overflowY)) {
+        var cr = el.getBoundingClientRect();
+        box.left = Math.max(box.left, cr.left);
+        box.top = Math.max(box.top, cr.top);
+        box.right = Math.min(box.right, cr.right);
+        box.bottom = Math.min(box.bottom, cr.bottom);
+      }
+      el = el.parentElement;
+    }
+    if (pwin) {
+      box.left = Math.max(box.left, 0);
+      box.top = Math.max(box.top, 0);
+      box.right = Math.min(box.right, pwin.innerWidth);
+      box.bottom = Math.min(box.bottom, pwin.innerHeight);
+    }
+    return box;
+  }
   var lastHidden = null;
   function ensureHidden() {
     if (lastHidden === true) return;
@@ -335,10 +363,20 @@
     if (covered || !activeId) { ensureHidden(); return; }
     var r = wrap.getBoundingClientRect();
     if (!r || r.width < 40 || r.height < 40) { ensureHidden(); return; }
-    lastHidden = false;
     var off = frameOffset();
-    if (off) silent('browser.bounds', { x: off.x + r.left, y: off.y + r.top, w: r.width, h: r.height, abs: 1 });
-    else silent('browser.bounds', { x: r.left, y: r.top, w: r.width, h: r.height });
+    if (!off) {
+      lastHidden = false;
+      silent('browser.bounds', { x: r.left, y: r.top, w: r.width, h: r.height });
+      return;
+    }
+    var box = clipBox(window.frameElement);
+    var x = Math.max(off.x + r.left, box.left);
+    var y = Math.max(off.y + r.top, box.top);
+    var w = Math.min(off.x + r.left + r.width, box.right) - x;
+    var h = Math.min(off.y + r.top + r.height, box.bottom) - y;
+    if (!(w >= 40 && h >= 40)) { ensureHidden(); return; }
+    lastHidden = false;
+    silent('browser.bounds', { x: x, y: y, w: w, h: h, abs: 1 });
   }
   // 布局移动中（窗口条滚动 / Shift 拖拽窗口 / 改宽 / 切行）：原生视图不参与 DOM 裁剪，
   // 移动期间先收起来，等位置稳定 200ms 后再按新位置显示。
