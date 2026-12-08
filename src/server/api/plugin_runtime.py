@@ -78,7 +78,7 @@ class _PluginProcess:
         threading.Thread(
             target=self._read_loop, daemon=True, name=f"plugin-io-{self.plugin_id}"
         ).start()
-        self._wait_ready()
+        self._wait_ready(self.spec.startup_timeout)
 
     def _wait_ready(self, timeout: float = 15.0):
         """等待子进程输出 {'event':'ready'} 行（或进程退出/出错）。"""

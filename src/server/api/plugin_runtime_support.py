@@ -36,6 +36,7 @@ class BackendSpec:
     cwd: str
     argv: tuple[str, ...]
     legacy_npm: bool = False
+    startup_timeout: float = 15.0
 
 
 def strip_venv_env(env: dict) -> dict:
@@ -83,7 +84,16 @@ def normalize_backend_declaration(backend) -> dict | None:
         return None
     raw_cwd = backend.get("cwd")
     cwd = raw_cwd.strip() if isinstance(raw_cwd, str) else ""
-    return {"command": command.strip(), "args": args, "cwd": cwd}
+    raw_timeout = backend.get("startup_timeout")
+    timeout = 15.0
+    if isinstance(raw_timeout, (int, float)) and not isinstance(raw_timeout, bool):
+        timeout = max(5.0, min(float(raw_timeout), 600.0))
+    return {
+        "command": command.strip(),
+        "args": args,
+        "cwd": cwd,
+        "startup_timeout": timeout,
+    }
 
 
 def resolve_backend_command(command: str, plugin_dir: str) -> str:
@@ -140,7 +150,9 @@ def locate_plugin_backend(plugin_dir: str) -> BackendSpec:
             else plugin_dir
         )
         return BackendSpec(
-            cwd=cwd, argv=tuple(build_spawn_argv(command, declaration["args"]))
+            cwd=cwd,
+            argv=tuple(build_spawn_argv(command, declaration["args"])),
+            startup_timeout=declaration["startup_timeout"],
         )
 
     legacy_entry = os.path.join(plugin_dir, LEGACY_BACKEND_REL)

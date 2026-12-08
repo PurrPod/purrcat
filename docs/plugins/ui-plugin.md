@@ -58,7 +58,7 @@ ui-plugins/<id>/               # 市场仓库中的单元
 | `requires` | 否 | 宿主共享运行时依赖（前端库），见第 3.1 节 |
 | `openUrl` / `filePreview` | 否 | 能力声明：`openUrl` 接收网页链接路由；`filePreview` 接收本地文件打开路由（只打开右侧预览，不改动左侧目录树；`.html/.htm` 走内置浏览器） |
 | `configSchema` | 否 | 声明式配置表单，见第 4 节 |
-| `backend` | 否 | 后端启动声明：`{ "command": "node", "args": ["server/server.js"], "cwd": "server" }`，见第 7 节。旧写法 `{ "kind": "npm" }` 仍兼容（回退到 `server/server.js`）|
+| `backend` | 否 | 后端启动声明：`{ "command": "node", "args": ["server/server.js"], "cwd": "server" }`，可选 `startup_timeout`；Python 插件可用 `uv run` 自带依赖，见第 7 节。旧写法 `{ "kind": "npm" }` 仍兼容（回退到 `server/server.js`）|
 
 ## 3. `slot.area` 区域清单（专有词汇表 · 区域）
 
@@ -319,20 +319,27 @@ window.parent.postMessage({ type: 'callAction', id: 'req-1', actionId: 'config.g
 - **自带后端**：在 `plugin.json` 声明 `backend.command` / `args`（可选 `cwd`），宿主按声明启动独立子进程，插件侧用 `plugin.rpc` 调用：
 
   ```json
-  "backend": { "command": "uv", "args": ["run", "python", "server/main.py"], "cwd": "server" }
+  "backend": {
+    "command": "uv",
+    "args": ["run", "--project", ".", "server/main.py"],
+    "cwd": ".",
+    "startup_timeout": 180
+  }
   ```
 
   - `command`：可执行名（走 `PATH`，如 `node`、`python`、`uv`、`npm`）或可执行文件路径；相对路径以插件目录为基准，禁止越出插件目录。
   - `args`：字符串数组，原样传给子进程；`cwd` 为可选工作目录（相对插件目录，缺省为插件目录）。
+  - `startup_timeout`：可选，等待后端输出 `ready` 的秒数（5–600，缺省 15）。Python 插件首次 `uv sync` 可能较慢，建议放宽到 120–180。
+  - **Python 依赖**：插件根目录自带 `pyproject.toml` 与 `uv.lock`，用 `uv run` 启动；uv 会在插件目录创建独立 `.venv` 并安装插件依赖，不依赖宿主解释器。`.venv/` 应加入插件 `.gitignore`，`uv.lock` 应随插件提交。
   - 宿主不经 shell，直接以 argv 拉起；Windows 上解析到 `.cmd` / `.bat`（如 `npm`）时自动经 `cmd.exe /c`。
   - 兼容旧插件：未声明 `backend.command` 且存在 `server/server.js` 时，仍用 `node` 启动。
   - 宿主把后端当独立子进程拉起；**进程退出后，下次 RPC 会自动重新拉起**。
-  - **依赖安装**：仅 Node 后端沿用自动安装——检测到插件目录下 `server/package.json` 时，宿主会在 `server/` 内执行 `npm ci`（有 `package-lock.json` / `npm-shrinkwrap.json` 时）或 `npm install`，并固定使用 `--omit=dev --ignore-scripts --no-audit --no-fund`。依赖变化后按文件指纹自动重装；安装结果记录在 `~/.purrcat/plugin-deps/<plugin_id>.json`。非 Node 后端需自行随插件携带依赖。
+  - **依赖安装**：仅 Node 后端沿用自动安装——检测到插件目录下 `server/package.json` 时，宿主会在 `server/` 内执行 `npm ci`（有 `package-lock.json` / `npm-shrinkwrap.json` 时）或 `npm install`，并固定使用 `--omit=dev --ignore-scripts --no-audit --no-fund`。依赖变化后按文件指纹自动重装；安装结果记录在 `~/.purrcat/plugin-deps/<plugin_id>.json`。非 Node 后端需自行随插件携带依赖；Python 推荐 `pyproject.toml` + `uv.lock` + `uv run`。
   - **离线分发**：插件目录里自带 `server/node_modules` 时直接复用，不联网重装；内置插件为只读目录，不做运行时安装，必须随包携带依赖。
   - **生命周期**：面板标签打开（iframe 挂载）时宿主自动 `start`，标签关闭时自动 `stop`。改完后端代码关掉再打开标签即可加载新代码，无需重启 PurrCat；标签开着时也可调 `POST /api/webmin/plugin-backend/{plugin_id}/restart` 主动重启。
   - 宿主 → 插件（stdin，一行一条）：`{"id","handler","payload"}`。
   - 插件 → 宿主（stdout，一行一条，必须回）：`{"id","ok":true,"result":...}` 或 `{"id","ok":false,"error":"..."}`。
-  - **启动后必须向 stdout 打一行 `{"event":"ready"}`**：宿主据此判定"后端已就绪"，15 秒内未收到会杀掉进程并报"后端未就绪"，前端 `plugin.rpc` 随之失败。
+  - **启动后必须向 stdout 打一行 `{"event":"ready"}`**：宿主据此判定"后端已就绪"，默认 15 秒内未收到会杀掉进程并报"后端未就绪"；可用 `backend.startup_timeout` 放宽。前端 `plugin.rpc` 随之失败。
   - 主动上报（宿主当前仅观测，`ready` 除外）：`{"event":"<name>","data":...}`。
   - stdout 只许输出协议行，调试信息写插件目录内的日志文件，否则会污染协议。
   - **调试**：后端 `stderr` 会被宿主捕获并在报错里回显；iframe 的 `console` 在宿主 Electron 窗口的开发者工具（`Ctrl+Shift+I`）里看。

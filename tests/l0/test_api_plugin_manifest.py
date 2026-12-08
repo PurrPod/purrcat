@@ -154,6 +154,33 @@ def test_locate_plugin_backend_uses_declared_command(tmp_path):
     assert spec.legacy_npm is False
 
 
+def test_locate_plugin_backend_parses_startup_timeout(tmp_path):
+    """SPEC-053：backend.startup_timeout 控制就绪等待，缺省 15 秒。"""
+    plugin_dir = _write_plugin(
+        tmp_path,
+        "p1",
+        "p1",
+        {
+            "backend": {
+                "command": sys.executable,
+                "args": ["server/main.py"],
+                "startup_timeout": 180,
+            }
+        },
+    )
+    (plugin_dir / "server").mkdir()
+
+    spec = plugin_runtime_support.locate_plugin_backend(str(plugin_dir))
+    assert spec.startup_timeout == 180.0
+
+    plugin_dir.joinpath("plugin.json").write_text(
+        json.dumps({"id": "p1", "backend": {"command": sys.executable}}),
+        encoding="utf-8",
+    )
+    spec = plugin_runtime_support.locate_plugin_backend(str(plugin_dir))
+    assert spec.startup_timeout == 15.0
+
+
 def test_locate_plugin_backend_resolves_relative_command_inside_plugin(tmp_path):
     """SPEC-053：相对命令解析到插件目录，越界或缺失时报错。"""
     plugin_dir = tmp_path / "p1"
