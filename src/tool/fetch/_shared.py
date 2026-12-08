@@ -25,6 +25,21 @@ STRIP_TAGS = (
 
 _CHARSET_RE = re.compile(r"charset=([\w-]+)", re.I)
 
+# 可安全按文本读取的 MIME（text/* 之外的结构化文本类型）
+TEXT_MIME_TYPES = {
+    "application/json",
+    "application/ld+json",
+    "application/xml",
+    "application/xhtml+xml",
+    "application/javascript",
+    "application/x-javascript",
+    "application/ecmascript",
+}
+# 服务器常把文本误标成 octet-stream，这类 MIME 交给字节嗅探
+OCTET_STREAM_TYPES = {"application/octet-stream", "binary/octet-stream"}
+BINARY_SNIFF_BYTES = 1024
+BINARY_SUSPICIOUS_RATIO = 0.10
+
 
 def detect_charset(content_type: str | None, default: str = "utf-8") -> str:
     """从 Content-Type 提取 charset，缺失时返回 default。"""
@@ -43,6 +58,50 @@ def decode_bytes(data: bytes, charset: str) -> str:
 def clip_bytes(data: bytes, limit: int = MAX_BYTES) -> bytes:
     """按字节上限裁剪响应体。"""
     return data[:limit]
+
+
+def normalize_mime(content_type: str | None) -> str:
+    """只取 Content-Type 的 MIME 部分，忽略 charset 等参数。"""
+    return (content_type or "").split(";", 1)[0].strip().lower()
+
+
+def is_text_content_type(content_type: str | None) -> bool:
+    """判断 MIME 是否属于可解码的文本类型。"""
+    mime = normalize_mime(content_type)
+    if mime.startswith("text/"):
+        return True
+    return mime in TEXT_MIME_TYPES or mime.endswith(("+json", "+xml"))
+
+
+def looks_like_binary(data: bytes) -> bool:
+    """按前 1KB 嗅探二进制：出现 NUL 或高比例控制字节即视为二进制。"""
+    sample = data[:BINARY_SNIFF_BYTES]
+    if not sample:
+        return False
+    if b"\x00" in sample:
+        return True
+    suspicious = sum(1 for byte in sample if byte < 9 or 13 < byte < 32)
+    return suspicious / len(sample) > BINARY_SUSPICIOUS_RATIO
+
+
+def binary_rejection(content_type: str | None, data: bytes | None = None) -> str | None:
+    """返回拒绝原因；None 表示可按文本继续处理。
+
+    非文本 MIME 直接拒绝；缺失 MIME 或 octet-stream 交给字节嗅探，
+    避免把图片/压缩包解码成一屏乱码。
+    """
+    mime = normalize_mime(content_type)
+    if mime and not is_text_content_type(mime) and mime not in OCTET_STREAM_TYPES:
+        return (
+            f"不支持的内容类型: {mime}；Fetch 只读取文本/HTML 页面，"
+            "请改用浏览器工具打开该地址。"
+        )
+    if data is not None and looks_like_binary(data):
+        return (
+            f"响应内容疑似二进制（Content-Type: {mime or '未知'}）；"
+            "Fetch 只读取文本/HTML 页面，请改用浏览器工具打开该地址。"
+        )
+    return None
 
 
 def looks_like_raw_text_url(url: str) -> bool:

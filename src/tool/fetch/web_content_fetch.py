@@ -6,6 +6,7 @@ from typing import Dict, Optional, Tuple
 
 from ._shared import (
     MAX_BYTES,
+    binary_rejection,
     build_raw_text_result,
     clip_bytes,
     decode_bytes,
@@ -30,7 +31,13 @@ def _fast_fetch_raw_text(
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             charset = resp.headers.get_content_charset() or "utf-8"
             content_type = resp.headers.get("Content-Type", "")
+            reason = binary_rejection(content_type)
+            if reason:
+                return None, reason
             data = resp.read(MAX_BYTES + 1)
+            reason = binary_rejection(content_type, data)
+            if reason:
+                return None, reason
     except urllib.error.HTTPError as e:
         return None, f"HTTP {e.code}: {e.reason}"
     except (urllib.error.URLError, TimeoutError) as e:
@@ -66,8 +73,17 @@ def _fetch_html_http(
             return None, f"HTTP {resp.status_code}: {url}"
 
         content_type = resp.headers.get("Content-Type", "") or ""
+        reason = binary_rejection(content_type)
+        if reason:
+            return None, reason
+
+        raw = clip_bytes(resp.content)
+        reason = binary_rejection(content_type, raw)
+        if reason:
+            return None, reason
+
         charset = detect_charset(content_type)
-        html = decode_bytes(clip_bytes(resp.content), charset)
+        html = decode_bytes(raw, charset)
     finally:
         resp.close()
 
@@ -118,8 +134,10 @@ def _render_via_host(url: str, timeout: int = 20) -> Optional[str]:
             },
             method="POST",
         )
+        # 控制口在本机回环，必须绕过系统代理，否则 HTTP(S)_PROXY 会把它转发出去
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         # 宿主侧有渲染超时，这里再多留一点网络往返余量
-        with urllib.request.urlopen(req, timeout=timeout + 10) as resp:
+        with opener.open(req, timeout=timeout + 10) as resp:
             payload = json.load(resp)
         if payload.get("ok") and payload.get("html"):
             return payload["html"]

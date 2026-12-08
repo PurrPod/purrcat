@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 from src.tool.fetch import _shared
+from src.tool.fetch.web_content_fetch import (
+    _fast_fetch_raw_text,
+    _fetch_html_http,
+    _render_via_host,
+)
 
 
 def test_detect_charset_reads_header_and_falls_back():
@@ -61,6 +66,141 @@ def test_build_raw_text_result_uses_fenced_language_and_title_suffix():
     plain = _shared.build_raw_text_result("https://example.com/blob", "abc", "")
     assert plain["content"] == "```\nabc\n```"
     assert plain["content_type"] == "text"
+
+
+def test_binary_rejection_blocks_non_text_mime():
+    """非文本 MIME 直接拒绝，文本类型放行。"""
+    assert _shared.binary_rejection("image/png") is not None
+    assert _shared.binary_rejection("application/pdf") is not None
+    assert _shared.binary_rejection("text/html; charset=utf-8") is None
+    assert _shared.binary_rejection("application/json") is None
+
+
+def test_binary_rejection_sniffs_missing_mime_and_octet_stream():
+    """缺失 MIME 与 octet-stream 交给字节嗅探，不能把二进制当文本。"""
+    png = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
+
+    assert _shared.binary_rejection(None, png) is not None
+    assert _shared.binary_rejection("application/octet-stream", png) is not None
+    assert _shared.binary_rejection("application/octet-stream", b"plain text") is None
+
+
+def test_fetch_html_http_rejects_binary_response(monkeypatch):
+    """HTML 抓取路径遇到图片 MIME 时返回错误而不是乱码正文。"""
+
+    class FakeResponse:
+        status_code = 200
+        headers = {"Content-Type": "image/png"}
+        content = b"\x89PNG\r\n\x1a\n" + bytes(range(64))
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        "curl_cffi.requests.get", lambda *args, **kwargs: FakeResponse()
+    )
+
+    result, error = _fetch_html_http("https://example.com/chart.png")
+
+    assert result is None
+    assert "image/png" in error
+
+
+def test_fetch_html_http_rejects_binary_without_mime(monkeypatch):
+    """缺少 Content-Type 时也要靠字节嗅探拦住二进制。"""
+
+    class FakeResponse:
+        status_code = 200
+        headers = {}
+        content = b"\x89PNG\r\n\x1a\n" + bytes(range(64))
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        "curl_cffi.requests.get", lambda *args, **kwargs: FakeResponse()
+    )
+
+    result, error = _fetch_html_http("https://example.com/chart")
+
+    assert result is None
+    assert "二进制" in error
+
+
+def test_fast_fetch_raw_text_rejects_binary(monkeypatch):
+    """raw 文本快通道也不能把二进制地址当文本解码。"""
+
+    class FakeHeaders(dict):
+        def get_content_charset(self):
+            return "utf-8"
+
+    class FakeResponse:
+        headers = FakeHeaders({"Content-Type": "image/png"})
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, limit):
+            return b"\x89PNG\r\n\x1a\n" + bytes(range(64))
+
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda *args, **kwargs: FakeResponse()
+    )
+
+    result, error = _fast_fetch_raw_text(
+        "https://raw.githubusercontent.com/example/chart.png"
+    )
+
+    assert result is None
+    assert "image/png" in error
+
+
+def test_render_via_host_bypasses_env_proxy(monkeypatch, tmp_path):
+    """宿主控制口在回环地址，不能被 HTTP(S)_PROXY 转发出去。"""
+    import importlib
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    module = importlib.import_module("src.tool.fetch.web_content_fetch")
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            payload = b'{"ok":true,"html":"<html><body><p>ok</p></body></html>"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        state_file = tmp_path / "control.json"
+        state_file.write_text(
+            json.dumps({"port": server.server_port, "token": "test"}), encoding="utf-8"
+        )
+        monkeypatch.setattr(module, "_CONTROL_STATE_FILE", str(state_file))
+        monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:1")
+        monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+        monkeypatch.setenv("ALL_PROXY", "http://127.0.0.1:1")
+        monkeypatch.delenv("NO_PROXY", raising=False)
+        monkeypatch.delenv("no_proxy", raising=False)
+
+        html = _render_via_host("https://example.com/page")
+
+        assert html is not None
+        assert "<p>ok</p>" in html
+    finally:
+        server.shutdown()
+        thread.join(timeout=2)
 
 
 def test_html_to_markdown_prefers_main_and_strips_noise():
