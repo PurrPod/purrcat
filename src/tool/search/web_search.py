@@ -30,9 +30,12 @@ HOME_URL = "https://cn.bing.com/"
 # Exa 免费 MCP：无需 Key，通过 JSON-RPC 调 web_search_exa
 EXA_MCP_URL = "https://mcp.exa.ai/mcp"
 EXA_TIMEOUT_SECS = 20
-EXA_SNIPPET_LIMIT = 500
 EXA_ERROR_LIMIT = 300
 MAX_RESULTS = 20
+
+# 摘要只保留一句左右的篇幅，避免整段正文灌进上下文
+SNIPPET_LIMIT = 160
+SENTENCE_ENDS = "。！？!?；;\n"
 
 # libcurl 会自己读 HTTP(S)_PROXY/ALL_PROXY，直连必须显式传空值覆盖
 DIRECT = {"http": "", "https": ""}
@@ -115,6 +118,22 @@ def _bounded(text: str, limit: int) -> str:
     return text[: limit - 3] + "..."
 
 
+def _clip_snippet(text: str) -> str:
+    """压缩空白并截断摘要，优先在句末断开，避免整段正文进入上下文。"""
+    text = re.sub(r"\s+", " ", text or "").strip()
+    if len(text) <= SNIPPET_LIMIT:
+        return text
+    head = text[:SNIPPET_LIMIT]
+    cut = max(head.rfind(ch) for ch in SENTENCE_ENDS)
+    if cut >= SNIPPET_LIMIT // 2:
+        head = head[: cut + 1]
+    else:
+        space = head.rfind(" ")
+        if space >= SNIPPET_LIMIT // 2:
+            head = head[:space]
+    return head.rstrip() + "…"
+
+
 def _build_exa_request(query: str, max_results: int = 5) -> dict:
     return {
         "jsonrpc": "2.0",
@@ -175,7 +194,7 @@ def _parse_exa_text(text: str, max_results: int = 5) -> list:
     def flush():
         nonlocal current, highlights, collecting
         if current is not None:
-            current["snippet"] = _bounded(" ".join(highlights), EXA_SNIPPET_LIMIT)
+            current["snippet"] = _clip_snippet(" ".join(highlights))
             raw.append(current)
         current, highlights, collecting = None, [], False
 
@@ -327,7 +346,13 @@ def _parse_bing_html(html: str, max_results: int = 5) -> list:
             continue
 
         p = li.find("p")
-        results.append({"title": a.text, "url": link, "snippet": p.text if p else ""})
+        results.append(
+            {
+                "title": a.text,
+                "url": link,
+                "snippet": _clip_snippet(p.text) if p else "",
+            }
+        )
 
     return results
 

@@ -85,6 +85,29 @@ def test_parse_exa_text_respects_max_results():
     assert len(_parse_exa_text(EXA_TEXT, max_results=1)) == 1
 
 
+def test_parse_exa_text_truncates_long_highlights():
+    paragraph = "这是一段很长的正文内容。" * 60
+    text = f"Title: 长文\nURL: https://example.com/long\nHighlights:\n  {paragraph}\n"
+
+    snippet = _parse_exa_text(text, max_results=5)[0]["snippet"]
+
+    assert len(snippet) <= ws.SNIPPET_LIMIT + 1
+    assert snippet.endswith("…")
+
+
+def test_parse_bing_html_truncates_long_snippet():
+    long_p = "这是一段很长的正文内容。" * 60
+    html = (
+        '<ol><li class="b_algo"><h2><a href="https://example.com">标题</a></h2>'
+        f"<p>{long_p}</p></li></ol>"
+    )
+
+    snippet = _parse_bing_html(html, max_results=5)[0]["snippet"]
+
+    assert len(snippet) <= ws.SNIPPET_LIMIT + 1
+    assert snippet.endswith("…")
+
+
 def test_web_search_prefers_exa(monkeypatch):
     monkeypatch.setattr(
         ws,

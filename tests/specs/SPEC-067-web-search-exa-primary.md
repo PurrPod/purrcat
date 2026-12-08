@@ -15,6 +15,8 @@
 - 响应按 SSE `data:` 行解析；工具返回 `isError` 或 JSON-RPC error 时视为失败并回退。
 - Exa 文本中的 `Title:` / `URL:` 组成结果，`Highlights:` 段落作为 `snippet`；
   非 http(s) URL、空标题与重复 URL 会被丢弃，条数受 `topk` 限制。
+- `snippet` 先压缩空白，再截断到约 160 字符，优先在句末断开；
+  Exa 与 Bing 共用该规则，避免整段正文进入上下文。
 - 两条路径都先直连，失败后经探测到的本地代理重试；代理探测逻辑保持不变。
 - 只有 Exa 与 Bing 都失败时，才向调用方返回带 Exa 失败原因的 warning。
 
@@ -23,7 +25,7 @@
 - [ ] AC-1：`Search(route="web")` 的返回结构保持 `query` / `results[title,url,snippet]` / `hint`。
 - [ ] AC-2：Exa 请求体为 `tools/call` + `web_search_exa` + `query` / `numResults`。
 - [ ] AC-3：Exa SSE 文本可解析出 title/url，`Highlights` 进入 snippet；非法 URL 与重复 URL 被过滤，
-      结果数不超过 `topk`。
+      结果数不超过 `topk`；超长 snippet 截断到约 160 字符并在句末断开。
 - [ ] AC-4：Exa 成功时不调用 Bing；Exa 失败或为空时回退 Bing，且不把 Exa 错误暴露为搜索失败。
 - [ ] AC-5：Exa 与 Bing 都失败时返回 warning，错误信息包含 Exa 失败原因。
 - [ ] AC-6：Exa 与 Bing 均按“先直连、后本地代理”的顺序尝试。
