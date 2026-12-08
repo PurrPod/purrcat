@@ -21,7 +21,7 @@ from src.tool.utils.format import error_response, text_response
 from src.utils.context_budget import format_context_notice
 
 _ALLOWED_ACTIONS = ("add", "search", "delete", "compact", "get_budget")
-_ALLOWED_TYPES = ("event", "profile", "short_term")
+_ALLOWED_TYPES = ("event", "user_profile", "short_term")
 
 
 def Memo(
@@ -88,7 +88,7 @@ def _handle_add(record_type: str = None, content=None, session_id: str = None):
     record_type = str(record_type or "").strip().lower()
     if record_type not in _ALLOWED_TYPES:
         return error_response(
-            "参数错误: type 必须是 event、profile 或 short_term",
+            "参数错误: type 必须是 event、user_profile 或 short_term",
             "参数校验失败",
         )
 
@@ -106,7 +106,7 @@ def _handle_add(record_type: str = None, content=None, session_id: str = None):
         )
 
     label, id_key = "事件", "event_id"
-    if record_type == "profile":
+    if record_type == "user_profile":
         label, id_key = "画像", "profile_id"
 
     added: list[str] = []

@@ -22,7 +22,7 @@ def test_schema_exposes_only_new_actions_and_parameters():
         "compact",
         "get_budget",
     }
-    assert set(parameters["type"]["enum"]) == {"event", "profile", "short_term"}
+    assert set(parameters["type"]["enum"]) == {"event", "user_profile", "short_term"}
     assert "content" in parameters
     assert "record_id" in parameters
     assert "query" in parameters
@@ -73,7 +73,7 @@ def test_add_profile_calls_store(monkeypatch):
     monkeypatch.setattr(memo_module, "add_profile", fake_add_profile)
 
     result = _content(
-        memo_module.Memo(action="add", type="profile", content="用户喜欢简洁")
+        memo_module.Memo(action="add", type="user_profile", content="用户喜欢简洁")
     )
 
     assert calls == [("用户喜欢简洁", None)]

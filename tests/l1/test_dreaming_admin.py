@@ -133,7 +133,7 @@ def test_dreaming_memo_uses_remark_as_evidence(tmp_path):
     dreaming._admin_memo(
         {
             "action": "add",
-            "type": "profile",
+            "type": "user_profile",
             "content": "用户住在上海",
             "remark": "session_abc:我住在上海",
         },
@@ -151,7 +151,7 @@ def test_dreaming_memo_requires_remark_for_profile_writes(tmp_path):
     created = store.add_profile("用户喜欢蓝色", session_id="abc")
 
     added = dreaming._admin_memo(
-        {"action": "add", "type": "profile", "content": "用户住在上海"}, store
+        {"action": "add", "type": "user_profile", "content": "用户住在上海"}, store
     )
     updated = dreaming._admin_memo(
         {

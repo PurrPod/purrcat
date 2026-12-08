@@ -21,11 +21,13 @@ MEMO_TOOL_SCHEMA = {
                 },
                 "type": {
                     "type": "string",
-                    "enum": ["event", "profile", "short_term"],
+                    "enum": ["event", "user_profile", "short_term"],
                     "description": (
                         "记忆类型（action=add 时必填）："
-                        "event=客观事件，长期保存并参与检索；"
-                        "profile=用户长期画像，只做全量读取、不参与检索；"
+                        "event=客观事件、经验与结论，长期保存并参与检索；"
+                        "user_profile=用户长期画像，主语必须是“用户”，"
+                        "只记录用户本人的长期稳定身份、偏好与习惯；"
+                        "其它记忆不要写入用户画像库；只做全量读取、不参与检索；"
                         "short_term=短期工作记忆，仅跨轮次临时衔接，不写入长期库。"
                     ),
                 },
@@ -39,7 +41,8 @@ MEMO_TOOL_SCHEMA = {
                         "event 一条一件、不超过 60 字：要写清在什么场景下做了什么具体的事、"
                         "结果或结论，不能泛泛而谈；这条记忆会给其他 Agent 看，"
                         "必须让没看过原会话的人也能理解；"
-                        "profile 一句一条、不超过 40 字、只写长期稳定信息；"
+                        "user_profile 一句一条、不超过 40 字、主语是“用户”，"
+                        "只写用户本人的长期稳定信息，其它记忆不要写入用户画像库；"
                         "short_term 写交接摘要。"
                     ),
                 },

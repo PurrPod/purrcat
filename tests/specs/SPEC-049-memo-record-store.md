@@ -43,7 +43,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 ### 2.3 Memo 工具
 
 - `action` 仅允许 `add`、`search`、`delete`、`compact`、`get_budget`。
-- `add` 必填 `type`（`event` / `profile` / `short_term`）与 `content`；
+- `add` 必填 `type`（`event` / `user_profile` / `short_term`）与 `content`；
   `content` 支持单条字符串或字符串数组，数组按顺序逐条处理。
 - `short_term` 不写长期库，仅确认；由 Agent 缓存到上下文。
 - `event` 除写入长期库外，也追加到 `memo.json` 滚动缓存，供 `@MEMO` 直接注入。
@@ -54,7 +54,7 @@ Memo 的职责变成：只接收 `type` 与 `content`，其余字段全部由系
 
 ## 3. 验收标准
 
-- [ ] AC-1：`event` / `profile` 写入后系统生成 id、content_hash、remark、created_at。
+- [ ] AC-1：`event` / `user_profile` 写入后系统生成 id、content_hash、remark、created_at。
 - [ ] AC-2：重复 content 跳过，已有 remark 不被覆盖。
 - [ ] AC-3：`search` 只返回 events；profiles 内容不会出现在检索结果。
 - [ ] AC-4：`delete` 可按 record_id 删除 events 与 profiles。

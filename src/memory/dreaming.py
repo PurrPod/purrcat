@@ -142,14 +142,15 @@ def build_dreaming_prompt(
         '   - 画像合并或改写：Memo(action="update", record_id="prf_xxx", '
         'content="新的单句事实", remark="session_xxx:证据摘录")\n'
         '   - 冗余画像删除：Memo(action="delete", record_id="prf_xxx")\n'
-        '   - 新增画像：Memo(action="add", type="profile", content="新的单句事实", '
+        '   - 新增画像：Memo(action="add", type="user_profile", content="新的单句事实", '
         'remark="session_xxx:证据摘录")\n'
         '   - 事件无价值：Memo(action="delete", record_id="evt_xxx")\n'
         "   - 事件仍有价值：改写 content 使其更容易被检索命中，"
         '然后 Memo(action="update", record_id="evt_xxx", content="新的单句事件")，'
         "系统会把复用度重置为 0.6。\n"
         "6. 没有明确证据时不要修改；不要写任何文件；不要动短期记忆。\n"
-        "7. 画像每条只保留一个稳定事实，一句话、不超过 40 字；"
+        "7. 画像主语必须是“用户”，只写用户本人的长期稳定身份、偏好与习惯；"
+        "其它记忆不要写入用户画像库。画像每条只保留一个稳定事实，一句话、不超过 40 字；"
         "事件一条一件、不超过 60 字，写清场景、具体动作与结论，"
         "让没看过原会话的 Agent 也能理解。\n"
         "8. 完成后用一句话总结：检查画像/事件多少条，修改/删除/新增多少条。"
@@ -176,13 +177,14 @@ def _tool_schemas() -> list[dict]:
     memo_props["action"]["enum"] = ["add", "update", "delete"]
     memo_props["action"]["description"] = (
         "操作类型：update=按 record_id 改写内容，delete=按 record_id 删除记录，"
-        "add=新增画像（需 type=profile 与 content）"
+        "add=新增画像（需 type=user_profile 与 content）"
     )
     memo_props["record_id"]["description"] = (
         "记录 ID（action=update/delete 时必填），形如 prf_xxx 或 evt_xxx。"
     )
     memo_props["content"]["description"] = (
         "正文（action=add/update 时必填）。update 只接受单条字符串；"
+        "画像主语必须是“用户”，只写用户本人的长期稳定信息，其它记忆不要写入用户画像库；"
         "画像每条一句话、不超过 40 字；"
         "事件一条一件、不超过 60 字，写清场景、具体动作与结论，"
         "让没看过原会话的 Agent 也能理解。"
@@ -217,11 +219,11 @@ def _admin_memo(args: dict, store) -> dict:
     action = str(args.get("action") or "").strip().lower()
     content = args.get("content")
     record_id = str(args.get("record_id") or "").strip()
-    record_type = str(args.get("type") or "profile").strip().lower()
+    record_type = str(args.get("type") or "user_profile").strip().lower()
     remark = _admin_remark(args)
 
     if action == "add":
-        if record_type != "profile":
+        if record_type != "user_profile":
             return error_response("Dreaming 只允许新增用户画像", "参数错误")
         if not remark:
             return error_response("新增画像需要 remark 说明证据来源", "参数错误")
